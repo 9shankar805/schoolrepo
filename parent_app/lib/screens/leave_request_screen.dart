@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/nepali_date_helper.dart';
 import 'package:provider/provider.dart';
 import '../theme/app_theme.dart';
 import '../data/app_data.dart';
@@ -293,13 +294,13 @@ class _LeaveCard extends StatelessWidget {
             const SizedBox(height: 10),
             Text(leave.reason, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
-            Text('Duration: ${leave.startDate} to ${leave.endDate} (${leave.totalDays} Days)', style: const TextStyle(fontSize: 11, color: AppTheme.grey, fontWeight: FontWeight.w600)),
+            Text('Duration: ${NepaliDateHelper.toBs(leave.startDate, short: true)} to ${NepaliDateHelper.toBs(leave.endDate, short: true)} (${leave.totalDays} Days)', style: const TextStyle(fontSize: 11, color: AppTheme.grey, fontWeight: FontWeight.w600)),
             const Divider(height: 20),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text('Sanctioned By: ${leave.approvedBy}', style: const TextStyle(fontSize: 10, color: AppTheme.grey, fontWeight: FontWeight.w600)),
-                Text('Applied: ${leave.appliedDate}', style: const TextStyle(fontSize: 10, color: AppTheme.grey)),
+                Text('Applied: ${NepaliDateHelper.toBs(leave.appliedDate)}', style: const TextStyle(fontSize: 10, color: AppTheme.grey)),
               ],
             ),
           ],

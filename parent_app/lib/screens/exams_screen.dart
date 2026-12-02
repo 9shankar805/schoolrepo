@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/nepali_date_helper.dart';
 import 'package:provider/provider.dart';
 import '../theme/app_theme.dart';
 import '../data/app_data.dart';
@@ -99,7 +100,7 @@ class _ExamsScreenState extends State<ExamsScreen> {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                '${nextExam.date} • ${nextExam.time}',
+                                '${NepaliDateHelper.toBs(nextExam.date)} • ${nextExam.time}',
                                 style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w600),
                               ),
                               Text(
@@ -286,7 +287,7 @@ class _ExamsScreenState extends State<ExamsScreen> {
               ),
               child: Column(
                 children: [
-                  _ExamDetailRow(icon: Icons.calendar_month, label: 'Date', value: exam.date),
+                  _ExamDetailRow(icon: Icons.calendar_month, label: 'Date', value: NepaliDateHelper.toBs(exam.date)),
                   const Divider(height: 12),
                   _ExamDetailRow(icon: Icons.access_time, label: 'Time', value: exam.time),
                   const Divider(height: 12),
@@ -391,7 +392,7 @@ class _ExamCard extends StatelessWidget {
                   children: [
                     const Icon(Icons.calendar_month_outlined, size: 14, color: AppTheme.grey),
                     const SizedBox(width: 4),
-                    Text(exam.date, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                    Text(NepaliDateHelper.toBs(exam.date), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
                   ],
                 ),
                 Row(

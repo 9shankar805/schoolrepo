@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/nepali_date_helper.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../theme/app_theme.dart';
@@ -422,7 +423,7 @@ class _HealthScreenState extends State<HealthScreen> {
                           children: [
                             Text(vac.vaccineName, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
                             Text(
-                              'Date: ${vac.givenDate} • ${vac.doctorName}',
+                              'Date: ${NepaliDateHelper.toBs(vac.givenDate)} • ${vac.doctorName}',
                               style: const TextStyle(fontSize: 11, color: AppTheme.grey),
                             ),
                           ],
@@ -475,7 +476,7 @@ class _HealthScreenState extends State<HealthScreen> {
             ),
             const Divider(height: 24),
             _VaccineLine(label: 'Vaccine / Doses', value: vac.vaccineName),
-            _VaccineLine(label: 'Administered Date', value: vac.givenDate),
+            _VaccineLine(label: 'Administered Date', value: NepaliDateHelper.toBs(vac.givenDate)),
             _VaccineLine(label: 'Certifying Doctor', value: vac.doctorName),
             const _VaccineLine(label: 'Clinic / Hospital', value: 'Kanti Children Hospital, Kathmandu'),
             const _VaccineLine(label: 'Lot / Batch No.', value: 'LOT-9842-NP'),

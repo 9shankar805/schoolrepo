@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/nepali_date_helper.dart';
 import 'package:provider/provider.dart';
 import '../theme/app_theme.dart';
 import '../data/app_data.dart';
@@ -311,7 +312,7 @@ class _MeetingCard extends StatelessWidget {
                   children: [
                     const Icon(Icons.calendar_month_outlined, size: 14, color: AppTheme.grey),
                     const SizedBox(width: 4),
-                    Text(meeting.date, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                    Text(NepaliDateHelper.toBs(meeting.date), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
                   ],
                 ),
                 Row(

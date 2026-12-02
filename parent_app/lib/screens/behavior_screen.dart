@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/nepali_date_helper.dart';
 import 'package:provider/provider.dart';
 import '../theme/app_theme.dart';
 import '../data/app_data.dart';
@@ -178,7 +179,7 @@ class _BehaviorScreenState extends State<BehaviorScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('Awarded by: ${entry.teacherName}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-                        Text('Recorded on: ${entry.date}', style: const TextStyle(fontSize: 10, color: AppTheme.grey)),
+                        Text('Recorded on: ${NepaliDateHelper.toBs(entry.date)}', style: const TextStyle(fontSize: 10, color: AppTheme.grey)),
                       ],
                     ),
                   ),
@@ -330,7 +331,7 @@ class _BehaviorCard extends StatelessWidget {
                 ),
                 Row(
                   children: [
-                    Text(entry.date, style: const TextStyle(fontSize: 11, color: AppTheme.grey)),
+                    Text(NepaliDateHelper.toBs(entry.date), style: const TextStyle(fontSize: 11, color: AppTheme.grey)),
                     const SizedBox(width: 4),
                     const Icon(Icons.chevron_right, size: 14, color: AppTheme.grey),
                   ],

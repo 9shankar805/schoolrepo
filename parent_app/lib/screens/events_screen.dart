@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/nepali_date_helper.dart';
 import 'package:provider/provider.dart';
 import '../theme/app_theme.dart';
 import '../data/app_data.dart';
@@ -165,7 +166,7 @@ class _EventCardState extends State<_EventCard> {
               children: [
                 const Icon(Icons.calendar_month_outlined, size: 14, color: AppTheme.grey),
                 const SizedBox(width: 4),
-                Text(e.startDate, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                Text(NepaliDateHelper.toBs(e.startDate), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
                 const SizedBox(width: 14),
                 const Icon(Icons.access_time, size: 14, color: AppTheme.grey),
                 const SizedBox(width: 4),

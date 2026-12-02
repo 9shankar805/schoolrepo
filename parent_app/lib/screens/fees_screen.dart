@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../utils/nepali_date_helper.dart';
 import '../theme/app_theme.dart';
 import '../data/app_data.dart';
 import '../providers/api_provider.dart';
@@ -373,7 +374,7 @@ class FeesScreen extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(fee.title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.dark)),
-              Text('Invoice: ${fee.invoiceNumber} • Due: ${fee.dueDate}', style: const TextStyle(fontSize: 12, color: AppTheme.grey)),
+              Text('Invoice: ${fee.invoiceNumber} • Due: ${NepaliDateHelper.toBs(fee.dueDate)}', style: const TextStyle(fontSize: 12, color: AppTheme.grey)),
               const SizedBox(height: 16),
               Container(
                 padding: const EdgeInsets.all(16),
@@ -591,7 +592,7 @@ class FeesScreen extends StatelessWidget {
             const Divider(height: 24),
             _ReceiptLine(label: 'Invoice Number', value: fee.invoiceNumber),
             _ReceiptLine(label: 'Description', value: fee.title),
-            _ReceiptLine(label: 'Paid Date', value: fee.paidDate.isNotEmpty ? fee.paidDate : '2026-08-25'),
+            _ReceiptLine(label: 'Paid Date', value: fee.paidDate.isNotEmpty ? NepaliDateHelper.toBs(fee.paidDate) : NepaliDateHelper.today()),
             _ReceiptLine(label: 'Payment Method', value: fee.paymentMethod),
             const _ReceiptLine(label: 'Transaction ID', value: 'TXN-NSH-98472910'),
             const _ReceiptLine(label: 'Status', value: 'Settled & Verified'),
@@ -665,7 +666,7 @@ class _FeeCard extends StatelessWidget {
             Text(fee.title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
             const SizedBox(height: 2),
             Text(
-              isPending ? 'Due by ${fee.dueDate}' : 'Paid on ${fee.paidDate} via ${fee.paymentMethod}',
+              isPending ? 'Due by ${NepaliDateHelper.toBs(fee.dueDate)}' : 'Paid on ${NepaliDateHelper.toBs(fee.paidDate)} via ${fee.paymentMethod}',
               style: const TextStyle(fontSize: 11, color: AppTheme.grey),
             ),
             const Divider(height: 20),

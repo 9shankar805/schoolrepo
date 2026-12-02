@@ -9,6 +9,7 @@ import '../theme/app_theme.dart';
 import '../data/app_data.dart';
 import '../providers/api_provider.dart';
 import '../services/api_service.dart';
+import '../utils/nepali_date_helper.dart';
 import '../widgets/common_widgets.dart';
 
 class DocumentsScreen extends StatefulWidget {
@@ -631,7 +632,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                                           ),
                                           const SizedBox(height: 3),
                                           Text(
-                                            '${doc.type} • ${doc.date}',
+                                            '${doc.type} • ${NepaliDateHelper.toBs(doc.date)}',
                                             style: const TextStyle(fontSize: 11, color: AppTheme.grey),
                                           ),
                                         ],

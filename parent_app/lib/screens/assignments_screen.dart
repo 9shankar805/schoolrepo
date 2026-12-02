@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/nepali_date_helper.dart';
 import 'package:provider/provider.dart';
 import '../theme/app_theme.dart';
 import '../data/app_data.dart';
@@ -162,7 +163,7 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> with SingleTicker
               children: [
                 const Icon(Icons.calendar_today_outlined, size: 16, color: AppTheme.grey),
                 const SizedBox(width: 8),
-                Text('Submission Due Date: ${a.dueDate}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                Text('Submission Due Date: ${NepaliDateHelper.toBs(a.dueDate)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
               ],
             ),
             const SizedBox(height: 12),
@@ -332,7 +333,7 @@ class _AssignmentCard extends StatelessWidget {
                     const Icon(Icons.access_time, size: 14, color: AppTheme.grey),
                     const SizedBox(width: 4),
                     Text(
-                      'Due: ${assignment.dueDate}',
+                      'Due: ${NepaliDateHelper.toBs(assignment.dueDate)}',
                       style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.grey),
                     ),
                   ],

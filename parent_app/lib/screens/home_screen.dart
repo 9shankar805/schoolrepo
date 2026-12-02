@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../utils/nepali_date_helper.dart';
 import '../theme/app_theme.dart';
 import '../data/app_data.dart';
 import '../providers/api_provider.dart';
@@ -636,7 +637,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   Text(
-                    'Due by ${firstDue.dueDate}',
+                    'Due by ${NepaliDateHelper.toBs(firstDue.dueDate)}',
                     style: TextStyle(
                       fontSize: 11,
                       color: isDark ? const Color(0xFF9CA3AF) : AppTheme.textSecondary,
@@ -1109,7 +1110,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              '${exam.type} • ${exam.date}',
+                              '${exam.type} • ${NepaliDateHelper.toBs(exam.date)}',
                               style: TextStyle(
                                 fontSize: 11,
                                 color: isDark ? const Color(0xFF9CA3AF) : AppTheme.textSecondary,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/nepali_date_helper.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import '../data/app_data.dart';
@@ -341,7 +342,7 @@ class _ReportCardScreenState extends State<ReportCardScreen> {
                                     children: [
                                       _StudentInfoRow(label: 'ADMISSION ID', value: child.admissionNo),
                                       const _StudentInfoRow(label: 'DATE OF BIRTH', value: '2067-04-12 (2010 AD)'),
-                                      _StudentInfoRow(label: 'ISSUE DATE', value: card.issueDate),
+                                      _StudentInfoRow(label: 'ISSUE DATE', value: NepaliDateHelper.toBs(card.issueDate)),
                                       _StudentInfoRow(label: 'ATTENDANCE', value: card.attendance, isGreen: true),
                                     ],
                                   ),
