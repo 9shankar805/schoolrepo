@@ -187,36 +187,43 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Column(
                 children: [
                   _SettingsTile(
+                    imageAsset: 'assets/icons/3d/medal.png',
                     icon: Icons.description_outlined,
                     label: 'Academic Report Card',
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportCardScreen())),
                   ),
                   _SettingsTile(
+                    imageAsset: 'assets/icons/3d/student_info.png',
                     icon: Icons.people_outline_rounded,
                     label: 'Faculty & Teacher Directory',
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TeacherContactScreen())),
                   ),
                   _SettingsTile(
+                    imageAsset: 'assets/icons/3d/calendar.png',
                     icon: Icons.event_outlined,
                     label: '1-on-1 Parent-Teacher Meetings',
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MeetingScreen())),
                   ),
                   _SettingsTile(
+                    imageAsset: 'assets/icons/3d/rocket.png',
                     icon: Icons.celebration_outlined,
                     label: 'School Events & Activities',
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EventsScreen())),
                   ),
                   _SettingsTile(
+                    imageAsset: 'assets/icons/3d/heart.png',
                     icon: Icons.health_and_safety_outlined,
                     label: 'Health & Medical Vault',
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HealthScreen())),
                   ),
                   _SettingsTile(
+                    imageAsset: 'assets/icons/3d/crown.png',
                     icon: Icons.emoji_events_outlined,
                     label: 'Conduct & Merit Awards',
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BehaviorScreen())),
                   ),
                   _SettingsTile(
+                    imageAsset: 'assets/icons/3d/student_leave.png',
                     icon: Icons.event_busy_outlined,
                     label: 'Student Leave Applications',
                     showDivider: false,
@@ -235,6 +242,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Column(
                 children: [
                   _SettingsTile(
+                    imageAsset: 'assets/icons/3d/bell.png',
                     icon: Icons.notifications_outlined,
                     label: 'Push Notifications',
                     trailing: Switch(
@@ -245,6 +253,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     onTap: () => setState(() => _notificationsEnabled = !_notificationsEnabled),
                   ),
                   _SettingsTile(
+                    imageAsset: 'assets/icons/3d/settings.png',
                     icon: isDark ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
                     label: 'Dark Appearance Mode',
                     trailing: Switch(
@@ -255,12 +264,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     onTap: () => themeProvider?.toggle(),
                   ),
                   _SettingsTile(
+                    imageAsset: 'assets/icons/3d/bulb.png',
                     icon: Icons.language_outlined,
                     label: 'Language / भाषा',
                     value: _selectedLanguage,
                     onTap: () => _showLanguageDialog(context),
                   ),
                   _SettingsTile(
+                    imageAsset: 'assets/icons/3d/lock.png',
                     icon: Icons.security_rounded,
                     label: 'Biometric Security Lock',
                     trailing: Switch(
@@ -510,6 +521,7 @@ class _ProfileStat extends StatelessWidget {
 }
 
 class _SettingsTile extends StatelessWidget {
+  final String? imageAsset;
   final IconData icon;
   final String label;
   final VoidCallback onTap;
@@ -519,6 +531,7 @@ class _SettingsTile extends StatelessWidget {
   final Widget? trailing;
 
   const _SettingsTile({
+    this.imageAsset,
     required this.icon,
     required this.label,
     required this.onTap,
@@ -537,7 +550,18 @@ class _SettingsTile extends StatelessWidget {
           color: Colors.transparent,
           child: ListTile(
             onTap: onTap,
-            leading: Icon(icon, color: c, size: 22),
+            leading: imageAsset != null
+                ? SizedBox(
+                    width: 26,
+                    height: 26,
+                    child: Image.asset(
+                      imageAsset!,
+                      fit: BoxFit.contain,
+                      filterQuality: FilterQuality.high,
+                      errorBuilder: (_, __, ___) => Icon(icon, color: c, size: 22),
+                    ),
+                  )
+                : Icon(icon, color: c, size: 22),
             title: Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: c)),
             trailing: trailing ?? (value != null
                 ? Text(value!, style: const TextStyle(fontSize: 11, color: AppTheme.grey, fontWeight: FontWeight.w700))

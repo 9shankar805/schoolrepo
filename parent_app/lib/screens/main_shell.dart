@@ -57,21 +57,24 @@ class _MainShellState extends State<MainShell> {
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
               _NavItem(
-                icon: Icons.grid_view_rounded,
+                imageAsset: 'assets/icons/3d/nav_home.png',
+                fallbackIcon: Icons.grid_view_rounded,
                 label: 'Home',
                 index: 0,
                 current: _currentIndex,
                 onTap: (i) => setState(() => _currentIndex = i),
               ),
               _NavItem(
-                icon: Icons.school_rounded,
+                imageAsset: 'assets/icons/3d/student_info.png',
+                fallbackIcon: Icons.school_rounded,
                 label: 'Student',
                 index: 1,
                 current: _currentIndex,
                 onTap: (i) => setState(() => _currentIndex = i),
               ),
               _NavItem(
-                icon: Icons.chat_bubble_rounded,
+                imageAsset: 'assets/icons/3d/chat_bubble.png',
+                fallbackIcon: Icons.chat_bubble_rounded,
                 label: 'Chat',
                 index: 2,
                 current: _currentIndex,
@@ -79,7 +82,8 @@ class _MainShellState extends State<MainShell> {
                 badge: unreadMsgs > 0 ? unreadMsgs : null,
               ),
               _NavItem(
-                icon: Icons.account_balance_wallet_rounded,
+                imageAsset: 'assets/icons/3d/wallet.png',
+                fallbackIcon: Icons.account_balance_wallet_rounded,
                 label: 'Fees',
                 index: 3,
                 current: _currentIndex,
@@ -87,7 +91,8 @@ class _MainShellState extends State<MainShell> {
                 badge: pendingFees > 0 ? pendingFees : null,
               ),
               _NavItem(
-                icon: Icons.person_rounded,
+                imageAsset: 'assets/icons/3d/nav_profile.png',
+                fallbackIcon: Icons.person_rounded,
                 label: 'Profile',
                 index: 4,
                 current: _currentIndex,
@@ -102,14 +107,16 @@ class _MainShellState extends State<MainShell> {
 }
 
 class _NavItem extends StatelessWidget {
-  final IconData icon;
+  final String imageAsset;
+  final IconData fallbackIcon;
   final String label;
   final int index, current;
   final ValueChanged<int> onTap;
   final int? badge;
 
   const _NavItem({
-    required this.icon,
+    required this.imageAsset,
+    required this.fallbackIcon,
     required this.label,
     required this.index,
     required this.current,
@@ -120,11 +127,15 @@ class _NavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isSelected = index == current;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     if (isSelected) {
       return GestureDetector(
         onTap: () => onTap(index),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
             gradient: AppTheme.primaryGradient,
             borderRadius: BorderRadius.circular(24),
@@ -139,7 +150,16 @@ class _NavItem extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, color: Colors.white, size: 18),
+              SizedBox(
+                width: 22,
+                height: 22,
+                child: Image.asset(
+                  imageAsset,
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.high,
+                  errorBuilder: (_, __, ___) => Icon(fallbackIcon, color: Colors.white, size: 18),
+                ),
+              ),
               const SizedBox(width: 6),
               Text(
                 label,
@@ -157,17 +177,30 @@ class _NavItem extends StatelessWidget {
     }
     return GestureDetector(
       onTap: () => onTap(index),
+      behavior: HitTestBehavior.opaque,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Icon(icon, color: AppTheme.grey, size: 22),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            child: Opacity(
+              opacity: isDark ? 0.72 : 0.78,
+              child: SizedBox(
+                width: 26,
+                height: 26,
+                child: Image.asset(
+                  imageAsset,
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.high,
+                  errorBuilder: (_, __, ___) => Icon(fallbackIcon, color: AppTheme.grey, size: 22),
+                ),
+              ),
+            ),
           ),
           if (badge != null && badge! > 0)
             Positioned(
-              right: 6,
-              top: 4,
+              right: 4,
+              top: 2,
               child: Container(
                 padding: const EdgeInsets.all(3),
                 decoration: const BoxDecoration(

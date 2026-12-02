@@ -140,13 +140,61 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
           ),
-          CircleIconButton(
-            icon: Icons.notifications_none_rounded,
-            badge: unread,
-            size: 40,
+          GestureDetector(
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => const NotificationsScreen()),
+            ),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: isDark ? AppTheme.darkCard : Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: isDark ? AppTheme.darkBorder : AppTheme.border,
+                      width: 1.0,
+                    ),
+                  ),
+                  padding: const EdgeInsets.all(7),
+                  child: Image.asset(
+                    'assets/icons/3d/bell.png',
+                    fit: BoxFit.contain,
+                    filterQuality: FilterQuality.high,
+                    errorBuilder: (_, __, ___) => Icon(
+                      Icons.notifications_none_rounded,
+                      color: isDark ? Colors.white : AppTheme.textPrimary,
+                      size: 20,
+                    ),
+                  ),
+                ),
+                if (unread > 0)
+                  Positioned(
+                    right: -2,
+                    top: -2,
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: const BoxDecoration(
+                        color: AppTheme.red,
+                        shape: BoxShape.circle,
+                      ),
+                      constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                      child: Center(
+                        child: Text(
+                          unread > 9 ? '9+' : '$unread',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 9,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
         ],
@@ -446,6 +494,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         children: [
                           Expanded(
                             child: _FintechStatTile(
+                              imageAsset: 'assets/icons/3d/star.png',
                               icon: Icons.calendar_today_rounded,
                               iconColor: const Color(0xFF7475F9),
                               label: 'GPA',
@@ -463,6 +512,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           Expanded(
                             child: _FintechStatTile(
+                              imageAsset: 'assets/icons/3d/fluent_clipboard.png',
                               icon: Icons.how_to_reg_rounded,
                               iconColor: const Color(0xFF059669),
                               label: 'Attendance',
@@ -480,6 +530,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           Expanded(
                             child: _FintechStatTile(
+                              imageAsset: 'assets/icons/3d/medal.png',
                               icon: Icons.workspace_premium_outlined,
                               iconColor: const Color(0xFFD97706),
                               label: 'Class Rank',
@@ -524,7 +575,20 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         child: Row(
           children: [
-            const Icon(Icons.payment_rounded, color: AppTheme.orange, size: 20),
+            SizedBox(
+              width: 28,
+              height: 28,
+              child: Image.asset(
+                'assets/icons/3d/wallet.png',
+                fit: BoxFit.contain,
+                filterQuality: FilterQuality.high,
+                errorBuilder: (_, __, ___) => const Icon(
+                  Icons.payment_rounded,
+                  color: AppTheme.orange,
+                  size: 20,
+                ),
+              ),
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
@@ -589,16 +653,22 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Row(
           children: [
             Container(
-              width: 38,
-              height: 38,
+              width: 42,
+              height: 42,
+              padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
                 color: isDark ? AppTheme.darkSurface : AppTheme.primaryLight,
                 borderRadius: BorderRadius.circular(AppTheme.radiusInner),
               ),
-              child: const Icon(
-                Icons.directions_bus_outlined,
-                color: AppTheme.primary,
-                size: 20,
+              child: Image.asset(
+                'assets/icons/3d/bus_travel.png',
+                fit: BoxFit.contain,
+                filterQuality: FilterQuality.high,
+                errorBuilder: (_, __, ___) => const Icon(
+                  Icons.directions_bus_outlined,
+                  color: AppTheme.primary,
+                  size: 20,
+                ),
               ),
             ),
             const SizedBox(width: 12),
@@ -653,43 +723,67 @@ class _HomeScreenState extends State<HomeScreen> {
       {
         'label': 'Homework',
         'icon': Icons.assignment_outlined,
+        'image': 'assets/icons/3d/homework.png',
+        'color': const Color(0xFFEFF6FF),
+        'border': const Color(0xFFDBEAFE),
         'screen': const AssignmentsScreen(),
         'badge': pendingAssignments > 0 ? '$pendingAssignments' : null,
       },
       {
         'label': 'Exams',
         'icon': Icons.quiz_outlined,
+        'image': 'assets/icons/3d/target.png',
+        'color': const Color(0xFFF5F3FF),
+        'border': const Color(0xFFEDE9FE),
         'screen': const ExamsScreen(),
         'badge': nextExamDays != null ? '${nextExamDays}d' : null,
       },
       {
         'label': 'Report Card',
         'icon': Icons.description_outlined,
+        'image': 'assets/icons/3d/medal.png',
+        'color': const Color(0xFFFFFBEB),
+        'border': const Color(0xFFFDE68A),
         'screen': const ReportCardScreen(),
       },
       {
         'label': 'Faculty',
         'icon': Icons.people_outline_rounded,
+        'image': 'assets/icons/3d/student_info.png',
+        'color': const Color(0xFFF0FDFA),
+        'border': const Color(0xFFCCFBF1),
         'screen': const TeacherContactScreen(),
       },
       {
         'label': 'Leave',
         'icon': Icons.event_busy_outlined,
+        'image': 'assets/icons/3d/student_leave.png',
+        'color': const Color(0xFFFEF2F2),
+        'border': const Color(0xFFFECACA),
         'screen': const LeaveRequestScreen(),
       },
       {
         'label': 'Meetings',
         'icon': Icons.calendar_month_outlined,
+        'image': 'assets/icons/3d/calendar.png',
+        'color': const Color(0xFFEEF2FF),
+        'border': const Color(0xFFE0E7FF),
         'screen': const MeetingScreen(),
       },
       {
         'label': 'Events',
         'icon': Icons.celebration_outlined,
+        'image': 'assets/icons/3d/rocket.png',
+        'color': const Color(0xFFFFF7ED),
+        'border': const Color(0xFFFED7AA),
         'screen': const EventsScreen(),
       },
       {
         'label': 'Health',
         'icon': Icons.health_and_safety_outlined,
+        'image': 'assets/icons/3d/heart.png',
+        'color': const Color(0xFFECFDF5),
+        'border': const Color(0xFFA7F3D0),
         'screen': const HealthScreen(),
       },
     ];
@@ -714,6 +808,12 @@ class _HomeScreenState extends State<HomeScreen> {
             itemBuilder: (_, i) {
               final m = modules[i];
               final badge = m['badge'] as String?;
+              final cardColor = m['color'] as Color;
+              final borderColor = m['border'] as Color;
+              final bg = isDark
+                  ? Color.alphaBlend(cardColor.withValues(alpha: 0.16), AppTheme.darkCard)
+                  : cardColor;
+              final border = isDark ? cardColor.withValues(alpha: 0.3) : borderColor;
 
               return InkWell(
                 onTap: () => Navigator.push(
@@ -728,20 +828,32 @@ class _HomeScreenState extends State<HomeScreen> {
                       clipBehavior: Clip.none,
                       children: [
                         Container(
-                          width: 48,
-                          height: 48,
+                          width: 52,
+                          height: 52,
+                          padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: isDark ? AppTheme.darkCard : Colors.white,
-                            borderRadius: BorderRadius.circular(AppTheme.radiusControl),
-                            border: Border.all(
-                              color: isDark ? AppTheme.darkBorder : AppTheme.border,
-                              width: 1.0,
-                            ),
+                            color: bg,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: border, width: 1.0),
+                            boxShadow: [
+                              BoxShadow(
+                                color: isDark
+                                    ? Colors.black.withValues(alpha: 0.2)
+                                    : cardColor.withValues(alpha: 0.45),
+                                blurRadius: 8,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
                           ),
-                          child: Icon(
-                            m['icon'] as IconData,
-                            color: isDark ? Colors.white70 : AppTheme.textPrimary,
-                            size: 22,
+                          child: Image.asset(
+                            m['image'] as String,
+                            fit: BoxFit.contain,
+                            filterQuality: FilterQuality.high,
+                            errorBuilder: (_, __, ___) => Icon(
+                              m['icon'] as IconData,
+                              color: isDark ? Colors.white70 : AppTheme.textPrimary,
+                              size: 22,
+                            ),
                           ),
                         ),
                         if (badge != null)
@@ -905,16 +1017,22 @@ class _HomeScreenState extends State<HomeScreen> {
                 : Row(
                     children: [
                       Container(
-                        width: 42,
-                        height: 42,
+                        width: 44,
+                        height: 44,
+                        padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
                           color: isDark ? AppTheme.darkSurface : AppTheme.primaryLight,
                           borderRadius: BorderRadius.circular(AppTheme.radiusInner),
                         ),
-                        child: const Icon(
-                          Icons.quiz_outlined,
-                          color: AppTheme.primary,
-                          size: 20,
+                        child: Image.asset(
+                          'assets/icons/3d/bulb.png',
+                          fit: BoxFit.contain,
+                          filterQuality: FilterQuality.high,
+                          errorBuilder: (_, __, ___) => const Icon(
+                            Icons.quiz_outlined,
+                            color: AppTheme.primary,
+                            size: 20,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -986,10 +1104,19 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(
-                            Icons.campaign_outlined,
-                            color: isDark ? Colors.white70 : AppTheme.textSecondary,
-                            size: 18,
+                          SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: Image.asset(
+                              'assets/icons/3d/megaphone.png',
+                              fit: BoxFit.contain,
+                              filterQuality: FilterQuality.high,
+                              errorBuilder: (_, __, ___) => Icon(
+                                Icons.campaign_outlined,
+                                color: isDark ? Colors.white70 : AppTheme.textSecondary,
+                                size: 18,
+                              ),
+                            ),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -1048,6 +1175,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
 
 class _FintechStatTile extends StatelessWidget {
+  final String imageAsset;
   final IconData icon;
   final Color iconColor;
   final String label;
@@ -1055,6 +1183,7 @@ class _FintechStatTile extends StatelessWidget {
   final VoidCallback onTap;
 
   const _FintechStatTile({
+    required this.imageAsset,
     required this.icon,
     required this.iconColor,
     required this.label,
@@ -1075,16 +1204,22 @@ class _FintechStatTile extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              width: 32,
-              height: 32,
+              width: 34,
+              height: 34,
+              padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
                 color: iconColor.withValues(alpha: isDark ? 0.2 : 0.1),
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(9),
               ),
-              child: Icon(
-                icon,
-                size: 18,
-                color: iconColor,
+              child: Image.asset(
+                imageAsset,
+                fit: BoxFit.contain,
+                filterQuality: FilterQuality.high,
+                errorBuilder: (_, __, ___) => Icon(
+                  icon,
+                  size: 18,
+                  color: iconColor,
+                ),
               ),
             ),
             const SizedBox(width: 8),

@@ -106,12 +106,21 @@ class FeesScreen extends StatelessWidget {
                                 color: Colors.white,
                                 borderRadius: BorderRadius.circular(12),
                               ),
-                              child: const Row(
+                              child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.payment, size: 15, color: Color(0xFF2563EB)),
-                                  SizedBox(width: 6),
-                                  Text(
+                                  SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: Image.asset(
+                                      'assets/icons/3d/wallet.png',
+                                      fit: BoxFit.contain,
+                                      filterQuality: FilterQuality.high,
+                                      errorBuilder: (_, __, ___) => const Icon(Icons.payment, size: 15, color: Color(0xFF2563EB)),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  const Text(
                                     'Pay Dues',
                                     style: TextStyle(
                                       fontWeight: FontWeight.w900,

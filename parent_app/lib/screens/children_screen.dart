@@ -199,6 +199,7 @@ class _ChildrenScreenState extends State<ChildrenScreen> {
             const SectionHeader(title: 'Academic & Performance Services', icon: Icons.school_outlined),
             const SizedBox(height: 12),
             _AcademicTile(
+              imageAsset: 'assets/icons/3d/leaderboard.png',
               icon: Icons.bar_chart_rounded,
               label: 'Grades & Terminal Marks',
               subtitle: 'Current GPA: ${child.gpa.toStringAsFixed(2)} • Top 5% standing',
@@ -206,6 +207,7 @@ class _ChildrenScreenState extends State<ChildrenScreen> {
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GradesScreen())),
             ),
             _AcademicTile(
+              imageAsset: 'assets/icons/3d/medal.png',
               icon: Icons.description_outlined,
               label: 'Terminal Report Card',
               subtitle: 'Official digital marksheet & teacher remarks',
@@ -213,6 +215,7 @@ class _ChildrenScreenState extends State<ChildrenScreen> {
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportCardScreen())),
             ),
             _AcademicTile(
+              imageAsset: 'assets/icons/3d/fluent_clipboard.png',
               icon: Icons.how_to_reg_rounded,
               label: 'Attendance Log',
               subtitle: '${(child.attendance * 100).toInt()}% total attendance across subjects',
@@ -220,6 +223,7 @@ class _ChildrenScreenState extends State<ChildrenScreen> {
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AttendanceScreen())),
             ),
             _AcademicTile(
+              imageAsset: 'assets/icons/3d/homework.png',
               icon: Icons.assignment_outlined,
               label: 'Assignments & Homework',
               subtitle: '${api.assignments.where((a) => !a.isCompleted).length} tasks pending submission',
@@ -227,6 +231,7 @@ class _ChildrenScreenState extends State<ChildrenScreen> {
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AssignmentsScreen())),
             ),
             _AcademicTile(
+              imageAsset: 'assets/icons/3d/target.png',
               icon: Icons.quiz_outlined,
               label: 'Exams & Term Schedules',
               subtitle: '${api.exams.length} scheduled tests & examinations',
@@ -234,6 +239,7 @@ class _ChildrenScreenState extends State<ChildrenScreen> {
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ExamsScreen())),
             ),
             _AcademicTile(
+              imageAsset: 'assets/icons/3d/calendar.png',
               icon: Icons.calendar_month_rounded,
               label: 'Weekly Class Routine',
               subtitle: 'Period timings, room numbers & faculty schedule',
@@ -241,6 +247,7 @@ class _ChildrenScreenState extends State<ChildrenScreen> {
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ScheduleScreen())),
             ),
             _AcademicTile(
+              imageAsset: 'assets/icons/3d/heart.png',
               icon: Icons.health_and_safety_outlined,
               label: 'Health & Immunization Record',
               subtitle: 'Medical profile, allergies & nurse clinic visits',
@@ -248,6 +255,7 @@ class _ChildrenScreenState extends State<ChildrenScreen> {
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HealthScreen())),
             ),
             _AcademicTile(
+              imageAsset: 'assets/icons/3d/crown.png',
               icon: Icons.emoji_events_outlined,
               label: 'Behavior & Merits',
               subtitle: 'Merit points, conduct timeline & commendations',
@@ -410,12 +418,14 @@ class _DetailBadge extends StatelessWidget {
 }
 
 class _AcademicTile extends StatelessWidget {
+  final String? imageAsset;
   final IconData icon;
   final String label, subtitle;
   final Color color;
   final VoidCallback onTap;
 
   const _AcademicTile({
+    this.imageAsset,
     required this.icon,
     required this.label,
     required this.subtitle,
@@ -433,13 +443,21 @@ class _AcademicTile extends StatelessWidget {
         child: Row(
           children: [
             Container(
-              width: 44,
-              height: 44,
+              width: 46,
+              height: 46,
+              padding: imageAsset != null ? const EdgeInsets.all(6) : EdgeInsets.zero,
               decoration: BoxDecoration(
                 color: color.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: Icon(icon, color: color, size: 22),
+              child: imageAsset != null
+                  ? Image.asset(
+                      imageAsset!,
+                      fit: BoxFit.contain,
+                      filterQuality: FilterQuality.high,
+                      errorBuilder: (_, __, ___) => Icon(icon, color: color, size: 22),
+                    )
+                  : Icon(icon, color: color, size: 22),
             ),
             const SizedBox(width: 14),
             Expanded(
