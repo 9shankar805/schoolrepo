@@ -118,7 +118,9 @@ class Child {
       name: name,
       firstName: json['first_name']?.toString() ?? (name.split(' ').isNotEmpty ? name.split(' ').first : ''),
       lastName: json['last_name']?.toString() ?? (name.split(' ').length > 1 ? name.split(' ').last : ''),
-      grade: grade.isNotEmpty ? (grade.toLowerCase().startsWith('grade') || grade.toLowerCase().startsWith('class') ? grade : 'Grade $grade') : '',
+      grade: grade.isNotEmpty
+          ? (RegExp(r'^\d+$').hasMatch(grade.trim()) ? 'Class ${grade.trim()}' : grade.trim())
+          : '',
       section: section.isNotEmpty ? (section.toLowerCase().startsWith('section') ? section : 'Section $section') : '',
       avatar: initial,
       photo: photo,
