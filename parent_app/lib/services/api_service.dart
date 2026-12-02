@@ -505,6 +505,33 @@ class ApiService {
     return null;
   }
 
+  static Future<ConversationItem?> startConversation({
+    required int teacherId,
+    int? studentId,
+    required String subject,
+    required String message,
+  }) async {
+    try {
+      final response = await _client.post(
+        Uri.parse('$baseUrl/messages/conversations'),
+        headers: await _getHeaders(),
+        body: jsonEncode({
+          'teacher_id': teacherId,
+          if (studentId != null && studentId > 0) 'student_id': studentId,
+          'subject': subject,
+          'message': message,
+        }),
+      );
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        final data = _extractData(response);
+        if (data is Map<String, dynamic>) {
+          return ConversationItem.fromJson(data);
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
   // ==========================================================================
   // 9. BUS & GPS TRACKING MODULE
   // ==========================================================================

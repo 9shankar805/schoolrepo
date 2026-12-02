@@ -142,6 +142,13 @@ class ApiProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> refreshConversations() async {
+    try {
+      _conversations = await ApiService.getConversations();
+      notifyListeners();
+    } catch (_) {}
+  }
+
   Future<void> refreshReportCards() async {
     try {
       final childId = selectedChild.id;

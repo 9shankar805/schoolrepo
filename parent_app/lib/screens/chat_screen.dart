@@ -23,6 +23,122 @@ class _ChatListScreenState extends State<ChatListScreen> {
     super.dispose();
   }
 
+  void _showNewConversationSheet(BuildContext context, ApiProvider api) {
+    final teachers = api.teachers;
+    if (teachers.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No teachers available to message right now.'),
+          backgroundColor: AppTheme.primary,
+        ),
+      );
+      return;
+    }
+
+    int selectedTeacherId = teachers.first.id;
+    final subjectCtrl = TextEditingController(text: 'Academic Inquiry');
+    final msgCtrl = TextEditingController();
+    bool sending = false;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final isDark = Theme.of(ctx).brightness == Brightness.dark;
+          final fillColor = isDark ? AppTheme.darkSurface : AppTheme.lightBg;
+
+          return Padding(
+            padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('New Faculty Message', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                    IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<int>(
+                  value: selectedTeacherId,
+                  decoration: InputDecoration(labelText: 'Select Teacher', filled: true, fillColor: fillColor),
+                  items: teachers
+                      .where((t) => t.id > 0)
+                      .map((t) => DropdownMenuItem(
+                            value: t.id,
+                            child: Text('${t.name} (${t.subject})', overflow: TextOverflow.ellipsis),
+                          ))
+                      .toList(),
+                  onChanged: (val) {
+                    if (val != null) setSheetState(() => selectedTeacherId = val);
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: subjectCtrl,
+                  decoration: InputDecoration(labelText: 'Subject', filled: true, fillColor: fillColor),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: msgCtrl,
+                  maxLines: 3,
+                  onChanged: (_) => setSheetState(() {}),
+                  decoration: InputDecoration(
+                    labelText: 'Message',
+                    hintText: 'Write your message to the teacher...',
+                    filled: true,
+                    fillColor: fillColor,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton(
+                    onPressed: sending || selectedTeacherId <= 0 || msgCtrl.text.trim().isEmpty
+                        ? null
+                        : () async {
+                            final messenger = ScaffoldMessenger.of(context);
+                            final nav = Navigator.of(context);
+                            setSheetState(() => sending = true);
+                            final conv = await ApiService.startConversation(
+                              teacherId: selectedTeacherId,
+                              studentId: api.selectedChild.id,
+                              subject: subjectCtrl.text.trim().isEmpty ? 'General Inquiry' : subjectCtrl.text.trim(),
+                              message: msgCtrl.text.trim(),
+                            );
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            if (conv != null && mounted) {
+                              await api.refreshConversations();
+                              nav.push(MaterialPageRoute(builder: (_) => ChatConversationScreen(conversation: conv)));
+                            } else if (mounted) {
+                              messenger.showSnackBar(
+                                const SnackBar(
+                                  content: Text('Could not start conversation. Please try again.'),
+                                  backgroundColor: AppTheme.red,
+                                ),
+                              );
+                            }
+                          },
+                    child: sending
+                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                        : const Text('Send Message'),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final api = context.watch<ApiProvider>();
@@ -37,6 +153,13 @@ class _ChatListScreenState extends State<ChatListScreen> {
       appBar: AppBar(
         title: const Text('Faculty Messages'),
         automaticallyImplyLeading: false,
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: AppTheme.primary,
+        foregroundColor: Colors.white,
+        onPressed: () => _showNewConversationSheet(context, api),
+        icon: const Icon(Icons.add_comment_rounded, size: 18),
+        label: const Text('New Message', style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       body: Column(
         children: [
@@ -61,14 +184,23 @@ class _ChatListScreenState extends State<ChatListScreen> {
             ),
           ),
           Expanded(
-            child: convs.isEmpty
-                ? const EmptyStateWidget(
-                    icon: Icons.chat_bubble_outline_rounded,
-                    title: 'No conversations found',
-                    subtitle: 'Start a message conversation with any subject teacher.',
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+            child: RefreshIndicator(
+              onRefresh: () => api.refreshConversations(),
+              color: AppTheme.primary,
+              child: convs.isEmpty
+                  ? ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: const [
+                        SizedBox(height: 80),
+                        EmptyStateWidget(
+                          icon: Icons.chat_bubble_outline_rounded,
+                          title: 'No conversations found',
+                          subtitle: 'Tap "New Message" below to start a conversation with a teacher.',
+                        ),
+                      ],
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
                     itemCount: convs.length,
                     itemBuilder: (context, idx) {
                       final c = convs[idx];
@@ -171,6 +303,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
                       );
                     },
                   ),
+            ),
           ),
         ],
       ),
@@ -238,7 +371,18 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     setState(() => _messages.add(sent));
     _scrollToBottom();
 
-    await ApiService.sendMessage(widget.conversation.id, text);
+    final saved = await ApiService.sendMessage(widget.conversation.id, text);
+    if (saved == null && mounted) {
+      setState(() => _messages.remove(sent));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Failed to send message. Please check your connection.'),
+          backgroundColor: AppTheme.red,
+        ),
+      );
+    } else if (mounted) {
+      context.read<ApiProvider>().refreshConversations();
+    }
   }
 
   Future<void> _callTeacher() async {
@@ -289,6 +433,11 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh_rounded),
+            tooltip: 'Refresh Messages',
+            onPressed: _loadMessages,
+          ),
           IconButton(
             icon: const Icon(Icons.phone_outlined),
             tooltip: 'Call Faculty',
