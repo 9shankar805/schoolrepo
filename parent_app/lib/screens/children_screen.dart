@@ -213,7 +213,7 @@ class _ChildrenScreenState extends State<ChildrenScreen> {
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const GradesScreen())),
             ),
             _AcademicTile(
-              imageAsset: 'assets/icons/3d/medal.png',
+              imageAsset: 'assets/icons/3d/report_card_icon.png',
               icon: Icons.description_outlined,
               label: 'Terminal Report Card',
               subtitle: 'Official digital marksheet & teacher remarks',

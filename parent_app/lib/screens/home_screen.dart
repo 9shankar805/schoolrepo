@@ -771,7 +771,7 @@ class _HomeScreenState extends State<HomeScreen> {
       {
         'label': 'Report Card',
         'icon': Icons.description_outlined,
-        'image': 'assets/icons/3d/medal.png',
+        'image': 'assets/icons/3d/report_card_icon.png',
         'color': const Color(0xFFFFFBEB),
         'border': const Color(0xFFFDE68A),
         'screen': const ReportCardScreen(),
@@ -787,7 +787,7 @@ class _HomeScreenState extends State<HomeScreen> {
       {
         'label': 'Leave',
         'icon': Icons.event_busy_outlined,
-        'image': 'assets/icons/3d/student_leave.png',
+        'image': 'assets/icons/3d/leave_icon.png',
         'color': const Color(0xFFFEF2F2),
         'border': const Color(0xFFFECACA),
         'screen': const LeaveRequestScreen(),
@@ -803,7 +803,7 @@ class _HomeScreenState extends State<HomeScreen> {
       {
         'label': 'Events',
         'icon': Icons.celebration_outlined,
-        'image': 'assets/icons/3d/rocket.png',
+        'image': 'assets/icons/3d/events_icon.png',
         'color': const Color(0xFFFFF7ED),
         'border': const Color(0xFFFED7AA),
         'screen': const EventsScreen(),

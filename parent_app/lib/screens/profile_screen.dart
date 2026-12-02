@@ -196,7 +196,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Column(
                 children: [
                   _SettingsTile(
-                    imageAsset: 'assets/icons/3d/medal.png',
+                    imageAsset: 'assets/icons/3d/report_card_icon.png',
                     icon: Icons.description_outlined,
                     label: 'Academic Report Card',
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportCardScreen())),
@@ -214,7 +214,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MeetingScreen())),
                   ),
                   _SettingsTile(
-                    imageAsset: 'assets/icons/3d/rocket.png',
+                    imageAsset: 'assets/icons/3d/events_icon.png',
                     icon: Icons.celebration_outlined,
                     label: 'School Events & Activities',
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EventsScreen())),
@@ -232,7 +232,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BehaviorScreen())),
                   ),
                   _SettingsTile(
-                    imageAsset: 'assets/icons/3d/student_leave.png',
+                    imageAsset: 'assets/icons/3d/leave_icon.png',
                     icon: Icons.event_busy_outlined,
                     label: 'Student Leave Applications',
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LeaveRequestScreen())),
