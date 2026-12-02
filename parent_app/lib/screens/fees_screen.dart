@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../theme/app_theme.dart';
 import '../data/app_data.dart';
@@ -21,6 +22,16 @@ class FeesScreen extends StatelessWidget {
 
     final double totalPending = pendingList.fold(0.0, (sum, f) => sum + f.dueAmount);
     final double totalPaid = paidList.fold(0.0, (sum, f) => sum + f.paidAmount);
+    final double totalBilled = fees.fold(0.0, (sum, f) => sum + f.amount);
+    final family = api.familyFeeSummary;
+    final fmt = NumberFormat('#,##0');
+
+    final double famBilled = family != null ? family.totalBilled : totalBilled;
+    final double famPaid = family != null ? family.totalPaid : totalPaid;
+    final double famOutstanding = family != null ? family.totalOutstanding : totalPending;
+    final String guardianLabel = family != null && family.guardianName.isNotEmpty
+        ? family.guardianName
+        : child.name;
 
     final canPop = Navigator.canPop(context);
 
@@ -53,11 +64,21 @@ class FeesScreen extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Expanded(
-                          child: Text(
-                            'Account Ledger • ${child.name}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                guardianLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900),
+                              ),
+                              if (family != null && family.guardianPhone.isNotEmpty)
+                                Text(
+                                  'Father/Guardian • ${family.guardianPhone}',
+                                  style: const TextStyle(color: Colors.white70, fontSize: 11.5, fontWeight: FontWeight.w600),
+                                ),
+                            ],
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -69,39 +90,66 @@ class FeesScreen extends StatelessWidget {
                             border: Border.all(color: Colors.white30),
                           ),
                           child: Text(
-                            totalPending > 0 ? 'Payment Due' : 'All Settled',
-                            style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+                            family != null && family.siblingDiscountEligible
+                                ? 'Sibling Discount • ${family.childrenCount} Children'
+                                : (famOutstanding > 0 ? 'Payment Due' : 'All Settled'),
+                            style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
-                    const Text('Total Outstanding Due', style: TextStyle(color: Colors.white70, fontSize: 13)),
-                    const SizedBox(height: 4),
-                    Text(
-                      'NPR ${totalPending.toStringAsFixed(2)}',
-                      style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w900),
-                    ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('Total Paid (Academic Year)', style: TextStyle(color: Colors.white70, fontSize: 10)),
-                              Text('NPR ${totalPaid.toStringAsFixed(2)}', style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800)),
+                              const Text('Total Billed', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                              const SizedBox(height: 2),
+                              Text('Rs ${fmt.format(famBilled)}',
+                                  style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
                             ],
                           ),
                         ),
-                        if (totalPending > 0 && pendingList.isNotEmpty) ...[
-                          const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('Paid', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                              const SizedBox(height: 2),
+                              Text('Rs ${fmt.format(famPaid)}',
+                                  style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
+                            ],
+                          ),
+                        ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('Outstanding', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                              const SizedBox(height: 2),
+                              Text('Rs ${fmt.format(famOutstanding)}',
+                                  style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (totalPending > 0 && pendingList.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Selected: ${child.name} (Rs ${fmt.format(totalPending)} due)',
+                            style: const TextStyle(color: Colors.white70, fontSize: 11.5, fontWeight: FontWeight.w600),
+                          ),
                           InkWell(
                             onTap: () => _showPaymentSheet(context, pendingList.first),
                             borderRadius: BorderRadius.circular(12),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                               decoration: BoxDecoration(
                                 color: Colors.white,
                                 borderRadius: BorderRadius.circular(12),
@@ -110,8 +158,8 @@ class FeesScreen extends StatelessWidget {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   SizedBox(
-                                    width: 18,
-                                    height: 18,
+                                    width: 16,
+                                    height: 16,
                                     child: Image.asset(
                                       'assets/icons/3d/wallet.png',
                                       fit: BoxFit.contain,
@@ -133,13 +181,116 @@ class FeesScreen extends StatelessWidget {
                             ),
                           ),
                         ],
-                      ],
-                    ),
+                      ),
+                    ],
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: 12),
+            if (family != null && family.children.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 108,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  itemCount: family.children.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 10),
+                  itemBuilder: (ctx, i) {
+                    final cs = family.children[i];
+                    final isSel = cs.id == child.id;
+                    final isPaid = cs.status == 'paid';
+                    final isPartial = cs.status == 'partial';
+                    final badgeBg = isPaid
+                        ? const Color(0xFFDCFCE7)
+                        : (isPartial ? const Color(0xFFFEF3C7) : const Color(0xFFFEE2E2));
+                    final badgeFg = isPaid
+                        ? const Color(0xFF15803D)
+                        : (isPartial ? const Color(0xFFB45309) : const Color(0xFFB91C1C));
+                    final classSec = [cs.className, if (cs.sectionName.isNotEmpty) cs.sectionName].join(' — ');
+
+                    return GestureDetector(
+                      onTap: () {
+                        final match = api.children.where((c) => c.id == cs.id).firstOrNull;
+                        if (match != null) api.selectChild(match);
+                      },
+                      child: Container(
+                        width: 228,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: isDark ? AppTheme.darkCard : Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: isSel ? AppTheme.primary : (isDark ? AppTheme.darkBorder : AppTheme.border),
+                            width: isSel ? 1.6 : 1.0,
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    cs.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                  decoration: BoxDecoration(color: badgeBg, borderRadius: BorderRadius.circular(8)),
+                                  child: Text(
+                                    isPaid ? 'Paid' : (isPartial ? 'Partial' : 'Unpaid'),
+                                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: badgeFg),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Text(
+                              classSec.isNotEmpty ? classSec : 'Student',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 11, color: AppTheme.grey),
+                            ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text('Billed', style: TextStyle(fontSize: 9.5, color: AppTheme.grey)),
+                                    Text('Rs ${fmt.format(cs.billed)}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                                  ],
+                                ),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text('Paid', style: TextStyle(fontSize: 9.5, color: AppTheme.grey)),
+                                    Text('Rs ${fmt.format(cs.paid)}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.green)),
+                                  ],
+                                ),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    const Text('Due', style: TextStyle(fontSize: 9.5, color: AppTheme.grey)),
+                                    Text('Rs ${fmt.format(cs.due)}', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: cs.due > 0 ? AppTheme.red : AppTheme.green)),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+            const SizedBox(height: 10),
 
             Container(
               decoration: BoxDecoration(

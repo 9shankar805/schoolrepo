@@ -37,6 +37,7 @@ class ApiProvider extends ChangeNotifier {
   List<ConversationItem> _conversations = [];
   HealthProfile _healthProfile = const HealthProfile();
   BusInfo? _busInfo;
+  FamilyFeeSummary? _familyFeeSummary;
 
   bool get isLoading => _isLoading;
   Map<String, dynamic>? get userProfile => _userProfile;
@@ -59,6 +60,7 @@ class ApiProvider extends ChangeNotifier {
   List<ConversationItem> get conversations => _conversations;
   HealthProfile get healthProfile => _healthProfile;
   BusInfo? get busInfo => _busInfo;
+  FamilyFeeSummary? get familyFeeSummary => _familyFeeSummary;
 
   int get unreadNotificationsCount => notifications.where((n) => !n.isRead).length;
 
@@ -120,6 +122,7 @@ class ApiProvider extends ChangeNotifier {
         ApiService.getBehaviorRecords(childId: childId),
         ApiService.getChildHealth(childId),
         ApiService.getDocuments(childId: childId),
+        ApiService.getFamilyFeeSummary(),
       ]);
 
       _assignments = results[0] as List<Assignment>;
@@ -134,6 +137,7 @@ class ApiProvider extends ChangeNotifier {
       _behaviorRecords = results[9] as List<BehaviorEntry>;
       _healthProfile = results[10] as HealthProfile;
       _documents = results[11] as List<DocumentItem>;
+      _familyFeeSummary = results[12] as FamilyFeeSummary?;
     } catch (_) {}
     notifyListeners();
   }

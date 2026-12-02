@@ -422,6 +422,22 @@ class ApiService {
     return [];
   }
 
+  static Future<FamilyFeeSummary?> getFamilyFeeSummary() async {
+    try {
+      final response = await _client.get(
+        Uri.parse('$baseUrl/fees/summary'),
+        headers: await _getHeaders(),
+      );
+      if (response.statusCode == 200) {
+        final data = _extractData(response);
+        if (data is Map<String, dynamic>) {
+          return FamilyFeeSummary.fromJson(data);
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
   static Future<bool> payFee(int feeId, {required String method, required double amount}) async {
     try {
       final response = await _client.post(

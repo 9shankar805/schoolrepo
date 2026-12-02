@@ -474,6 +474,75 @@ class FeeRecord {
   }
 }
 
+class ChildFeeSummary {
+  final int id;
+  final String name, className, sectionName, admissionNo, status;
+  final double billed, paid, due;
+
+  const ChildFeeSummary({
+    required this.id,
+    required this.name,
+    this.className = '',
+    this.sectionName = '',
+    this.admissionNo = '',
+    required this.billed,
+    required this.paid,
+    required this.due,
+    required this.status,
+  });
+
+  factory ChildFeeSummary.fromJson(Map<String, dynamic> json) {
+    return ChildFeeSummary(
+      id: json['id'] is int ? json['id'] : int.tryParse(json['id']?.toString() ?? '0') ?? 0,
+      name: json['name']?.toString() ?? 'Student',
+      className: json['class_name']?.toString() ?? '',
+      sectionName: json['section_name']?.toString() ?? '',
+      admissionNo: json['admission_no']?.toString() ?? '',
+      billed: double.tryParse(json['billed']?.toString() ?? '0') ?? 0.0,
+      paid: double.tryParse(json['paid']?.toString() ?? '0') ?? 0.0,
+      due: double.tryParse(json['due']?.toString() ?? '0') ?? 0.0,
+      status: json['status']?.toString() ?? 'unpaid',
+    );
+  }
+}
+
+class FamilyFeeSummary {
+  final String guardianName, guardianPhone;
+  final bool siblingDiscountEligible;
+  final int childrenCount;
+  final double totalBilled, totalPaid, totalOutstanding;
+  final List<ChildFeeSummary> children;
+
+  const FamilyFeeSummary({
+    required this.guardianName,
+    this.guardianPhone = '',
+    this.siblingDiscountEligible = false,
+    this.childrenCount = 0,
+    required this.totalBilled,
+    required this.totalPaid,
+    required this.totalOutstanding,
+    this.children = const [],
+  });
+
+  factory FamilyFeeSummary.fromJson(Map<String, dynamic> json) {
+    final rawChildren = json['children'];
+    return FamilyFeeSummary(
+      guardianName: json['guardian_name']?.toString() ?? 'Guardian',
+      guardianPhone: json['guardian_phone']?.toString() ?? '',
+      siblingDiscountEligible: json['sibling_discount_eligible'] == true,
+      childrenCount: json['children_count'] is int
+          ? json['children_count']
+          : int.tryParse(json['children_count']?.toString() ?? '0') ?? 0,
+      totalBilled: double.tryParse(json['total_billed']?.toString() ?? '0') ?? 0.0,
+      totalPaid: double.tryParse(json['total_paid']?.toString() ?? '0') ?? 0.0,
+      totalOutstanding: double.tryParse(json['total_outstanding']?.toString() ?? '0') ?? 0.0,
+      children: rawChildren is List
+          ? rawChildren.whereType<Map>().map((e) => ChildFeeSummary.fromJson(Map<String, dynamic>.from(e))).toList()
+          : const [],
+    );
+  }
+}
+
 // ---------------------------------------------------------------------------
 // 7. BUS & GPS TRACKING
 // ---------------------------------------------------------------------------
