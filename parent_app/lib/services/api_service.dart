@@ -977,10 +977,10 @@ class ApiService {
     try {
       final headers = await _getHeaders();
       headers.remove('Content-Type');
-      final request = http.MultipartRequest(
-        'POST',
-        Uri.parse('$baseUrl/documents/child/$childId/upload'),
-      );
+      final url = childId > 0
+          ? '$baseUrl/documents/child/$childId/upload'
+          : '$baseUrl/documents/upload';
+      final request = http.MultipartRequest('POST', Uri.parse(url));
       request.headers.addAll(headers);
       request.fields['document_type'] = documentType;
       request.fields['title'] = title;
@@ -991,16 +991,31 @@ class ApiService {
 
       final streamed = await _client.send(request);
       final response = await http.Response.fromStream(streamed);
-      final body = jsonDecode(response.body);
+      dynamic body;
+      try {
+        body = jsonDecode(response.body);
+      } catch (_) {
+        body = null;
+      }
       if (response.statusCode == 200 || response.statusCode == 201) {
         return {
           'success': true,
           'message': (body is Map ? body['message']?.toString() : null) ?? 'Document uploaded successfully.',
         };
       }
+      String? errMsg;
+      if (body is Map) {
+        if (body['errors'] is Map && (body['errors'] as Map).isNotEmpty) {
+          final firstErr = (body['errors'] as Map).values.first;
+          if (firstErr is List && firstErr.isNotEmpty) {
+            errMsg = firstErr.first.toString();
+          }
+        }
+        errMsg ??= body['message']?.toString();
+      }
       return {
         'success': false,
-        'message': (body is Map ? body['message']?.toString() : null) ?? 'Upload failed (${response.statusCode})',
+        'message': errMsg ?? 'Upload failed (HTTP ${response.statusCode})',
       };
     } catch (e) {
       return {'success': false, 'message': 'Upload error: $e'};

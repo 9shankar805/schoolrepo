@@ -1,5 +1,8 @@
+import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_image_compress/flutter_image_compress.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../theme/app_theme.dart';
@@ -64,12 +67,71 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     }
   }
 
+  static const int _maxFileBytes = 200 * 1024; // 200 KB
+
+  Future<({String path, String label})?> _preparePickedFile(PlatformFile picked) async {
+    final filePath = picked.path;
+    if (filePath == null) return null;
+
+    final ext = (picked.extension ?? picked.name.split('.').last).toLowerCase();
+    final tempDir = await getTemporaryDirectory();
+    final baseName = picked.name.replaceAll(RegExp(r'\.[^.]+$'), '').replaceAll(RegExp(r'[^a-zA-Z0-9_\-]'), '_');
+
+    if (ext == 'pdf') {
+      final size = await File(filePath).length();
+      if (size > _maxFileBytes) {
+        throw Exception('PDF is ${(size / 1024).round()} KB. PDF must be below 200 KB.');
+      }
+      return (path: filePath, label: '${picked.name} (${(size / 1024).toStringAsFixed(1)} KB)');
+    }
+
+    const imageExts = {'jpg', 'jpeg', 'png', 'webp', 'heic'};
+    if (imageExts.contains(ext)) {
+      final rawBytes = await File(filePath).readAsBytes();
+
+      List<int> compressed = rawBytes;
+      for (final dim in [1400, 1000, 800]) {
+        bool done = false;
+        for (final quality in [85, 70, 55, 40, 25, 15]) {
+          final result = await FlutterImageCompress.compressWithList(
+            rawBytes,
+            minWidth: dim,
+            minHeight: dim,
+            quality: quality,
+            format: CompressFormat.webp,
+          );
+          compressed = result;
+          if (compressed.length <= _maxFileBytes) {
+            done = true;
+            break;
+          }
+        }
+        if (done) break;
+      }
+
+      if (compressed.length > _maxFileBytes) {
+        throw Exception('Could not compress image below 200 KB. Please choose a smaller image.');
+      }
+
+      final webpFile = File('${tempDir.path}/${baseName}_${DateTime.now().millisecondsSinceEpoch}.webp');
+      await webpFile.writeAsBytes(compressed);
+      return (
+        path: webpFile.path,
+        label: '$baseName.webp (${(compressed.length / 1024).toStringAsFixed(1)} KB • WebP)',
+      );
+    }
+
+    throw Exception('Only Image (auto-converted to WebP) or PDF (below 200 KB) is allowed.');
+  }
+
   void _showUploadDocumentSheet(BuildContext context, Child child) {
     String docType = 'birth_certificate';
     final titleCtrl = TextEditingController(text: 'Birth Certificate');
     final notesCtrl = TextEditingController();
     String? pickedPath;
     String? pickedName;
+    String? fileError;
+    bool processingFile = false;
     bool uploading = false;
 
     showModalBottomSheet(
@@ -129,6 +191,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                   const SizedBox(height: 12),
                   TextField(
                     controller: titleCtrl,
+                    onChanged: (_) => setSheetState(() {}),
                     decoration: InputDecoration(
                       labelText: 'Document Title',
                       filled: true,
@@ -147,18 +210,36 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                   ),
                   const SizedBox(height: 14),
                   InkWell(
-                    onTap: uploading
+                    onTap: uploading || processingFile
                         ? null
                         : () async {
-                            final result = await FilePicker.pickFiles(
-                              type: FileType.custom,
-                              allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'webp'],
-                            );
-                            if (result.isNotEmpty && result.first.path != null) {
+                            setSheetState(() {
+                              processingFile = true;
+                              fileError = null;
+                            });
+                            try {
+                              final result = await FilePicker.pickFiles(
+                                type: FileType.custom,
+                                allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'heic'],
+                              );
+                              if (result.isNotEmpty) {
+                                final prepared = await _preparePickedFile(result.first);
+                                if (prepared != null) {
+                                  setSheetState(() {
+                                    pickedPath = prepared.path;
+                                    pickedName = prepared.label;
+                                    fileError = null;
+                                  });
+                                }
+                              }
+                            } catch (e) {
                               setSheetState(() {
-                                pickedPath = result.first.path!;
-                                pickedName = result.first.name;
+                                pickedPath = null;
+                                pickedName = null;
+                                fileError = e.toString().replaceFirst('Exception: ', '');
                               });
+                            } finally {
+                              setSheetState(() => processingFile = false);
                             }
                           },
                     borderRadius: BorderRadius.circular(14),
@@ -169,23 +250,34 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                         color: fillColor,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: pickedPath != null ? AppTheme.primary : AppTheme.border,
+                          color: fileError != null
+                              ? AppTheme.red
+                              : (pickedPath != null ? AppTheme.primary : AppTheme.border),
                         ),
                       ),
                       child: Row(
                         children: [
-                          Icon(
-                            pickedPath != null ? Icons.check_circle_rounded : Icons.attach_file_rounded,
-                            color: pickedPath != null ? AppTheme.green : AppTheme.primary,
-                          ),
+                          if (processingFile)
+                            const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          else
+                            Icon(
+                              pickedPath != null ? Icons.check_circle_rounded : Icons.attach_file_rounded,
+                              color: pickedPath != null ? AppTheme.green : AppTheme.primary,
+                            ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              pickedName ?? 'Choose PDF or Image (max 10 MB)',
-                              maxLines: 1,
+                              processingFile
+                                  ? 'Optimizing file...'
+                                  : (pickedName ?? 'Image (auto-WebP) or PDF (below 200 KB)'),
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 13,
+                                fontSize: 12.5,
                                 fontWeight: FontWeight.w700,
                                 color: pickedPath != null ? AppTheme.textPrimary : AppTheme.grey,
                               ),
@@ -195,23 +287,29 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                       ),
                     ),
                   ),
+                  if (fileError != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      fileError!,
+                      style: const TextStyle(fontSize: 12, color: AppTheme.red, fontWeight: FontWeight.w600),
+                    ),
+                  ],
                   const SizedBox(height: 18),
                   SizedBox(
                     width: double.infinity,
                     height: 48,
                     child: ElevatedButton(
                       onPressed: uploading ||
+                              processingFile ||
                               pickedPath == null ||
-                              titleCtrl.text.trim().isEmpty ||
-                              child.id == null ||
-                              child.id == 0
+                              titleCtrl.text.trim().isEmpty
                           ? null
                           : () async {
                               final messenger = ScaffoldMessenger.of(context);
                               final api = context.read<ApiProvider>();
                               setSheetState(() => uploading = true);
                               final res = await ApiService.uploadDocument(
-                                childId: child.id!,
+                                childId: child.id ?? 0,
                                 documentType: docType,
                                 title: titleCtrl.text.trim(),
                                 filePath: pickedPath!,
