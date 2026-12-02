@@ -1173,6 +1173,59 @@ class ApiService {
   }
 
   // ==========================================================================
+  // 18. FEEDBACK & COMPLAINTS MODULE
+  // ==========================================================================
+  static Future<List<Map<String, dynamic>>> getFeedbackComplaints({String? type}) async {
+    try {
+      final url = type != null ? '$baseUrl/feedback?type=$type' : '$baseUrl/feedback';
+      final response = await _client.get(Uri.parse(url), headers: await _getHeaders());
+      if (response.statusCode == 200) {
+        final data = _extractData(response);
+        if (data is List) {
+          return data.whereType<Map<String, dynamic>>().toList();
+        }
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  static Future<Map<String, dynamic>> submitFeedbackComplaint({
+    required String type,
+    required String category,
+    required String subject,
+    required String message,
+    int? studentId,
+    int? rating,
+    bool isAnonymous = false,
+  }) async {
+    try {
+      final response = await _client.post(
+        Uri.parse('$baseUrl/feedback'),
+        headers: await _getHeaders(),
+        body: jsonEncode({
+          'type': type,
+          'category': category,
+          'subject': subject,
+          'message': message,
+          if (studentId != null && studentId > 0) 'student_id': studentId,
+          if (rating != null) 'rating': rating,
+          'is_anonymous': isAnonymous,
+        }),
+      );
+      final body = jsonDecode(response.body);
+      return {
+        'success': response.statusCode >= 200 && response.statusCode < 300,
+        'message': (body is Map ? body['message'] : null) ??
+            (response.statusCode >= 200 && response.statusCode < 300
+                ? 'Submitted successfully!'
+                : 'Submission failed.'),
+      };
+    } catch (_) {
+      return {'success': false, 'message': 'Unable to reach server.'};
+    }
+  }
+
+  // ==========================================================================
   // 17. DIGITAL DOCUMENTS MODULE
   // ==========================================================================
   static Future<List<DocumentItem>> getDocuments({int? childId}) async {

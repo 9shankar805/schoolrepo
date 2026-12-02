@@ -20,6 +20,7 @@ import 'behavior_screen.dart';
 import 'leave_request_screen.dart';
 import 'schedule_screen.dart';
 import 'fees_screen.dart';
+import 'feedback_complaint_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -857,6 +858,22 @@ class _HomeScreenState extends State<HomeScreen> {
         'color': const Color(0xFFF0F9FF),
         'border': const Color(0xFFBAE6FD),
         'screen': const BusTrackingScreen(),
+      },
+      {
+        'label': 'Complaints',
+        'icon': Icons.support_agent_rounded,
+        'image': 'assets/icons/3d/complaint_icon.png',
+        'color': const Color(0xFFFEF2F2),
+        'border': const Color(0xFFFECACA),
+        'screen': const FeedbackComplaintScreen(initialTab: 0),
+      },
+      {
+        'label': 'Feedback',
+        'icon': Icons.rate_review_outlined,
+        'image': 'assets/icons/3d/feedback_icon.png',
+        'color': const Color(0xFFFFFBEB),
+        'border': const Color(0xFFFDE68A),
+        'screen': const FeedbackComplaintScreen(initialTab: 1),
       },
     ];
 
