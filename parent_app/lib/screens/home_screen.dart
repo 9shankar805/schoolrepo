@@ -816,6 +816,14 @@ class _HomeScreenState extends State<HomeScreen> {
         'border': const Color(0xFFA7F3D0),
         'screen': const HealthScreen(),
       },
+      {
+        'label': 'School Bus',
+        'icon': Icons.directions_bus_outlined,
+        'image': 'assets/icons/3d/bus_travel.png',
+        'color': const Color(0xFFF0F9FF),
+        'border': const Color(0xFFBAE6FD),
+        'screen': const BusTrackingScreen(),
+      },
     ];
 
     return Padding(
