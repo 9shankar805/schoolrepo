@@ -1234,36 +1234,69 @@ class ApiService {
       final response = await _client.get(Uri.parse(url), headers: await _getHeaders());
       if (response.statusCode == 200) {
         final data = _extractData(response);
-        if (data is List && data.isNotEmpty) {
+        if (data is List) {
           return data.map((item) => DocumentItem.fromJson(item as Map<String, dynamic>)).toList();
         }
       }
     } catch (_) {}
-    return [
-      const DocumentItem(
-        id: 1,
-        title: 'Birth Certificate (Verified Copy).pdf',
-        type: 'Official Document',
-        fileSize: '1.4 MB',
-        date: '2026-04-12',
-        downloadUrl: 'https://nepalschoolhub.techprocod.com.np/docs/birth_cert.pdf',
-      ),
-      const DocumentItem(
-        id: 2,
-        title: 'Annual Health & Immunization Record.pdf',
-        type: 'Medical Record',
-        fileSize: '840 KB',
-        date: '2026-05-18',
-        downloadUrl: 'https://nepalschoolhub.techprocod.com.np/docs/health.pdf',
-      ),
-      const DocumentItem(
-        id: 3,
-        title: 'Previous School Transfer Certificate (TC).pdf',
-        type: 'Admission Record',
-        fileSize: '2.1 MB',
-        date: '2026-04-02',
-        downloadUrl: 'https://nepalschoolhub.techprocod.com.np/docs/tc.pdf',
-      ),
-    ];
+    return [];
+  }
+
+  static Future<Map<String, dynamic>> requestCertificate({
+    required int childId,
+    required String certificateType,
+    String? reason,
+  }) async {
+    try {
+      final response = await _client.post(
+        Uri.parse('$baseUrl/documents/child/$childId/request-certificate'),
+        headers: await _getHeaders(),
+        body: jsonEncode({
+          'certificate_type': certificateType,
+          if (reason != null && reason.isNotEmpty) 'reason': reason,
+        }),
+      );
+      final body = jsonDecode(response.body);
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return {
+          'success': true,
+          'message': (body is Map ? body['message']?.toString() : null) ?? 'Certificate request submitted',
+        };
+      }
+      return {
+        'success': false,
+        'message': (body is Map ? body['message']?.toString() : null) ?? 'Failed to submit request (${response.statusCode})',
+      };
+    } catch (e) {
+      return {'success': false, 'message': 'Connection error: $e'};
+    }
+  }
+
+  // ==========================================================================
+  // 18. STUDY NOTES & MATERIALS MODULE
+  // ==========================================================================
+  static Future<Map<String, List<Map<String, dynamic>>>> getStudyMaterials() async {
+    try {
+      final response = await _client.get(
+        Uri.parse('$baseUrl/study-materials'),
+        headers: await _getHeaders(),
+      );
+      if (response.statusCode == 200) {
+        final data = _extractData(response);
+        if (data is Map) {
+          final notesRaw = data['notes'];
+          final videosRaw = data['videos'];
+          return {
+            'notes': notesRaw is List
+                ? notesRaw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+                : <Map<String, dynamic>>[],
+            'videos': videosRaw is List
+                ? videosRaw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+                : <Map<String, dynamic>>[],
+          };
+        }
+      }
+    } catch (_) {}
+    return {'notes': <Map<String, dynamic>>[], 'videos': <Map<String, dynamic>>[]};
   }
 }

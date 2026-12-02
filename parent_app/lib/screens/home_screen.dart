@@ -21,6 +21,8 @@ import 'leave_request_screen.dart';
 import 'schedule_screen.dart';
 import 'fees_screen.dart';
 import 'feedback_complaint_screen.dart';
+import 'documents_screen.dart';
+import 'study_material_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -874,6 +876,22 @@ class _HomeScreenState extends State<HomeScreen> {
         'color': const Color(0xFFFFFBEB),
         'border': const Color(0xFFFDE68A),
         'screen': const FeedbackComplaintScreen(initialTab: 1),
+      },
+      {
+        'label': 'Documents',
+        'icon': Icons.folder_copy_outlined,
+        'image': 'assets/icons/3d/documents_icon.png',
+        'color': const Color(0xFFF0FDF4),
+        'border': const Color(0xFFBBF7D0),
+        'screen': const DocumentsScreen(),
+      },
+      {
+        'label': 'Study Notes',
+        'icon': Icons.menu_book_outlined,
+        'image': 'assets/icons/3d/study_notes_icon.png',
+        'color': const Color(0xFFEEF2FF),
+        'border': const Color(0xFFC7D2FE),
+        'screen': const StudyMaterialScreen(),
       },
     ];
 

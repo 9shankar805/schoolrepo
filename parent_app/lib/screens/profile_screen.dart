@@ -15,6 +15,8 @@ import 'behavior_screen.dart';
 import 'leave_request_screen.dart';
 import 'bus_tracking_screen.dart';
 import 'feedback_complaint_screen.dart';
+import 'documents_screen.dart';
+import 'study_material_screen.dart';
 import '../services/api_service.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -248,8 +250,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     imageAsset: 'assets/icons/3d/complaint_icon.png',
                     icon: Icons.support_agent_rounded,
                     label: 'Complaints & Feedback',
-                    showDivider: false,
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FeedbackComplaintScreen())),
+                  ),
+                  _SettingsTile(
+                    imageAsset: 'assets/icons/3d/documents_icon.png',
+                    icon: Icons.folder_copy_rounded,
+                    label: 'Documents & Certificates',
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DocumentsScreen())),
+                  ),
+                  _SettingsTile(
+                    imageAsset: 'assets/icons/3d/study_notes_icon.png',
+                    icon: Icons.menu_book_rounded,
+                    label: 'Study Notes & Materials',
+                    showDivider: false,
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StudyMaterialScreen())),
                   ),
                 ],
               ),
