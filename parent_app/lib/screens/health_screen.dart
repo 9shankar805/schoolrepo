@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../theme/app_theme.dart';
+import '../data/app_data.dart';
 import '../providers/api_provider.dart';
+import '../services/api_service.dart';
 import '../widgets/common_widgets.dart';
 
 class HealthScreen extends StatefulWidget {
@@ -23,6 +25,188 @@ class _HealthScreenState extends State<HealthScreen> {
     }
   }
 
+  void _showEditHealthSheet(BuildContext context, Child child, HealthProfile health) {
+    final bloodCtrl = TextEditingController(text: health.bloodGroup);
+    final heightCtrl = TextEditingController(text: health.height.replaceAll(RegExp(r'[^0-9.]'), ''));
+    final weightCtrl = TextEditingController(text: health.weight.replaceAll(RegExp(r'[^0-9.]'), ''));
+    final emergencyCtrl = TextEditingController(text: health.emergencyContact);
+    final doctorNameCtrl = TextEditingController();
+    final doctorPhoneCtrl = TextEditingController(text: health.doctorContact);
+    final allergiesCtrl = TextEditingController(text: health.allergies.join(', '));
+    final medsCtrl = TextEditingController(text: health.medications.join(', '));
+    final chronicCtrl = TextEditingController(text: health.chronicConditions.join(', '));
+    bool saving = false;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final isDark = Theme.of(ctx).brightness == Brightness.dark;
+          final fillColor = isDark ? AppTheme.darkSurface : AppTheme.lightBg;
+
+          return Padding(
+            padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Edit Medical & Emergency Info',
+                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                      IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: bloodCtrl,
+                          decoration: InputDecoration(labelText: 'Blood Group', filled: true, fillColor: fillColor),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: heightCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: InputDecoration(labelText: 'Height (cm)', filled: true, fillColor: fillColor),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: weightCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: InputDecoration(labelText: 'Weight (kg)', filled: true, fillColor: fillColor),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: emergencyCtrl,
+                    decoration: InputDecoration(
+                      labelText: 'Emergency Contact & Notes',
+                      filled: true,
+                      fillColor: fillColor,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: doctorNameCtrl,
+                          decoration: InputDecoration(labelText: 'Doctor Name', filled: true, fillColor: fillColor),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: doctorPhoneCtrl,
+                          keyboardType: TextInputType.phone,
+                          decoration: InputDecoration(labelText: 'Doctor Phone', filled: true, fillColor: fillColor),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: allergiesCtrl,
+                    decoration: InputDecoration(
+                      labelText: 'Known Allergies (comma separated)',
+                      filled: true,
+                      fillColor: fillColor,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: medsCtrl,
+                    decoration: InputDecoration(
+                      labelText: 'Regular Medications',
+                      filled: true,
+                      fillColor: fillColor,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: chronicCtrl,
+                    decoration: InputDecoration(
+                      labelText: 'Chronic Conditions',
+                      filled: true,
+                      fillColor: fillColor,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: ElevatedButton(
+                      onPressed: saving || child.id == null
+                          ? null
+                          : () async {
+                              setSheetState(() => saving = true);
+                              final payload = <String, dynamic>{
+                                'blood_type': bloodCtrl.text.trim(),
+                                'emergency_medical_notes': emergencyCtrl.text.trim(),
+                                'allergies': allergiesCtrl.text.trim(),
+                                'medications': medsCtrl.text.trim(),
+                                'chronic_conditions': chronicCtrl.text.trim(),
+                                if (doctorNameCtrl.text.trim().isNotEmpty)
+                                  'doctor_name': doctorNameCtrl.text.trim(),
+                                if (doctorPhoneCtrl.text.trim().isNotEmpty)
+                                  'doctor_phone': doctorPhoneCtrl.text.trim(),
+                                if (double.tryParse(heightCtrl.text.trim()) != null)
+                                  'height_cm': double.parse(heightCtrl.text.trim()),
+                                if (double.tryParse(weightCtrl.text.trim()) != null)
+                                  'weight_kg': double.parse(weightCtrl.text.trim()),
+                              };
+                              final ok = await ApiService.updateChildHealth(child.id!, payload);
+                              if (ctx.mounted) Navigator.pop(ctx);
+                              if (context.mounted) {
+                                context.read<ApiProvider>().loadChildSpecificData();
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      ok
+                                          ? 'Medical & emergency info updated!'
+                                          : 'Could not update medical info on server.',
+                                    ),
+                                    backgroundColor: ok ? AppTheme.green : AppTheme.red,
+                                  ),
+                                );
+                              }
+                            },
+                      child: saving
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                            )
+                          : const Text('Save Medical Record'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final api = context.watch<ApiProvider>();
@@ -39,6 +223,13 @@ class _HealthScreenState extends State<HealthScreen> {
           size: 38,
         ),
         leadingWidth: 60,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.edit_note_rounded),
+            tooltip: 'Edit Medical & Emergency Info',
+            onPressed: () => _showEditHealthSheet(context, child, health),
+          ),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),

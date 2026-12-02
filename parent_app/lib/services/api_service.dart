@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/app_data.dart';
 
 class ApiService {
-  static const String defaultBaseUrl = 'https://nepalschoolhub.techprocod.com.np/api';
+  static const String defaultBaseUrl = 'https://nshlms.com/api';
   static String _baseUrl = defaultBaseUrl;
 
   static String get baseUrl => _baseUrl;
@@ -108,69 +108,12 @@ class ApiService {
         return {'success': false, 'message': msg, 'statusCode': response.statusCode};
       }
     } catch (e) {
-      // If server is unreachable and user is using demo credentials, allow offline demo mode
-      final isDemo = (email == 'parent@school.edu' || email == 'demo@nepalschoolhub.com') && password == '12345678';
-      if (isDemo) {
-        _token = 'offline_demo_parent_token';
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString('auth_token', _token!);
-        await prefs.setString('parent_user_data', jsonEncode({
-          'id': 9999,
-          'name': 'Ramesh Shrestha',
-          'email': email,
-          'role': 'parent',
-        }));
-        return {
-          'success': true,
-          'isDemo': true,
-          'message': 'Connected in Demo Mode (Offline Preview)',
-        };
-      }
       return {
         'success': false,
         'message': 'Could not connect to school server ($baseUrl). Please check connection.',
         'isNetworkError': true,
       };
     }
-  }
-
-  static Future<Map<String, dynamic>> loginSocial(String provider) async {
-    clearCache();
-    try {
-      final response = await _client.post(
-        Uri.parse('$baseUrl/auth/social/$provider'),
-        headers: await _getHeaders(),
-      ).timeout(const Duration(seconds: 10));
-
-      final body = jsonDecode(response.body);
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        final token = body is Map ? (body['token'] ?? body['access_token'] ?? body['data']?['token']) : null;
-        if (token != null) {
-          _token = token.toString();
-          final prefs = await SharedPreferences.getInstance();
-          await prefs.setString('auth_token', _token!);
-          if (body['user'] != null) {
-            await prefs.setString('parent_user_data', jsonEncode(body['user']));
-          }
-        }
-        return {'success': true, 'data': body, 'message': '$provider login successful'};
-      }
-    } catch (_) {}
-
-    // Fallback social demo login
-    _token = 'social_demo_token_$provider';
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('auth_token', _token!);
-    await prefs.setString('parent_user_data', jsonEncode({
-      'name': provider == 'google' ? 'Sunita Maharjan' : 'Binod Thapa',
-      'email': provider == 'google' ? 'sunita.parent@school.edu' : 'binod.parent@school.edu',
-      'role': 'parent',
-    }));
-    return {
-      'success': true,
-      'isDemo': true,
-      'message': 'Logged in via $provider',
-    };
   }
 
   static Future<Map<String, dynamic>?> getProfile({bool forceRefresh = false}) async {
@@ -210,6 +153,27 @@ class ApiService {
       }
     } catch (_) {}
     return false;
+  }
+
+  static Future<Map<String, dynamic>> changePassword(String currentPassword, String newPassword) async {
+    try {
+      final response = await _client.post(
+        Uri.parse('$baseUrl/auth/change-password'),
+        headers: await _getHeaders(),
+        body: jsonEncode({
+          'current_password': currentPassword,
+          'new_password': newPassword,
+          'new_password_confirmation': newPassword,
+        }),
+      );
+      final body = jsonDecode(response.body) as Map<String, dynamic>;
+      return {
+        'success': response.statusCode == 200,
+        'message': body['message'] ?? (response.statusCode == 200 ? 'Password changed successfully.' : 'Failed to change password.'),
+      };
+    } catch (_) {
+      return {'success': false, 'message': 'Unable to reach server.'};
+    }
   }
 
   static Future<bool> forgotPassword(String email) async {
@@ -254,7 +218,7 @@ class ApiService {
         }
       }
     } catch (_) {}
-    return AppData.children;
+    return [];
   }
 
   static Future<Child?> getChild(int id) async {
@@ -269,6 +233,21 @@ class ApiService {
       }
     } catch (_) {}
     return null;
+  }
+
+  static Future<bool> updateChild(int id, Map<String, dynamic> data) async {
+    try {
+      final response = await _client.put(
+        Uri.parse('$baseUrl/children/$id'),
+        headers: await _getHeaders(),
+        body: jsonEncode(data),
+      );
+      if (response.statusCode == 200) {
+        clearCache();
+        return true;
+      }
+    } catch (_) {}
+    return false;
   }
 
   static Future<Map<String, dynamic>?> getChildOverview(int id) async {
@@ -296,12 +275,12 @@ class ApiService {
       final response = await _client.get(Uri.parse(url), headers: await _getHeaders());
       if (response.statusCode == 200) {
         final data = _extractData(response);
-        if (data is List && data.isNotEmpty) {
+        if (data is List) {
           return data.map((item) => SubjectGrade.fromJson(item as Map<String, dynamic>)).toList();
         }
       }
     } catch (_) {}
-    return AppData.subjects;
+    return [];
   }
 
   static Future<List<ReportCard>> getReportCards({int? childId}) async {
@@ -422,12 +401,12 @@ class ApiService {
       final response = await _client.get(Uri.parse(url), headers: await _getHeaders());
       if (response.statusCode == 200) {
         final data = _extractData(response);
-        if (data is List && data.isNotEmpty) {
+        if (data is List) {
           return data.map((item) => AttendanceRecord.fromJson(item as Map<String, dynamic>)).toList();
         }
       }
     } catch (_) {}
-    return AppData.attendance;
+    return [];
   }
 
   static Future<Map<String, dynamic>?> getAttendanceSummary(int childId) async {
@@ -454,12 +433,12 @@ class ApiService {
       final response = await _client.get(Uri.parse(url), headers: await _getHeaders());
       if (response.statusCode == 200) {
         final data = _extractData(response);
-        if (data is List && data.isNotEmpty) {
+        if (data is List) {
           return data.map((item) => Assignment.fromJson(item as Map<String, dynamic>)).toList();
         }
       }
     } catch (_) {}
-    return AppData.assignments;
+    return [];
   }
 
   static Future<bool> updateAssignmentStatus(int id, String status) async {
@@ -486,12 +465,12 @@ class ApiService {
       final response = await _client.get(Uri.parse(url), headers: await _getHeaders());
       if (response.statusCode == 200) {
         final data = _extractData(response);
-        if (data is List && data.isNotEmpty) {
+        if (data is List) {
           return data.map((item) => ExamItem.fromJson(item as Map<String, dynamic>)).toList();
         }
       }
     } catch (_) {}
-    return AppData.exams;
+    return [];
   }
 
   // ==========================================================================
@@ -505,12 +484,12 @@ class ApiService {
       final response = await _client.get(Uri.parse(url), headers: await _getHeaders());
       if (response.statusCode == 200) {
         final data = _extractData(response);
-        if (data is List && data.isNotEmpty) {
+        if (data is List) {
           return data.map((item) => FeeRecord.fromJson(item as Map<String, dynamic>)).toList();
         }
       }
     } catch (_) {}
-    return AppData.fees;
+    return [];
   }
 
   static Future<bool> payFee(int feeId, {required String method, required double amount}) async {
@@ -653,7 +632,7 @@ class ApiService {
         if (data != null && data is Map<String, dynamic>) return BusInfo.fromJson(data);
       }
     } catch (_) {}
-    return AppData.busInfo;
+    return null;
   }
 
   // ==========================================================================
@@ -848,12 +827,26 @@ class ApiService {
       if (response.statusCode == 200) {
         final data = _extractData(response);
         if (data is Map<String, dynamic>) {
+          List<String> parseList(dynamic val, List<String> fallback) {
+            if (val is List) return val.map((e) => e.toString()).toList();
+            if (val is String && val.trim().isNotEmpty) {
+              return val.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+            }
+            return fallback;
+          }
+
           return HealthProfile(
-            bloodGroup: data['blood_group'] ?? 'B+ Positive',
-            height: data['height'] ?? '148 cm',
-            weight: data['weight'] ?? '42 kg',
-            emergencyContact: data['emergency_contact'] ?? '+977 9841000001 (Father)',
-            doctorContact: data['doctor_contact'] ?? '+977 1-4433221 (Dr. Anupa Thapa)',
+            bloodGroup: data['blood_type'] ?? data['blood_group'] ?? 'B+ Positive',
+            height: data['height_cm'] != null ? '${data['height_cm']} cm' : (data['height'] ?? '148 cm'),
+            weight: data['weight_kg'] != null ? '${data['weight_kg']} kg' : (data['weight'] ?? '42 kg'),
+            bmi: data['bmi']?.toString() ?? '19.2 (Normal)',
+            emergencyContact: data['emergency_medical_notes'] ?? data['emergency_contact'] ?? '+977 9841000001 (Father)',
+            doctorContact: data['doctor_name'] != null
+                ? '${data['doctor_phone'] ?? ''} (${data['doctor_name']})'.trim()
+                : (data['doctor_contact'] ?? '+977 1-4433221 (Dr. Anupa Thapa)'),
+            allergies: parseList(data['allergies'], const ['Peanuts (Mild sensitivity)', 'Dust mite']),
+            medications: parseList(data['medications'], const ['Asthalin Inhaler as needed']),
+            chronicConditions: parseList(data['chronic_conditions'], const ['Mild Exercise-induced Bronchospasm']),
           );
         }
       }
@@ -875,6 +868,74 @@ class ApiService {
         VaccinationItem(vaccineName: 'Annual Influenza Booster', givenDate: 'Pending', dueDate: '2026-11-15', status: 'Upcoming'),
       ],
     );
+  }
+
+  static Future<bool> updateChildHealth(int childId, Map<String, dynamic> data) async {
+    try {
+      final response = await _client.put(
+        Uri.parse('$baseUrl/health/medical-info/child/$childId'),
+        headers: await _getHeaders(),
+        body: jsonEncode(data),
+      );
+      if (response.statusCode == 200) {
+        clearCache();
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  static const Map<String, List<String>> defaultCommPrefs = {
+    'fee_alerts': ['push', 'sms'],
+    'attendance_alerts': ['push', 'whatsapp'],
+    'bus_arrival': ['push'],
+    'exam_notices': ['push', 'email'],
+  };
+
+  static Future<Map<String, List<String>>> getNotificationPreferences() async {
+    final result = <String, List<String>>{
+      for (final e in defaultCommPrefs.entries) e.key: List<String>.from(e.value),
+    };
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final cached = prefs.getString('parent_comm_prefs');
+      if (cached != null && cached.isNotEmpty) {
+        final decoded = jsonDecode(cached) as Map<String, dynamic>;
+        decoded.forEach((k, v) {
+          if (v is List) result[k] = v.map((e) => e.toString()).toList();
+        });
+      }
+      final response = await _client.get(
+        Uri.parse('$baseUrl/settings'),
+        headers: await _getHeaders(),
+      );
+      if (response.statusCode == 200) {
+        final data = _extractData(response);
+        if (data is Map && data['communication_preferences'] is Map) {
+          final comm = data['communication_preferences'] as Map;
+          comm.forEach((k, v) {
+            if (v is List) result[k.toString()] = v.map((e) => e.toString()).toList();
+          });
+          await prefs.setString('parent_comm_prefs', jsonEncode(result));
+        }
+      }
+    } catch (_) {}
+    return result;
+  }
+
+  static Future<bool> updateNotificationPreferences(Map<String, List<String>> commPrefs) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('parent_comm_prefs', jsonEncode(commPrefs));
+      final response = await _client.put(
+        Uri.parse('$baseUrl/settings/notifications'),
+        headers: await _getHeaders(),
+        body: jsonEncode({'communication_preferences': commPrefs}),
+      );
+      return response.statusCode == 200;
+    } catch (_) {
+      return false;
+    }
   }
 
   // ==========================================================================
@@ -996,12 +1057,12 @@ class ApiService {
       );
       if (response.statusCode == 200) {
         final data = _extractData(response);
-        if (data is List && data.isNotEmpty) {
+        if (data is List) {
           return data.map((item) => AppNotification.fromJson(item as Map<String, dynamic>)).toList();
         }
       }
     } catch (_) {}
-    return AppData.notifications;
+    return [];
   }
 
   static Future<bool> markAllNotificationsRead() async {
@@ -1013,6 +1074,46 @@ class ApiService {
       return response.statusCode == 200;
     } catch (_) {
       return true;
+    }
+  }
+
+  static Future<bool> markNotificationRead(int id) async {
+    try {
+      final response = await _client.put(
+        Uri.parse('$baseUrl/notifications/$id/read'),
+        headers: await _getHeaders(),
+      );
+      return response.statusCode == 200;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<bool> dismissNotification(int id) async {
+    try {
+      final response = await _client.delete(
+        Uri.parse('$baseUrl/notifications/$id'),
+        headers: await _getHeaders(),
+      );
+      return response.statusCode == 200;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<bool> registerDeviceToken(String fcmToken, String platform) async {
+    try {
+      final response = await _client.post(
+        Uri.parse('$baseUrl/notifications/device-token'),
+        headers: await _getHeaders(),
+        body: jsonEncode({
+          'token': fcmToken,
+          'platform': platform,
+        }),
+      );
+      return response.statusCode == 200;
+    } catch (_) {
+      return false;
     }
   }
 

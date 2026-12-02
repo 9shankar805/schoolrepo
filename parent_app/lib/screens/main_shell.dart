@@ -1,7 +1,10 @@
+import 'dart:async';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../theme/app_theme.dart';
 import '../providers/api_provider.dart';
+import '../services/fcm_service.dart';
 import 'home_screen.dart';
 import 'children_screen.dart';
 import 'chat_screen.dart';
@@ -16,6 +19,39 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _currentIndex = 0;
+  StreamSubscription<RemoteMessage>? _fcmSub;
+
+  @override
+  void initState() {
+    super.initState();
+    FcmService.syncTokenWithBackend();
+    _fcmSub = FcmService.onForegroundMessage.listen((msg) {
+      if (!mounted) return;
+      context.read<ApiProvider>().loadAllData();
+      final title = msg.notification?.title ?? 'School Alert';
+      final body = msg.notification?.body ?? '';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+              if (body.isNotEmpty) Text(body, style: const TextStyle(fontSize: 12)),
+            ],
+          ),
+          backgroundColor: AppTheme.primary,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _fcmSub?.cancel();
+    super.dispose();
+  }
 
   final List<Widget> _screens = const [
     HomeScreen(),

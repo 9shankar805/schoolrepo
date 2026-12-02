@@ -73,7 +73,13 @@ class _BusTrackingScreenState extends State<BusTrackingScreen> {
           ),
         ],
       ),
-      body: SingleChildScrollView(
+      body: bus == null
+          ? const EmptyStateWidget(
+              icon: Icons.directions_bus_outlined,
+              title: 'No Active Bus Assigned',
+              subtitle: 'Your child is not currently assigned to a school bus route.',
+            )
+          : SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

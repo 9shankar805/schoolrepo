@@ -3,6 +3,19 @@ import '../data/app_data.dart';
 import '../services/api_service.dart';
 
 class ApiProvider extends ChangeNotifier {
+  static const Child _emptyChild = Child(
+    id: 0,
+    name: 'Student',
+    grade: '',
+    section: '',
+    avatar: 'S',
+    schoolName: '',
+    gpa: 0.0,
+    attendance: 0.0,
+    colorHex: 0xFF7475F9,
+    rank: 0,
+  );
+
   bool _isLoading = false;
   Map<String, dynamic>? _userProfile;
   List<Child> _children = [];
@@ -23,90 +36,20 @@ class ApiProvider extends ChangeNotifier {
   List<DocumentItem> _documents = [];
   List<ConversationItem> _conversations = [];
   HealthProfile _healthProfile = const HealthProfile();
-  BusInfo _busInfo = AppData.busInfo;
+  BusInfo? _busInfo;
 
   bool get isLoading => _isLoading;
   Map<String, dynamic>? get userProfile => _userProfile;
-  List<Child> get children => _children.isNotEmpty ? _children : AppData.children;
-  Child get selectedChild => _selectedChild ?? (children.isNotEmpty ? children.first : AppData.children.first);
+  List<Child> get children => _children;
+  Child get selectedChild => _selectedChild ?? (_children.isNotEmpty ? _children.first : _emptyChild);
   
-  List<Assignment> get assignments => _assignments.isNotEmpty ? _assignments : AppData.assignments;
-  List<AttendanceRecord> get attendance => _attendance.isNotEmpty ? _attendance : AppData.attendance;
-  List<ExamItem> get exams => _exams.isNotEmpty ? _exams : AppData.exams;
-  List<FeeRecord> get fees => _fees.isNotEmpty ? _fees : AppData.fees;
-  List<SubjectGrade> get subjects => _subjects.isNotEmpty ? _subjects : AppData.subjects;
-  List<ReportCard> get reportCards => _reportCards.isNotEmpty ? _reportCards : const [
-    ReportCard(
-      id: 1,
-      term: 'Second Terminal Examination 2081',
-      academicYear: '2081-2082 (2026)',
-      issueDate: '2081-08-15 (Dec 2026)',
-      overallGrade: 'A+',
-      principalRemarks: 'Outstanding intellectual curiosity, exemplary discipline, and remarkable leadership in academic & extra-curricular activities.',
-      gpa: 3.90,
-      percentage: 91.5,
-      totalMarks: 700,
-      obtainedMarks: 641,
-      rank: 2,
-      totalStudents: 42,
-      attendance: '96 / 102 Days (94.1%)',
-      verifyToken: 'NSH-VERIFIED-2081-8849',
-      verifyUrl: 'https://verify.nepalschoolhub.com/transcripts/1',
-      classTeacher: 'Mrs. S. Adhikari',
-      examController: 'K. R. Pandey',
-      principalName: 'Dr. B. K. Sharma',
-      division: 'First Division with Distinction',
-      resultStatus: 'PASSED',
-      subjectGrades: AppData.subjects,
-    ),
-    ReportCard(
-      id: 2,
-      term: 'First Terminal Examination 2081',
-      academicYear: '2081-2082 (2026)',
-      issueDate: '2081-04-20 (Aug 2026)',
-      overallGrade: 'A',
-      principalRemarks: 'Very good intellectual start to the session. Keep striving for distinction in all subjects.',
-      gpa: 3.75,
-      percentage: 88.0,
-      totalMarks: 700,
-      obtainedMarks: 616,
-      rank: 4,
-      totalStudents: 42,
-      attendance: '48 / 50 Days (96.0%)',
-      verifyToken: 'NSH-VERIFIED-2081-8848',
-      verifyUrl: 'https://verify.nepalschoolhub.com/transcripts/2',
-      classTeacher: 'Mrs. S. Adhikari',
-      examController: 'K. R. Pandey',
-      principalName: 'Dr. B. K. Sharma',
-      division: 'First Division',
-      resultStatus: 'PASSED',
-      subjectGrades: AppData.subjects,
-    ),
-    ReportCard(
-      id: 3,
-      term: 'Annual / Final Terminal Examination 2080',
-      academicYear: '2080-2081 (2025)',
-      issueDate: '2081-01-05 (April 2026)',
-      overallGrade: 'A+',
-      principalRemarks: 'Promoted to Grade 8 with Outstanding Distinction. Exemplary academic standard and moral character.',
-      gpa: 3.92,
-      percentage: 92.4,
-      totalMarks: 700,
-      obtainedMarks: 647,
-      rank: 1,
-      totalStudents: 40,
-      attendance: '198 / 205 Days (96.5%)',
-      verifyToken: 'NSH-VERIFIED-2080-7712',
-      verifyUrl: 'https://verify.nepalschoolhub.com/transcripts/3',
-      classTeacher: 'Mrs. S. Adhikari',
-      examController: 'K. R. Pandey',
-      principalName: 'Dr. B. K. Sharma',
-      division: 'First Division with Distinction',
-      resultStatus: 'PROMOTED',
-      subjectGrades: AppData.subjects,
-    ),
-  ];
-  List<AppNotification> get notifications => _notifications.isNotEmpty ? _notifications : AppData.notifications;
+  List<Assignment> get assignments => _assignments;
+  List<AttendanceRecord> get attendance => _attendance;
+  List<ExamItem> get exams => _exams;
+  List<FeeRecord> get fees => _fees;
+  List<SubjectGrade> get subjects => _subjects;
+  List<ReportCard> get reportCards => _reportCards;
+  List<AppNotification> get notifications => _notifications;
   List<TeacherContact> get teachers => _teachers;
   List<MeetingItem> get meetings => _meetings;
   List<EventItem> get events => _events;
@@ -115,7 +58,7 @@ class ApiProvider extends ChangeNotifier {
   List<DocumentItem> get documents => _documents;
   List<ConversationItem> get conversations => _conversations;
   HealthProfile get healthProfile => _healthProfile;
-  BusInfo get busInfo => _busInfo;
+  BusInfo? get busInfo => _busInfo;
 
   int get unreadNotificationsCount => notifications.where((n) => !n.isRead).length;
 
@@ -185,7 +128,7 @@ class ApiProvider extends ChangeNotifier {
       _fees = results[3] as List<FeeRecord>;
       _subjects = results[4] as List<SubjectGrade>;
       _reportCards = results[5] as List<ReportCard>;
-      _busInfo = (results[6] as BusInfo?) ?? AppData.busInfo;
+      _busInfo = results[6] as BusInfo?;
       _meetings = results[7] as List<MeetingItem>;
       _leaveRequests = results[8] as List<LeaveRequestItem>;
       _behaviorRecords = results[9] as List<BehaviorEntry>;
@@ -204,5 +147,47 @@ class ApiProvider extends ChangeNotifier {
         notifyListeners();
       }
     } catch (_) {}
+  }
+
+  Future<void> markAllNotificationsRead() async {
+    _notifications = _notifications
+        .map((n) => AppNotification(
+              id: n.id,
+              title: n.title,
+              body: n.body,
+              time: n.time,
+              type: n.type,
+              isRead: true,
+              childName: n.childName,
+            ))
+        .toList();
+    notifyListeners();
+    await ApiService.markAllNotificationsRead();
+  }
+
+  Future<void> markNotificationRead(int? id) async {
+    if (id == null) return;
+    final idx = _notifications.indexWhere((n) => n.id == id);
+    if (idx != -1 && !_notifications[idx].isRead) {
+      final n = _notifications[idx];
+      _notifications[idx] = AppNotification(
+        id: n.id,
+        title: n.title,
+        body: n.body,
+        time: n.time,
+        type: n.type,
+        isRead: true,
+        childName: n.childName,
+      );
+      notifyListeners();
+      await ApiService.markNotificationRead(id);
+    }
+  }
+
+  Future<void> dismissNotification(int? id) async {
+    if (id == null) return;
+    _notifications.removeWhere((n) => n.id == id);
+    notifyListeners();
+    await ApiService.dismissNotification(id);
   }
 }

@@ -6,10 +6,12 @@ import 'theme/app_theme.dart';
 import 'providers/theme_provider.dart';
 import 'providers/api_provider.dart';
 import 'services/api_service.dart';
+import 'services/fcm_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await ApiService.init();
+  await FcmService.init();
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   runApp(const ParentsApp());
 }

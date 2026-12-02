@@ -432,16 +432,35 @@ class _HomeScreenState extends State<HomeScreen> {
                               width: 1.5,
                             ),
                           ),
-                          child: Center(
-                            child: Text(
-                              child.avatar.isNotEmpty ? child.avatar : child.name[0].toUpperCase(),
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
+                          child: child.photo.startsWith('http')
+                              ? ClipOval(
+                                  child: Image.network(
+                                    child.photo,
+                                    width: 46,
+                                    height: 46,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => Center(
+                                      child: Text(
+                                        child.avatar,
+                                        style: const TextStyle(
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w800,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              : Center(
+                                  child: Text(
+                                    child.avatar,
+                                    style: const TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -461,7 +480,17 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                '${child.grade} • Section ${child.section} • Roll #${child.rollNo}',
+                                [
+                                  if (child.grade.isNotEmpty) child.grade,
+                                  if (child.section.isNotEmpty) child.section,
+                                  if (child.rollNo.isNotEmpty) 'Roll #${child.rollNo}',
+                                ].join(' • ').isNotEmpty
+                                    ? [
+                                        if (child.grade.isNotEmpty) child.grade,
+                                        if (child.section.isNotEmpty) child.section,
+                                        if (child.rollNo.isNotEmpty) 'Roll #${child.rollNo}',
+                                      ].join(' • ')
+                                    : 'Student Profile',
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w500,
@@ -641,6 +670,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildBusLiveTicker(BuildContext context, ApiProvider api, bool isDark) {
     final bus = api.busInfo;
+    if (bus == null) return const SizedBox.shrink();
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -1204,12 +1234,12 @@ class _FintechStatTile extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              width: 34,
-              height: 34,
-              padding: const EdgeInsets.all(4),
+              width: 28,
+              height: 28,
+              padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
                 color: iconColor.withValues(alpha: isDark ? 0.2 : 0.1),
-                borderRadius: BorderRadius.circular(9),
+                borderRadius: BorderRadius.circular(8),
               ),
               child: Image.asset(
                 imageAsset,
@@ -1217,12 +1247,12 @@ class _FintechStatTile extends StatelessWidget {
                 filterQuality: FilterQuality.high,
                 errorBuilder: (_, __, ___) => Icon(
                   icon,
-                  size: 18,
+                  size: 16,
                   color: iconColor,
                 ),
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
             Flexible(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1233,7 +1263,7 @@ class _FintechStatTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 10.5,
+                      fontSize: 10,
                       fontWeight: FontWeight.w500,
                       color: isDark ? const Color(0xFF9CA3AF) : const Color(0xFF6B7280),
                     ),

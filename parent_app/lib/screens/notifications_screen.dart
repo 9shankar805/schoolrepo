@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 import '../theme/app_theme.dart';
 import '../data/app_data.dart';
 import '../providers/api_provider.dart';
-import '../services/api_service.dart';
 import '../widgets/common_widgets.dart';
 
 class NotificationsScreen extends StatefulWidget {
@@ -17,10 +16,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final api = context.watch<ApiProvider>();
     final notifications = api.notifications;
 
-    final categories = ['All', 'bus', 'grade', 'fee', 'general'];
+    final categories = ['All', 'bus', 'grade', 'fee', 'exam', 'general'];
     final filtered = notifications.where((n) {
       if (_selectedFilter == 'All') return true;
       return n.type.toLowerCase() == _selectedFilter.toLowerCase();
@@ -38,8 +38,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         actions: [
           TextButton(
             onPressed: () async {
-              await ApiService.markAllNotificationsRead();
-              api.loadAllData();
+              await api.markAllNotificationsRead();
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('All notifications marked as read.')),
@@ -63,6 +62,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 if (cat == 'bus') label = 'TRANSPORT';
                 if (cat == 'grade') label = 'ACADEMICS';
                 if (cat == 'fee') label = 'FEES';
+                if (cat == 'exam') label = 'EXAMS';
 
                 return GestureDetector(
                   onTap: () => setState(() => _selectedFilter = cat),
@@ -70,16 +70,18 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     margin: const EdgeInsets.only(right: 8),
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     decoration: BoxDecoration(
-                      color: isSel ? AppTheme.primary : Colors.white,
+                      color: isSel ? AppTheme.primary : (isDark ? AppTheme.darkCard : Colors.white),
                       borderRadius: BorderRadius.circular(AppTheme.radiusControl),
-                      border: Border.all(color: isSel ? AppTheme.primary : const Color(0xFFE5E9F0)),
+                      border: Border.all(
+                        color: isSel ? AppTheme.primary : (isDark ? AppTheme.darkBorder : const Color(0xFFE5E9F0)),
+                      ),
                     ),
                     child: Text(
                       label,
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
-                        color: isSel ? Colors.white : AppTheme.dark,
+                        color: isSel ? Colors.white : (isDark ? Colors.white70 : AppTheme.dark),
                       ),
                     ),
                   ),
@@ -94,13 +96,35 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     title: 'No alerts in this category',
                     subtitle: 'New notices and school push updates will appear here.',
                   )
-                : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
-                    itemCount: filtered.length,
-                    itemBuilder: (context, idx) {
-                      final notif = filtered[idx];
-                      return _NotificationCard(notification: notif);
-                    },
+                : RefreshIndicator(
+                    onRefresh: () => api.loadAllData(),
+                    color: AppTheme.primary,
+                    child: ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+                      itemCount: filtered.length,
+                      itemBuilder: (context, idx) {
+                        final notif = filtered[idx];
+                        return Dismissible(
+                          key: ValueKey('${notif.id ?? idx}_${notif.title}'),
+                          direction: DismissDirection.endToStart,
+                          background: Container(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            padding: const EdgeInsets.only(right: 20),
+                            alignment: Alignment.centerRight,
+                            decoration: BoxDecoration(
+                              color: AppTheme.red.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(AppTheme.radiusOuter),
+                            ),
+                            child: const Icon(Icons.delete_outline_rounded, color: AppTheme.red),
+                          ),
+                          onDismissed: (_) => api.dismissNotification(notif.id),
+                          child: _NotificationCard(
+                            notification: notif,
+                            onTap: () => api.markNotificationRead(notif.id),
+                          ),
+                        );
+                      },
+                    ),
                   ),
           ),
         ],
@@ -111,7 +135,23 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
 class _NotificationCard extends StatelessWidget {
   final AppNotification notification;
-  const _NotificationCard({required this.notification});
+  final VoidCallback onTap;
+  const _NotificationCard({required this.notification, required this.onTap});
+
+  String get _image3d {
+    switch (notification.type.toLowerCase()) {
+      case 'grade':
+        return 'assets/icons/3d/leaderboard.png';
+      case 'bus':
+        return 'assets/icons/3d/bus_travel.png';
+      case 'fee':
+        return 'assets/icons/3d/wallet.png';
+      case 'exam':
+        return 'assets/icons/3d/bulb.png';
+      default:
+        return 'assets/icons/3d/megaphone.png';
+    }
+  }
 
   IconData get _icon {
     switch (notification.type.toLowerCase()) {
@@ -145,22 +185,30 @@ class _NotificationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       child: AppCard(
+        onTap: onTap,
         padding: const EdgeInsets.all(14),
         border: !notification.isRead ? Border.all(color: _color.withValues(alpha: 0.4), width: 1.5) : null,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              width: 44,
-              height: 44,
+              width: 46,
+              height: 46,
+              padding: const EdgeInsets.all(7),
               decoration: BoxDecoration(
                 color: _color.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: Icon(_icon, color: _color, size: 22),
+              child: Image.asset(
+                _image3d,
+                fit: BoxFit.contain,
+                filterQuality: FilterQuality.high,
+                errorBuilder: (_, __, ___) => Icon(_icon, color: _color, size: 22),
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -179,6 +227,14 @@ class _NotificationCard extends StatelessWidget {
                           ),
                         ),
                       ),
+                      const SizedBox(width: 6),
+                      if (!notification.isRead)
+                        Container(
+                          width: 8,
+                          height: 8,
+                          margin: const EdgeInsets.only(right: 6),
+                          decoration: BoxDecoration(color: _color, shape: BoxShape.circle),
+                        ),
                       Text(notification.time, style: const TextStyle(fontSize: 10, color: AppTheme.grey)),
                     ],
                   ),
@@ -187,7 +243,9 @@ class _NotificationCard extends StatelessWidget {
                     notification.body,
                     style: TextStyle(
                       fontSize: 12,
-                      color: notification.isRead ? AppTheme.grey : AppTheme.dark,
+                      color: notification.isRead
+                          ? AppTheme.grey
+                          : (isDark ? Colors.white70 : AppTheme.dark),
                     ),
                   ),
                   const SizedBox(height: 6),

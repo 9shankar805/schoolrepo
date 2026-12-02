@@ -37,6 +37,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     final parentName = profile?['name'] ?? profile?['full_name'] ?? 'Parent Account';
     final parentEmail = profile?['email'] ?? 'parent@nepalschoolhub.com';
+    final parentPhone = profile?['phone']?.toString() ?? '';
+    final parentAddress = profile?['address']?.toString() ?? '';
     final initials = parentName.isNotEmpty ? parentName[0].toUpperCase() : 'P';
 
     final double totalPending = api.fees
@@ -83,7 +85,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       ),
                       GestureDetector(
-                        onTap: () => _showEditProfileDialog(context, parentName, parentEmail),
+                        onTap: () => _showEditProfileDialog(
+                          context,
+                          parentName,
+                          parentEmail,
+                          parentPhone,
+                          parentAddress,
+                        ),
                         child: Container(
                           padding: const EdgeInsets.all(6),
                           decoration: const BoxDecoration(
@@ -253,6 +261,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     onTap: () => setState(() => _notificationsEnabled = !_notificationsEnabled),
                   ),
                   _SettingsTile(
+                    imageAsset: 'assets/icons/3d/megaphone.png',
+                    icon: Icons.tune_rounded,
+                    label: 'Alert & Communication Channels',
+                    value: 'SMS / WhatsApp / Email',
+                    onTap: () => _showCommunicationPrefsSheet(context),
+                  ),
+                  _SettingsTile(
                     imageAsset: 'assets/icons/3d/settings.png',
                     icon: isDark ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
                     label: 'Dark Appearance Mode',
@@ -269,6 +284,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     label: 'Language / भाषा',
                     value: _selectedLanguage,
                     onTap: () => _showLanguageDialog(context),
+                  ),
+                  _SettingsTile(
+                    imageAsset: 'assets/icons/3d/lock.png',
+                    icon: Icons.password_rounded,
+                    label: 'Change Account Password',
+                    onTap: () => _showChangePasswordDialog(context),
                   ),
                   _SettingsTile(
                     imageAsset: 'assets/icons/3d/lock.png',
@@ -313,47 +334,383 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  void _showEditProfileDialog(BuildContext context, String currentName, String currentEmail) {
-    final nameCtrl = TextEditingController(text: currentName);
-    final emailCtrl = TextEditingController(text: currentEmail);
+  Future<void> _showCommunicationPrefsSheet(BuildContext context) async {
+    final prefs = await ApiService.getNotificationPreferences();
+    if (!context.mounted) return;
+
+    const alertTypes = [
+      {
+        'key': 'fee_alerts',
+        'title': 'Fee Alerts',
+        'subtitle': 'Invoices, due reminders & receipts',
+        'icon': 'assets/icons/3d/wallet.png',
+      },
+      {
+        'key': 'attendance_alerts',
+        'title': 'Attendance Alerts',
+        'subtitle': 'Daily check-in, late & absence alerts',
+        'icon': 'assets/icons/3d/fluent_clipboard.png',
+      },
+      {
+        'key': 'bus_arrival',
+        'title': 'Bus Arrival',
+        'subtitle': 'Live pickup & drop-off notifications',
+        'icon': 'assets/icons/3d/bus_travel.png',
+      },
+      {
+        'key': 'exam_notices',
+        'title': 'Exam Notices',
+        'subtitle': 'Exam schedules & published results',
+        'icon': 'assets/icons/3d/bulb.png',
+      },
+    ];
+
+    const channels = [
+      {'id': 'push', 'label': 'Push'},
+      {'id': 'sms', 'label': 'SMS'},
+      {'id': 'whatsapp', 'label': 'WhatsApp'},
+      {'id': 'email', 'label': 'Email'},
+    ];
+
+    bool saving = false;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final isDark = Theme.of(ctx).brightness == Brightness.dark;
+          return Padding(
+            padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Communication Preferences',
+                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                      IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+                    ],
+                  ),
+                  const Text(
+                    'Choose your preferred channels for each school alert type.',
+                    style: TextStyle(fontSize: 12, color: AppTheme.grey),
+                  ),
+                  const SizedBox(height: 16),
+                  ...alertTypes.map((item) {
+                    final key = item['key']!;
+                    final selected = prefs[key] ?? <String>[];
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: isDark ? AppTheme.darkSurface : AppTheme.lightBg,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: isDark ? AppTheme.darkBorder : AppTheme.border,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              SizedBox(
+                                width: 26,
+                                height: 26,
+                                child: Image.asset(
+                                  item['icon']!,
+                                  fit: BoxFit.contain,
+                                  errorBuilder: (_, __, ___) => const Icon(Icons.notifications, size: 20),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      item['title']!,
+                                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
+                                    ),
+                                    Text(
+                                      item['subtitle']!,
+                                      style: const TextStyle(fontSize: 11, color: AppTheme.grey),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            children: channels.map((ch) {
+                              final chId = ch['id']!;
+                              final isOn = selected.contains(chId);
+                              return FilterChip(
+                                label: Text(
+                                  ch['label']!,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: isOn
+                                        ? Colors.white
+                                        : (isDark ? Colors.white70 : AppTheme.textPrimary),
+                                  ),
+                                ),
+                                selected: isOn,
+                                selectedColor: AppTheme.primary,
+                                checkmarkColor: Colors.white,
+                                backgroundColor: isDark ? AppTheme.darkCard : Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                  side: BorderSide(
+                                    color: isOn
+                                        ? AppTheme.primary
+                                        : (isDark ? AppTheme.darkBorder : AppTheme.border),
+                                  ),
+                                ),
+                                onSelected: (val) {
+                                  setSheetState(() {
+                                    final list = List<String>.from(prefs[key] ?? []);
+                                    if (val) {
+                                      if (!list.contains(chId)) list.add(chId);
+                                    } else {
+                                      list.remove(chId);
+                                    }
+                                    prefs[key] = list;
+                                  });
+                                },
+                              );
+                            }).toList(),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: ElevatedButton(
+                      onPressed: saving
+                          ? null
+                          : () async {
+                              setSheetState(() => saving = true);
+                              final ok = await ApiService.updateNotificationPreferences(prefs);
+                              if (ctx.mounted) Navigator.pop(ctx);
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      ok
+                                          ? 'Communication preferences saved!'
+                                          : 'Saved locally (server sync failed).',
+                                    ),
+                                    backgroundColor: ok ? AppTheme.green : AppTheme.orange,
+                                  ),
+                                );
+                              }
+                            },
+                      child: saving
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                            )
+                          : const Text('Save Preferences'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  void _showChangePasswordDialog(BuildContext context) {
+    final currentCtrl = TextEditingController();
+    final newCtrl = TextEditingController();
+    final confirmCtrl = TextEditingController();
+    final fillColor = Theme.of(context).brightness == Brightness.dark
+        ? AppTheme.darkSurface
+        : AppTheme.lightBg;
 
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Text('Edit Profile Details', style: TextStyle(fontWeight: FontWeight.w900)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameCtrl,
-              decoration: InputDecoration(
-                labelText: 'Full Name',
-                filled: true,
-                fillColor: Theme.of(context).brightness == Brightness.dark ? AppTheme.darkSurface : AppTheme.lightBg,
+        title: const Text('Change Password', style: TextStyle(fontWeight: FontWeight.w900)),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: currentCtrl,
+                obscureText: true,
+                decoration: InputDecoration(
+                  labelText: 'Current Password',
+                  filled: true,
+                  fillColor: fillColor,
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: emailCtrl,
-              decoration: InputDecoration(
-                labelText: 'Email Address',
-                filled: true,
-                fillColor: Theme.of(context).brightness == Brightness.dark ? AppTheme.darkSurface : AppTheme.lightBg,
+              const SizedBox(height: 12),
+              TextField(
+                controller: newCtrl,
+                obscureText: true,
+                decoration: InputDecoration(
+                  labelText: 'New Password (min 8 chars)',
+                  filled: true,
+                  fillColor: fillColor,
+                ),
               ),
-            ),
-          ],
+              const SizedBox(height: 12),
+              TextField(
+                controller: confirmCtrl,
+                obscureText: true,
+                decoration: InputDecoration(
+                  labelText: 'Confirm New Password',
+                  filled: true,
+                  fillColor: fillColor,
+                ),
+              ),
+            ],
+          ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () async {
-              Navigator.pop(context);
-              await ApiService.updateProfile({'name': nameCtrl.text, 'email': emailCtrl.text});
+              if (newCtrl.text.length < 8) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('New password must be at least 8 characters.')),
+                );
+                return;
+              }
+              if (newCtrl.text != confirmCtrl.text) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Passwords do not match.')),
+                );
+                return;
+              }
+              Navigator.pop(ctx);
+              final res = await ApiService.changePassword(currentCtrl.text, newCtrl.text);
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(res['message'] ?? 'Done'),
+                    backgroundColor: res['success'] == true ? AppTheme.green : AppTheme.red,
+                  ),
+                );
+              }
+            },
+            child: const Text('Update Password'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showEditProfileDialog(
+    BuildContext context,
+    String currentName,
+    String currentEmail,
+    String currentPhone,
+    String currentAddress,
+  ) {
+    final nameCtrl = TextEditingController(text: currentName);
+    final emailCtrl = TextEditingController(text: currentEmail);
+    final phoneCtrl = TextEditingController(text: currentPhone);
+    final addressCtrl = TextEditingController(text: currentAddress);
+    final fillColor = Theme.of(context).brightness == Brightness.dark
+        ? AppTheme.darkSurface
+        : AppTheme.lightBg;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: const Text('Edit Profile Details', style: TextStyle(fontWeight: FontWeight.w900)),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameCtrl,
+                decoration: InputDecoration(
+                  labelText: 'Full Name',
+                  filled: true,
+                  fillColor: fillColor,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: emailCtrl,
+                keyboardType: TextInputType.emailAddress,
+                decoration: InputDecoration(
+                  labelText: 'Email Address',
+                  filled: true,
+                  fillColor: fillColor,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: phoneCtrl,
+                keyboardType: TextInputType.phone,
+                decoration: InputDecoration(
+                  labelText: 'Phone Number',
+                  filled: true,
+                  fillColor: fillColor,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: addressCtrl,
+                decoration: InputDecoration(
+                  labelText: 'Address',
+                  filled: true,
+                  fillColor: fillColor,
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              final ok = await ApiService.updateProfile({
+                'name': nameCtrl.text.trim(),
+                'email': emailCtrl.text.trim(),
+                'phone': phoneCtrl.text.trim(),
+                'address': addressCtrl.text.trim(),
+              });
               if (context.mounted) {
                 context.read<ApiProvider>().loadAllData();
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Profile information updated successfully!')),
+                  SnackBar(
+                    content: Text(
+                      ok
+                          ? 'Profile information updated successfully!'
+                          : 'Could not update profile on server.',
+                    ),
+                    backgroundColor: ok ? AppTheme.green : AppTheme.red,
+                  ),
                 );
               }
             },

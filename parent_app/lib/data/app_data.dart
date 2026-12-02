@@ -6,7 +6,8 @@ import 'package:flutter/material.dart';
 class Child {
   final int? id;
   final String name, firstName, lastName, grade, section, avatar, photo, schoolName;
-  final String rollNo, admissionNo, bloodGroup, birthday, gender, email, phone;
+  final String rollNo, admissionNo, bloodGroup, birthday, gender, email, phone, address;
+  final String fatherName, fatherPhone, motherName, motherPhone, parentAddress;
   final double gpa, attendance;
   final int colorHex, rank;
   final Map<String, dynamic>? academicInfo;
@@ -28,6 +29,12 @@ class Child {
     this.gender = 'Male',
     this.email = '',
     this.phone = '',
+    this.address = '',
+    this.fatherName = '',
+    this.fatherPhone = '',
+    this.motherName = '',
+    this.motherPhone = '',
+    this.parentAddress = '',
     required this.gpa,
     required this.attendance,
     required this.colorHex,
@@ -70,7 +77,7 @@ class Child {
       if (json['class_name'] != null) return json['class_name'].toString();
       if (json['grade'] != null) return json['grade'].toString();
       if (json['class'] != null) return json['class'].toString();
-      return 'Grade 8';
+      return '';
     }
 
     String extractSection() {
@@ -85,45 +92,56 @@ class Child {
       }
       if (json['section_name'] != null) return json['section_name'].toString();
       if (json['section'] != null) return json['section'].toString();
-      return 'Section A';
+      return '';
     }
 
     String extractSchool() {
       if (json['school'] is Map) return (json['school']['name'] ?? json['school']['title'] ?? '').toString();
       if (json['school_name'] != null) return json['school_name'].toString();
       if (json['school'] != null) return json['school'].toString();
-      return 'Nepal Model Secondary School';
+      return 'Nepal School Hub';
     }
 
     final name = extractName();
     final grade = extractGrade();
     final section = extractSection();
     final school = extractSchool();
-    final photo = json['photo']?.toString() ?? json['avatar']?.toString() ?? '';
+    final rawPhoto = json['photo']?.toString() ?? '';
+    final isPhotoUrl = rawPhoto.startsWith('http://') || rawPhoto.startsWith('https://') || rawPhoto.startsWith('/');
+    final photo = isPhotoUrl ? rawPhoto : '';
+    final initial = name.isNotEmpty ? name[0].toUpperCase() : 'S';
+
+    final pInfo = json['parent_info'] is Map ? json['parent_info'] as Map : null;
 
     return Child(
       id: json['id'] is int ? json['id'] : int.tryParse(json['id']?.toString() ?? ''),
       name: name,
-      firstName: json['first_name']?.toString() ?? name.split(' ').first,
+      firstName: json['first_name']?.toString() ?? (name.split(' ').isNotEmpty ? name.split(' ').first : ''),
       lastName: json['last_name']?.toString() ?? (name.split(' ').length > 1 ? name.split(' ').last : ''),
-      grade: grade.isNotEmpty ? (grade.toLowerCase().startsWith('grade') || grade.toLowerCase().startsWith('class') ? grade : 'Grade $grade') : 'Grade 8',
-      section: section.isNotEmpty ? (section.toLowerCase().startsWith('section') ? section : 'Section $section') : 'Section A',
-      avatar: photo.isNotEmpty ? photo : (name.isNotEmpty ? name[0].toUpperCase() : 'S'),
+      grade: grade.isNotEmpty ? (grade.toLowerCase().startsWith('grade') || grade.toLowerCase().startsWith('class') ? grade : 'Grade $grade') : '',
+      section: section.isNotEmpty ? (section.toLowerCase().startsWith('section') ? section : 'Section $section') : '',
+      avatar: initial,
       photo: photo,
       schoolName: school,
-      rollNo: json['roll_no']?.toString() ?? json['roll_number']?.toString() ?? '14',
-      admissionNo: json['admission_no']?.toString() ?? 'ADM-2026-089',
-      bloodGroup: json['blood_type']?.toString() ?? json['blood_group']?.toString() ?? 'B+ positive',
-      birthday: json['birthday']?.toString() ?? json['dob']?.toString() ?? '2012-05-14',
-      gender: json['gender']?.toString() ?? 'Male',
+      rollNo: json['roll_no']?.toString() ?? json['roll_number']?.toString() ?? '',
+      admissionNo: json['admission_no']?.toString() ?? '',
+      bloodGroup: json['blood_type']?.toString() ?? json['blood_group']?.toString() ?? 'N/A',
+      birthday: json['birthday']?.toString() ?? json['dob']?.toString() ?? 'N/A',
+      gender: json['gender']?.toString() ?? 'N/A',
       email: json['email']?.toString() ?? '',
       phone: json['phone']?.toString() ?? '',
-      gpa: (json['gpa'] != null) ? (double.tryParse(json['gpa'].toString()) ?? 3.8) : 3.8,
+      address: json['address']?.toString() ?? '',
+      fatherName: (json['father_name'] ?? pInfo?['father_name'] ?? '').toString(),
+      fatherPhone: (json['father_phone'] ?? pInfo?['father_phone'] ?? '').toString(),
+      motherName: (json['mother_name'] ?? pInfo?['mother_name'] ?? '').toString(),
+      motherPhone: (json['mother_phone'] ?? pInfo?['mother_phone'] ?? '').toString(),
+      parentAddress: (json['parent_address'] ?? pInfo?['parent_address'] ?? '').toString(),
+      gpa: (json['gpa'] != null) ? (double.tryParse(json['gpa'].toString()) ?? 0.0) : 0.0,
       attendance: (json['attendance_percentage'] != null)
-          ? ((double.tryParse(json['attendance_percentage'].toString()) ?? 92.0) / 100.0)
-          : (json['attendance'] != null ? (double.tryParse(json['attendance'].toString()) ?? 0.92) : 0.92),
-      colorHex: json['color_hex'] is int ? json['color_hex'] : 0xFF6C3CE9,
-      rank: json['rank'] is int ? json['rank'] : (int.tryParse(json['rank']?.toString() ?? '') ?? 3),
+          ? ((double.tryParse(json['attendance_percentage'].toString()) ?? 0.0) / 100.0)
+          : (json['attendance'] != null ? (double.tryParse(json['attendance'].toString()) ?? 0.0) : 0.0),
+      colorHex: json['color_hex'] is int ? json['color_hex'] : 0xFF7475F9,
+      rank: json['rank'] is int ? json['rank'] : (int.tryParse(json['rank']?.toString() ?? '') ?? 0),
       academicInfo: json['academic_info'] is Map<String, dynamic> ? json['academic_info'] : null,
     );
   }
@@ -434,7 +452,12 @@ class FeeRecord {
   factory FeeRecord.fromJson(Map<String, dynamic> json) {
     final amt = (json['amount'] != null) ? (double.tryParse(json['amount'].toString()) ?? 0.0) : 0.0;
     final paid = (json['paid_amount'] != null) ? (double.tryParse(json['paid_amount'].toString()) ?? 0.0) : 0.0;
-    final stat = json['status'] ?? (paid >= amt && amt > 0 ? 'paid' : 'pending');
+    final rawStat = (json['status']?.toString() ?? '').toLowerCase();
+    final stat = rawStat == 'paid'
+        ? 'paid'
+        : (rawStat == 'unpaid' || rawStat == 'partial' || rawStat == 'overdue' || rawStat == 'due' || rawStat == 'pending')
+            ? 'pending'
+            : (paid >= amt && amt > 0 ? 'paid' : 'pending');
 
     return FeeRecord(
       id: json['id'] is int ? json['id'] : int.tryParse(json['id']?.toString() ?? ''),

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../theme/app_theme.dart';
 import '../data/app_data.dart';
 import '../providers/api_provider.dart';
+import '../services/api_service.dart';
 import '../widgets/common_widgets.dart';
 
 import 'grades_screen.dart';
@@ -33,6 +34,11 @@ class _ChildrenScreenState extends State<ChildrenScreen> {
         title: const Text('Student Profile'),
         automaticallyImplyLeading: false,
         actions: [
+          IconButton(
+            icon: const Icon(Icons.edit_note_rounded),
+            tooltip: 'Edit Student & Family Info',
+            onPressed: () => _showEditChildSheet(context, child),
+          ),
           IconButton(
             icon: const Icon(Icons.badge_outlined),
             tooltip: 'Digital Student ID',
@@ -274,6 +280,216 @@ class _ChildrenScreenState extends State<ChildrenScreen> {
             ...api.subjects.map((sub) => _SubjectRow(subject: sub)),
           ],
         ),
+      ),
+    );
+  }
+
+  void _showEditChildSheet(BuildContext context, Child child) {
+    final dobCtrl = TextEditingController(text: child.birthday);
+    final bloodCtrl = TextEditingController(text: child.bloodGroup);
+    final genderCtrl = TextEditingController(text: child.gender);
+    final phoneCtrl = TextEditingController(text: child.phone);
+    final addressCtrl = TextEditingController(text: child.address.isNotEmpty ? child.address : child.parentAddress);
+    final fatherNameCtrl = TextEditingController(text: child.fatherName);
+    final fatherPhoneCtrl = TextEditingController(text: child.fatherPhone);
+    final motherNameCtrl = TextEditingController(text: child.motherName);
+    final motherPhoneCtrl = TextEditingController(text: child.motherPhone);
+    bool saving = false;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final isDark = Theme.of(ctx).brightness == Brightness.dark;
+          final fillColor = isDark ? AppTheme.darkSurface : AppTheme.lightBg;
+
+          return Padding(
+            padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Edit ${child.firstName.isNotEmpty ? child.firstName : child.name}\'s Details',
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                      IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: dobCtrl,
+                    readOnly: true,
+                    onTap: () async {
+                      final parsed = DateTime.tryParse(dobCtrl.text) ?? DateTime(2012, 5, 14);
+                      final picked = await showDatePicker(
+                        context: ctx,
+                        initialDate: parsed,
+                        firstDate: DateTime(1995),
+                        lastDate: DateTime.now(),
+                      );
+                      if (picked != null) {
+                        setSheetState(() {
+                          dobCtrl.text = picked.toIso8601String().split('T').first;
+                        });
+                      }
+                    },
+                    decoration: InputDecoration(
+                      labelText: 'Date of Birth (YYYY-MM-DD)',
+                      prefixIcon: const Icon(Icons.cake_outlined, size: 20),
+                      filled: true,
+                      fillColor: fillColor,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: bloodCtrl,
+                          decoration: InputDecoration(
+                            labelText: 'Blood Group',
+                            filled: true,
+                            fillColor: fillColor,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: genderCtrl,
+                          decoration: InputDecoration(
+                            labelText: 'Gender',
+                            filled: true,
+                            fillColor: fillColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: fatherNameCtrl,
+                    decoration: InputDecoration(
+                      labelText: "Father's Name",
+                      prefixIcon: const Icon(Icons.person_outline, size: 20),
+                      filled: true,
+                      fillColor: fillColor,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: fatherPhoneCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: InputDecoration(
+                      labelText: "Father's Phone",
+                      prefixIcon: const Icon(Icons.phone_outlined, size: 20),
+                      filled: true,
+                      fillColor: fillColor,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: motherNameCtrl,
+                    decoration: InputDecoration(
+                      labelText: "Mother's Name",
+                      prefixIcon: const Icon(Icons.person_outline, size: 20),
+                      filled: true,
+                      fillColor: fillColor,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: motherPhoneCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: InputDecoration(
+                      labelText: "Mother's Phone",
+                      prefixIcon: const Icon(Icons.phone_outlined, size: 20),
+                      filled: true,
+                      fillColor: fillColor,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: phoneCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: InputDecoration(
+                      labelText: 'Student / Contact Phone',
+                      prefixIcon: const Icon(Icons.call_outlined, size: 20),
+                      filled: true,
+                      fillColor: fillColor,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: addressCtrl,
+                    decoration: InputDecoration(
+                      labelText: 'Home Address',
+                      prefixIcon: const Icon(Icons.home_outlined, size: 20),
+                      filled: true,
+                      fillColor: fillColor,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: ElevatedButton(
+                      onPressed: saving || child.id == null
+                          ? null
+                          : () async {
+                              setSheetState(() => saving = true);
+                              final ok = await ApiService.updateChild(child.id!, {
+                                'birthday': dobCtrl.text.trim(),
+                                'blood_type': bloodCtrl.text.trim(),
+                                'gender': genderCtrl.text.trim(),
+                                'phone': phoneCtrl.text.trim(),
+                                'address': addressCtrl.text.trim(),
+                                'father_name': fatherNameCtrl.text.trim(),
+                                'father_phone': fatherPhoneCtrl.text.trim(),
+                                'mother_name': motherNameCtrl.text.trim(),
+                                'mother_phone': motherPhoneCtrl.text.trim(),
+                                'parent_address': addressCtrl.text.trim(),
+                              });
+                              if (ctx.mounted) Navigator.pop(ctx);
+                              if (context.mounted) {
+                                context.read<ApiProvider>().loadAllData();
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      ok
+                                          ? 'Student & family details updated!'
+                                          : 'Could not update student details on server.',
+                                    ),
+                                    backgroundColor: ok ? AppTheme.green : AppTheme.red,
+                                  ),
+                                );
+                              }
+                            },
+                      child: saving
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                            )
+                          : const Text('Save Student & Family Info'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
