@@ -264,9 +264,6 @@ class ReportCard {
     } else if (json['marks'] is List) {
       list = (json['marks'] as List).map((s) => SubjectGrade.fromJson(s as Map<String, dynamic>)).toList();
     }
-    if (list.isEmpty) {
-      list = AppData.subjects;
-    }
     return ReportCard(
       id: json['id'] is int ? json['id'] : int.tryParse(json['id']?.toString() ?? ''),
       term: json['term'] ?? json['exam_name'] ?? 'Second Terminal Examination 2081',

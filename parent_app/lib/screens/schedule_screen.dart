@@ -69,7 +69,7 @@ class _DayRoutineView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const periods = AppData.schedule;
+    const List<Map<String, dynamic>> periods = [];
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),

@@ -799,7 +799,6 @@ class _HomeScreenState extends State<HomeScreen> {
         'color': const Color(0xFFEEF2FF),
         'border': const Color(0xFFE0E7FF),
         'screen': const ScheduleScreen(),
-        'badge': AppData.schedule.isNotEmpty ? '${AppData.schedule.length}' : null,
       },
       {
         'label': 'Faculty',
@@ -1023,72 +1022,25 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(height: 12),
           AppCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: AppData.schedule.take(3).map((item) {
-                final isLast = item == AppData.schedule[2];
-                return Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: isDark ? AppTheme.darkSurface : AppTheme.greyLight,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              item['time'] as String,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: isDark ? Colors.white70 : AppTheme.textSecondary,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  item['subject'] as String,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                    color: isDark ? Colors.white : AppTheme.textPrimary,
-                                  ),
-                                ),
-                                Text(
-                                  '${item['teacher']} • ${item['room']}',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: isDark ? const Color(0xFF9CA3AF) : AppTheme.textMuted,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Text(
-                            item['duration'] as String,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: isDark ? const Color(0xFF9CA3AF) : AppTheme.textMuted,
-                            ),
-                          ),
-                        ],
-                      ),
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.event_note_rounded,
+                  color: isDark ? Colors.white54 : AppTheme.textMuted,
+                  size: 22,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'No class timetable published for today yet.',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: isDark ? const Color(0xFF9CA3AF) : AppTheme.textMuted,
                     ),
-                    if (!isLast)
-                      Divider(
-                        height: 1,
-                        color: isDark ? AppTheme.darkBorder : AppTheme.border,
-                      ),
-                  ],
-                );
-              }).toList(),
+                  ),
+                ),
+              ],
             ),
           ),
         ],

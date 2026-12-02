@@ -291,82 +291,12 @@ class ApiService {
       final response = await _client.get(Uri.parse(url), headers: await _getHeaders());
       if (response.statusCode == 200) {
         final data = _extractData(response);
-        if (data is List && data.isNotEmpty) {
+        if (data is List) {
           return data.map((item) => ReportCard.fromJson(item as Map<String, dynamic>)).toList();
         }
       }
     } catch (_) {}
-    return const [
-      ReportCard(
-        id: 1,
-        term: 'Second Terminal Examination 2081',
-        academicYear: '2081-2082 (2026)',
-        issueDate: '2081-08-15 (Dec 2026)',
-        overallGrade: 'A+',
-        principalRemarks: 'Outstanding intellectual curiosity, exemplary discipline, and remarkable leadership in academic & extra-curricular activities.',
-        gpa: 3.90,
-        percentage: 91.5,
-        totalMarks: 700,
-        obtainedMarks: 641,
-        rank: 2,
-        totalStudents: 42,
-        attendance: '96 / 102 Days (94.1%)',
-        verifyToken: 'NSH-VERIFIED-2081-8849',
-        verifyUrl: 'https://verify.nepalschoolhub.com/transcripts/1',
-        classTeacher: 'Mrs. S. Adhikari',
-        examController: 'K. R. Pandey',
-        principalName: 'Dr. B. K. Sharma',
-        division: 'First Division with Distinction',
-        resultStatus: 'PASSED',
-        subjectGrades: AppData.subjects,
-      ),
-      ReportCard(
-        id: 2,
-        term: 'First Terminal Examination 2081',
-        academicYear: '2081-2082 (2026)',
-        issueDate: '2081-04-20 (Aug 2026)',
-        overallGrade: 'A',
-        principalRemarks: 'Very good intellectual start to the session. Keep striving for distinction in all subjects.',
-        gpa: 3.75,
-        percentage: 88.0,
-        totalMarks: 700,
-        obtainedMarks: 616,
-        rank: 4,
-        totalStudents: 42,
-        attendance: '48 / 50 Days (96.0%)',
-        verifyToken: 'NSH-VERIFIED-2081-8848',
-        verifyUrl: 'https://verify.nepalschoolhub.com/transcripts/2',
-        classTeacher: 'Mrs. S. Adhikari',
-        examController: 'K. R. Pandey',
-        principalName: 'Dr. B. K. Sharma',
-        division: 'First Division',
-        resultStatus: 'PASSED',
-        subjectGrades: AppData.subjects,
-      ),
-      ReportCard(
-        id: 3,
-        term: 'Annual / Final Terminal Examination 2080',
-        academicYear: '2080-2081 (2025)',
-        issueDate: '2081-01-05 (April 2026)',
-        overallGrade: 'A+',
-        principalRemarks: 'Promoted to Grade 8 with Outstanding Distinction. Exemplary academic standard and moral character.',
-        gpa: 3.92,
-        percentage: 92.4,
-        totalMarks: 700,
-        obtainedMarks: 647,
-        rank: 1,
-        totalStudents: 40,
-        attendance: '198 / 205 Days (96.5%)',
-        verifyToken: 'NSH-VERIFIED-2080-7712',
-        verifyUrl: 'https://verify.nepalschoolhub.com/transcripts/3',
-        classTeacher: 'Mrs. S. Adhikari',
-        examController: 'K. R. Pandey',
-        principalName: 'Dr. B. K. Sharma',
-        division: 'First Division with Distinction',
-        resultStatus: 'PROMOTED',
-        subjectGrades: AppData.subjects,
-      ),
-    ];
+    return const [];
   }
 
   static Future<Map<String, dynamic>> getReportCardPdfMeta(dynamic reportCardId) async {
@@ -505,7 +435,7 @@ class ApiService {
       );
       return response.statusCode == 200 || response.statusCode == 201;
     } catch (_) {
-      return true; // Fallback mock success
+      return false;
     }
   }
 
@@ -520,49 +450,12 @@ class ApiService {
       );
       if (response.statusCode == 200) {
         final data = _extractData(response);
-        if (data is List && data.isNotEmpty) {
+        if (data is List) {
           return data.map((item) => ConversationItem.fromJson(item as Map<String, dynamic>)).toList();
         }
       }
     } catch (_) {}
-    return [
-      const ConversationItem(
-        id: 1,
-        teacherId: 101,
-        teacherName: 'Prof. Ram K. Shrestha',
-        teacherRole: 'Mathematics Dept. Head',
-        teacherAvatar: 'R',
-        subject: 'Mathematics',
-        lastMessage: 'Aarav has shown remarkable progress in quadratic equations.',
-        lastMessageTime: '10:45 AM',
-        unreadCount: 1,
-        isOnline: true,
-      ),
-      const ConversationItem(
-        id: 2,
-        teacherId: 102,
-        teacherName: 'Dr. Gita Adhikari',
-        teacherRole: 'Class Teacher - Grade 8A',
-        teacherAvatar: 'G',
-        subject: 'Science & Lab',
-        lastMessage: 'Next week we have practical session. Lab coat is required.',
-        lastMessageTime: 'Yesterday',
-        unreadCount: 0,
-        isOnline: false,
-      ),
-      const ConversationItem(
-        id: 3,
-        teacherId: 103,
-        teacherName: 'Ms. Sunita Rai',
-        teacherRole: 'English Faculty',
-        teacherAvatar: 'S',
-        subject: 'English Literature',
-        lastMessage: 'Book review assignment has been submitted successfully.',
-        lastMessageTime: '3 days ago',
-        unreadCount: 0,
-        isOnline: true,
-      ),
-    ];
+    return [];
   }
 
   static Future<List<ChatMessage>> getMessages(int conversationId) async {
@@ -573,31 +466,12 @@ class ApiService {
       );
       if (response.statusCode == 200) {
         final data = _extractData(response);
-        if (data is List && data.isNotEmpty) {
+        if (data is List) {
           return data.map((item) => ChatMessage.fromJson(item as Map<String, dynamic>)).toList();
         }
       }
     } catch (_) {}
-    return [
-      const ChatMessage(
-        sender: 'Prof. Ram K. Shrestha',
-        message: 'Namaste! Aarav performed very well in today\'s quiz test.',
-        time: '10:30 AM',
-        isMe: false,
-      ),
-      const ChatMessage(
-        sender: 'Parent',
-        message: 'Thank you Sir! He was practicing every evening.',
-        time: '10:38 AM',
-        isMe: true,
-      ),
-      const ChatMessage(
-        sender: 'Prof. Ram K. Shrestha',
-        message: 'Aarav has shown remarkable progress in quadratic equations. Keep encouraging him for the upcoming Olympiad!',
-        time: '10:45 AM',
-        isMe: false,
-      ),
-    ];
+    return [];
   }
 
   static Future<ChatMessage?> sendMessage(int conversationId, String message) async {
@@ -612,7 +486,7 @@ class ApiService {
         if (data is Map<String, dynamic>) return ChatMessage.fromJson(data);
       }
     } catch (_) {}
-    return ChatMessage(sender: 'Parent', message: message, time: 'Just now', isMe: true);
+    return null;
   }
 
   // ==========================================================================
@@ -701,61 +575,12 @@ class ApiService {
       );
       if (response.statusCode == 200) {
         final data = _extractData(response);
-        if (data is List && data.isNotEmpty) {
+        if (data is List) {
           return data.map((item) => TeacherContact.fromJson(item as Map<String, dynamic>)).toList();
         }
       }
     } catch (_) {}
-    return [
-      const TeacherContact(
-        id: 1,
-        name: 'Prof. Ram K. Shrestha',
-        subject: 'Mathematics (Higher)',
-        designation: 'HOD Mathematics',
-        email: 'ram.shrestha@nepalschoolhub.com',
-        phone: '+977 9841234590',
-        avatar: 'R',
-        roomNo: 'Faculty Hall #1',
-        consultationHours: '02:00 PM - 03:30 PM (Mon-Fri)',
-        rating: 4.9,
-      ),
-      const TeacherContact(
-        id: 2,
-        name: 'Dr. Gita Adhikari',
-        subject: 'Science & Biology',
-        designation: 'Class Teacher 8A',
-        email: 'gita.adhikari@nepalschoolhub.com',
-        phone: '+977 9841890234',
-        avatar: 'G',
-        roomNo: 'Science Wing Lab 2',
-        consultationHours: '01:30 PM - 02:30 PM (Tue-Thu)',
-        rating: 4.8,
-      ),
-      const TeacherContact(
-        id: 3,
-        name: 'Ms. Sunita Rai',
-        subject: 'English Literature',
-        designation: 'Senior English Educator',
-        email: 'sunita.rai@nepalschoolhub.com',
-        phone: '+977 9851098456',
-        avatar: 'S',
-        roomNo: 'Staff Room #3',
-        consultationHours: '03:00 PM - 04:00 PM (Mon-Wed)',
-        rating: 4.9,
-      ),
-      const TeacherContact(
-        id: 4,
-        name: 'Er. Sandeep Thapa',
-        subject: 'Computer Science & AI',
-        designation: 'IT Dept Lead',
-        email: 'sandeep.thapa@nepalschoolhub.com',
-        phone: '+977 9801239845',
-        avatar: 'E',
-        roomNo: 'Computer Lab 1',
-        consultationHours: '11:00 AM - 12:30 PM (Daily)',
-        rating: 5.0,
-      ),
-    ];
+    return [];
   }
 
   // ==========================================================================
@@ -769,40 +594,12 @@ class ApiService {
       final response = await _client.get(Uri.parse(url), headers: await _getHeaders());
       if (response.statusCode == 200) {
         final data = _extractData(response);
-        if (data is List && data.isNotEmpty) {
+        if (data is List) {
           return data.map((item) => MeetingItem.fromJson(item as Map<String, dynamic>)).toList();
         }
       }
     } catch (_) {}
-    return [
-      const MeetingItem(
-        id: 1,
-        title: 'Mid-Term Academic Progress Consultation',
-        teacherName: 'Dr. Gita Adhikari (Class Teacher)',
-        teacherAvatar: 'G',
-        subject: 'General Academic Review & Term 2 Plan',
-        date: '2026-09-29',
-        time: '03:15 PM',
-        duration: '25 mins',
-        status: 'confirmed',
-        meetingType: 'Virtual Video Meeting',
-        meetLink: 'https://meet.google.com/nsh-parent-call',
-        notes: 'Discussion on Aarav\'s preparation for state mathematics Olympiad.',
-      ),
-      const MeetingItem(
-        id: 2,
-        title: 'Science Project Collaboration Review',
-        teacherName: 'Er. Sandeep Thapa',
-        teacherAvatar: 'E',
-        subject: 'AI & Robotics Exhibition',
-        date: '2026-10-04',
-        time: '04:00 PM',
-        duration: '20 mins',
-        status: 'pending',
-        meetingType: 'In-person (Staff Room 3)',
-        notes: 'Review components required for the smart solar tracker model.',
-      ),
-    ];
+    return [];
   }
 
   static Future<bool> requestMeeting(Map<String, dynamic> data) async {
@@ -814,7 +611,7 @@ class ApiService {
       );
       return response.statusCode == 200 || response.statusCode == 201;
     } catch (_) {
-      return true;
+      return false;
     }
   }
 
@@ -829,47 +626,12 @@ class ApiService {
       );
       if (response.statusCode == 200) {
         final data = _extractData(response);
-        if (data is List && data.isNotEmpty) {
+        if (data is List) {
           return data.map((item) => EventItem.fromJson(item as Map<String, dynamic>)).toList();
         }
       }
     } catch (_) {}
-    return [
-      const EventItem(
-        id: 1,
-        title: 'Annual Inter-School Science & Tech Expo 2081',
-        description: 'Over 40 STEM and robotics projects made by secondary students.',
-        category: 'Exhibition & STEM',
-        startDate: '2026-10-02',
-        time: '10:00 AM - 04:30 PM',
-        location: 'Main School Auditorium & Quadrangle',
-        colorHex: 0xFF6C3CE9,
-        rsvpStatus: 'going',
-      ),
-      const EventItem(
-        id: 2,
-        title: 'Dashain & Tihar Cultural Grand Program',
-        description: 'Traditional cultural dances, music, and student art showcase.',
-        category: 'Cultural Event',
-        startDate: '2026-10-14',
-        time: '11:00 AM - 03:00 PM',
-        location: 'School Open Amphitheatre',
-        colorHex: 0xFFFF9F1A,
-        rsvpStatus: 'going',
-      ),
-      const EventItem(
-        id: 3,
-        title: 'Dashain Vacation Break',
-        description: 'School remains closed for official Dashain holidays.',
-        category: 'Holiday',
-        startDate: '2026-10-18',
-        endDate: '2026-10-31',
-        time: 'All Day',
-        location: 'Campus Closed',
-        isHoliday: true,
-        colorHex: 0xFF05C46B,
-      ),
-    ];
+    return [];
   }
 
   // ==========================================================================
@@ -891,38 +653,22 @@ class ApiService {
           }
 
           return HealthProfile(
-            bloodGroup: data['blood_type'] ?? data['blood_group'] ?? 'B+ Positive',
-            height: data['height_cm'] != null ? '${data['height_cm']} cm' : (data['height'] ?? '148 cm'),
-            weight: data['weight_kg'] != null ? '${data['weight_kg']} kg' : (data['weight'] ?? '42 kg'),
-            bmi: data['bmi']?.toString() ?? '19.2 (Normal)',
-            emergencyContact: data['emergency_medical_notes'] ?? data['emergency_contact'] ?? '+977 9841000001 (Father)',
+            bloodGroup: data['blood_type'] ?? data['blood_group'] ?? 'Not set',
+            height: data['height_cm'] != null ? '${data['height_cm']} cm' : (data['height'] ?? 'Not set'),
+            weight: data['weight_kg'] != null ? '${data['weight_kg']} kg' : (data['weight'] ?? 'Not set'),
+            bmi: data['bmi']?.toString() ?? 'Not set',
+            emergencyContact: data['emergency_medical_notes'] ?? data['emergency_contact'] ?? 'Not set',
             doctorContact: data['doctor_name'] != null
                 ? '${data['doctor_phone'] ?? ''} (${data['doctor_name']})'.trim()
-                : (data['doctor_contact'] ?? '+977 1-4433221 (Dr. Anupa Thapa)'),
-            allergies: parseList(data['allergies'], const ['Peanuts (Mild sensitivity)', 'Dust mite']),
-            medications: parseList(data['medications'], const ['Asthalin Inhaler as needed']),
-            chronicConditions: parseList(data['chronic_conditions'], const ['Mild Exercise-induced Bronchospasm']),
+                : (data['doctor_contact'] ?? 'Not set'),
+            allergies: parseList(data['allergies'], const []),
+            medications: parseList(data['medications'], const []),
+            chronicConditions: parseList(data['chronic_conditions'], const []),
           );
         }
       }
     } catch (_) {}
-    return const HealthProfile(
-      bloodGroup: 'B+ Positive',
-      height: '148 cm',
-      weight: '42 kg',
-      bmi: '19.2 (Normal)',
-      emergencyContact: '+977 9841000001 (Father)',
-      doctorContact: '+977 1-4433221 (Family Clinic)',
-      allergies: ['Peanuts (Mild sensitivity)', 'Dust mite'],
-      medications: ['Asthalin Inhaler as needed'],
-      chronicConditions: ['Mild Exercise-induced Bronchospasm'],
-      vaccinations: [
-        VaccinationItem(vaccineName: 'Tetanus Toxoid (TT Booster)', givenDate: '2026-02-10', dueDate: 'Up to date', status: 'Completed'),
-        VaccinationItem(vaccineName: 'MMR 2nd Dose', givenDate: '2024-05-18', dueDate: 'Up to date', status: 'Completed'),
-        VaccinationItem(vaccineName: 'Hepatitis B Complete', givenDate: '2023-11-04', dueDate: 'Up to date', status: 'Completed'),
-        VaccinationItem(vaccineName: 'Annual Influenza Booster', givenDate: 'Pending', dueDate: '2026-11-15', status: 'Upcoming'),
-      ],
-    );
+    return const HealthProfile();
   }
 
   static Future<bool> updateChildHealth(int childId, Map<String, dynamic> data) async {
@@ -1002,46 +748,12 @@ class ApiService {
       final response = await _client.get(Uri.parse(url), headers: await _getHeaders());
       if (response.statusCode == 200) {
         final data = _extractData(response);
-        if (data is List && data.isNotEmpty) {
+        if (data is List) {
           return data.map((item) => BehaviorEntry.fromJson(item as Map<String, dynamic>)).toList();
         }
       }
     } catch (_) {}
-    return [
-      const BehaviorEntry(
-        id: 1,
-        title: 'Best Team Leader Award in Robotics Workshop',
-        description: 'Mentored junior peers and exhibited exemplary cooperation and humility.',
-        category: 'Leadership & STEM',
-        type: 'merit',
-        date: '2026-09-18',
-        teacherName: 'Er. Sandeep Thapa',
-        points: 20,
-        colorHex: 0xFF05C46B,
-      ),
-      const BehaviorEntry(
-        id: 2,
-        title: '100% On-Time Homework Submission',
-        description: 'Delivered all 12 consecutive assignments with neat handwriting and diagrams.',
-        category: 'Academics & Discipline',
-        type: 'merit',
-        date: '2026-09-08',
-        teacherName: 'Dr. Gita Adhikari',
-        points: 15,
-        colorHex: 0xFF05C46B,
-      ),
-      const BehaviorEntry(
-        id: 3,
-        title: 'Spoken English & Debate Star',
-        description: 'Secured 1st position in inter-house speech contest on Green Nepal.',
-        category: 'Co-curricular Excellence',
-        type: 'merit',
-        date: '2026-08-22',
-        teacherName: 'Ms. Sunita Rai',
-        points: 25,
-        colorHex: 0xFF6C3CE9,
-      ),
-    ];
+    return [];
   }
 
   // ==========================================================================
@@ -1053,39 +765,12 @@ class ApiService {
       final response = await _client.get(Uri.parse(url), headers: await _getHeaders());
       if (response.statusCode == 200) {
         final data = _extractData(response);
-        if (data is List && data.isNotEmpty) {
+        if (data is List) {
           return data.map((item) => LeaveRequestItem.fromJson(item as Map<String, dynamic>)).toList();
         }
       }
     } catch (_) {}
-    return [
-      const LeaveRequestItem(
-        id: 1,
-        childName: 'Aarav Sharma',
-        leaveType: 'Medical / Viral Fever Recovery',
-        startDate: '2026-09-22',
-        endDate: '2026-09-23',
-        reason: 'Rest advised by physician due to high seasonal viral fever.',
-        status: 'approved',
-        appliedDate: '2026-09-21',
-        approvedBy: 'Dr. Gita Adhikari (Class Teacher)',
-        remarks: 'Leave sanctioned. Catch up on lab notes.',
-        totalDays: 2,
-      ),
-      const LeaveRequestItem(
-        id: 2,
-        childName: 'Aarav Sharma',
-        leaveType: 'Family Function / Urgent Travel',
-        startDate: '2026-08-11',
-        endDate: '2026-08-12',
-        reason: 'Attending grandfather ceremony in Pokhara.',
-        status: 'approved',
-        appliedDate: '2026-08-09',
-        approvedBy: 'Principal Office',
-        remarks: 'Approved.',
-        totalDays: 2,
-      ),
-    ];
+    return [];
   }
 
   static Future<bool> submitLeaveRequest(Map<String, dynamic> data) async {
