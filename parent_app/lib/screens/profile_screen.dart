@@ -13,6 +13,7 @@ import 'events_screen.dart';
 import 'health_screen.dart';
 import 'behavior_screen.dart';
 import 'leave_request_screen.dart';
+import 'bus_tracking_screen.dart';
 import '../services/api_service.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -234,8 +235,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     imageAsset: 'assets/icons/3d/student_leave.png',
                     icon: Icons.event_busy_outlined,
                     label: 'Student Leave Applications',
-                    showDivider: false,
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LeaveRequestScreen())),
+                  ),
+                  _SettingsTile(
+                    imageAsset: 'assets/icons/3d/bus_travel.png',
+                    icon: Icons.directions_bus_outlined,
+                    label: 'School Bus & Transport',
+                    showDivider: false,
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BusTrackingScreen())),
                   ),
                 ],
               ),

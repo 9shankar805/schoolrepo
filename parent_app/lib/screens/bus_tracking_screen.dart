@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../theme/app_theme.dart';
 import '../providers/api_provider.dart';
+import '../services/api_service.dart';
 import '../widgets/common_widgets.dart';
 
 class BusTrackingScreen extends StatefulWidget {
@@ -41,6 +42,219 @@ class _BusTrackingScreenState extends State<BusTrackingScreen> {
     }
   }
 
+  Future<void> _showApplyBusSheet(BuildContext context, ApiProvider api) async {
+    final routes = await ApiService.getBusRoutes();
+    if (!context.mounted) return;
+
+    final selectedChildIds = <int>{
+      if (api.selectedChild.id != null && api.selectedChild.id! > 0) api.selectedChild.id!,
+    };
+    int? selectedRouteId = routes.isNotEmpty ? routes.first['id'] as int? : null;
+    int? selectedStopId;
+    String direction = 'both';
+    final notesCtrl = TextEditingController();
+    bool submitting = false;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final isDark = Theme.of(ctx).brightness == Brightness.dark;
+          final fillColor = isDark ? AppTheme.darkSurface : AppTheme.lightBg;
+
+          final selectedRoute = routes.cast<Map<String, dynamic>?>().firstWhere(
+                (r) => r?['id'] == selectedRouteId,
+                orElse: () => null,
+              );
+          final stops = (selectedRoute?['stops'] is List)
+              ? (selectedRoute!['stops'] as List).whereType<Map<String, dynamic>>().toList()
+              : <Map<String, dynamic>>[];
+
+          if (selectedStopId != null && !stops.any((s) => s['id'] == selectedStopId)) {
+            selectedStopId = null;
+          }
+
+          return Padding(
+            padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Apply for School Bus',
+                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                      IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+                    ],
+                  ),
+                  const Text(
+                    'Select 1 or more children and choose your bus route & stop.',
+                    style: TextStyle(fontSize: 12, color: AppTheme.grey),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text('Select Children', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 6),
+                  ...api.children.where((c) => c.id != null && c.id! > 0).map((c) {
+                    final checked = selectedChildIds.contains(c.id);
+                    return CheckboxListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      value: checked,
+                      activeColor: AppTheme.primary,
+                      title: Text(c.name, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                      subtitle: Text(
+                        [if (c.grade.isNotEmpty) c.grade, if (c.section.isNotEmpty) c.section].join(' • '),
+                        style: const TextStyle(fontSize: 11, color: AppTheme.grey),
+                      ),
+                      onChanged: (val) {
+                        setSheetState(() {
+                          if (val == true) {
+                            selectedChildIds.add(c.id!);
+                          } else {
+                            selectedChildIds.remove(c.id!);
+                          }
+                        });
+                      },
+                    );
+                  }),
+                  const SizedBox(height: 12),
+                  if (routes.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: fillColor,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Text(
+                        'No active bus routes configured by the school yet. Please contact school administration.',
+                        style: TextStyle(fontSize: 12, color: AppTheme.grey),
+                      ),
+                    )
+                  else ...[
+                    DropdownButtonFormField<int>(
+                      value: selectedRouteId,
+                      decoration: InputDecoration(
+                        labelText: 'Bus Route',
+                        filled: true,
+                        fillColor: fillColor,
+                      ),
+                      items: routes.map((r) {
+                        final fee = (r['monthly_fee'] as num?)?.toDouble() ?? 0;
+                        final label = fee > 0
+                            ? '${r['name']} (NPR ${fee.toStringAsFixed(0)}/mo)'
+                            : '${r['name']}';
+                        return DropdownMenuItem<int>(
+                          value: r['id'] as int,
+                          child: Text(label, overflow: TextOverflow.ellipsis),
+                        );
+                      }).toList(),
+                      onChanged: (val) => setSheetState(() {
+                        selectedRouteId = val;
+                        selectedStopId = null;
+                      }),
+                    ),
+                    if (stops.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<int>(
+                        value: selectedStopId,
+                        decoration: InputDecoration(
+                          labelText: 'Pickup / Drop Stop (Optional)',
+                          filled: true,
+                          fillColor: fillColor,
+                        ),
+                        items: stops.map((s) {
+                          final time = s['morning_pickup'] ?? '';
+                          final label = time.toString().isNotEmpty ? '${s['name']} ($time)' : '${s['name']}';
+                          return DropdownMenuItem<int>(
+                            value: s['id'] as int,
+                            child: Text(label, overflow: TextOverflow.ellipsis),
+                          );
+                        }).toList(),
+                        onChanged: (val) => setSheetState(() => selectedStopId = val),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      value: direction,
+                      decoration: InputDecoration(
+                        labelText: 'Trip Direction',
+                        filled: true,
+                        fillColor: fillColor,
+                      ),
+                      items: const [
+                        DropdownMenuItem(value: 'both', child: Text('Both Ways (Pickup & Drop)')),
+                        DropdownMenuItem(value: 'morning', child: Text('Morning Pickup Only')),
+                        DropdownMenuItem(value: 'afternoon', child: Text('Afternoon Drop Only')),
+                      ],
+                      onChanged: (val) {
+                        if (val != null) setSheetState(() => direction = val);
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: notesCtrl,
+                      decoration: InputDecoration(
+                        labelText: 'Address / Landmark Note (Optional)',
+                        filled: true,
+                        fillColor: fillColor,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: ElevatedButton(
+                        onPressed: submitting || selectedChildIds.isEmpty || selectedRouteId == null
+                            ? null
+                            : () async {
+                                setSheetState(() => submitting = true);
+                                final res = await ApiService.applyForBus(
+                                  studentIds: selectedChildIds.toList(),
+                                  routeId: selectedRouteId!,
+                                  stopId: selectedStopId,
+                                  direction: direction,
+                                  notes: notesCtrl.text.trim(),
+                                );
+                                if (ctx.mounted) Navigator.pop(ctx);
+                                if (context.mounted) {
+                                  api.loadChildSpecificData();
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(res['message'] ?? 'Done'),
+                                      backgroundColor: res['success'] == true ? AppTheme.green : AppTheme.red,
+                                    ),
+                                  );
+                                }
+                              },
+                        child: submitting
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                              )
+                            : Text('Submit Application (${selectedChildIds.length} Child${selectedChildIds.length == 1 ? '' : 'ren'})'),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -59,6 +273,11 @@ class _BusTrackingScreenState extends State<BusTrackingScreen> {
         leadingWidth: 60,
         actions: [
           IconButton(
+            icon: const Icon(Icons.directions_bus_filled_rounded),
+            tooltip: 'Apply for School Bus',
+            onPressed: () => _showApplyBusSheet(context, api),
+          ),
+          IconButton(
             icon: const Icon(Icons.refresh_rounded),
             tooltip: 'Refresh GPS Position',
             onPressed: () {
@@ -74,10 +293,51 @@ class _BusTrackingScreenState extends State<BusTrackingScreen> {
         ],
       ),
       body: bus == null
-          ? const EmptyStateWidget(
-              icon: Icons.directions_bus_outlined,
-              title: 'No Active Bus Assigned',
-              subtitle: 'Your child is not currently assigned to a school bus route.',
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 84,
+                      height: 84,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppTheme.primaryLight,
+                        borderRadius: BorderRadius.circular(24),
+                      ),
+                      child: Image.asset(
+                        'assets/icons/3d/bus_travel.png',
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const Icon(
+                          Icons.directions_bus_outlined,
+                          size: 44,
+                          color: AppTheme.primary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'No Bus Assigned for ${api.selectedChild.name}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'This student is not currently assigned to any school bus route. You can apply for a bus route for 1 or more of your children below.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12.5, color: AppTheme.grey),
+                    ),
+                    const SizedBox(height: 20),
+                    ElevatedButton.icon(
+                      onPressed: () => _showApplyBusSheet(context, api),
+                      icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
+                      label: const Text('Apply for School Bus'),
+                    ),
+                  ],
+                ),
+              ),
             )
           : SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),

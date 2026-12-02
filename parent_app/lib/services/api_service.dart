@@ -626,13 +626,68 @@ class ApiService {
       final response = await _client.get(Uri.parse(url), headers: await _getHeaders());
       if (response.statusCode == 200) {
         final body = jsonDecode(response.body);
-        final data = (body is Map<String, dynamic>)
-            ? (body['data'] ?? body)
-            : (body is List && body.isNotEmpty ? body[0] : null);
-        if (data != null && data is Map<String, dynamic>) return BusInfo.fromJson(data);
+        if (body is Map<String, dynamic> && body.containsKey('data')) {
+          final d = body['data'];
+          if (d == null) return null;
+          if (d is Map<String, dynamic>) return BusInfo.fromJson(d);
+          if (d is List && d.isNotEmpty && d.first is Map<String, dynamic>) {
+            return BusInfo.fromJson(d.first as Map<String, dynamic>);
+          }
+          return null;
+        }
+        if (body is Map<String, dynamic>) return BusInfo.fromJson(body);
+        if (body is List && body.isNotEmpty && body.first is Map<String, dynamic>) {
+          return BusInfo.fromJson(body.first as Map<String, dynamic>);
+        }
       }
     } catch (_) {}
     return null;
+  }
+
+  static Future<List<Map<String, dynamic>>> getBusRoutes() async {
+    try {
+      final response = await _client.get(
+        Uri.parse('$baseUrl/bus/routes'),
+        headers: await _getHeaders(),
+      );
+      if (response.statusCode == 200) {
+        final data = _extractData(response);
+        if (data is List) {
+          return data.whereType<Map<String, dynamic>>().toList();
+        }
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  static Future<Map<String, dynamic>> applyForBus({
+    required List<int> studentIds,
+    required int routeId,
+    int? stopId,
+    String direction = 'both',
+    String? notes,
+  }) async {
+    try {
+      final response = await _client.post(
+        Uri.parse('$baseUrl/bus/apply'),
+        headers: await _getHeaders(),
+        body: jsonEncode({
+          'student_ids': studentIds,
+          'route_id': routeId,
+          if (stopId != null) 'stop_id': stopId,
+          'direction': direction,
+          if (notes != null && notes.isNotEmpty) 'notes': notes,
+        }),
+      );
+      final body = jsonDecode(response.body);
+      return {
+        'success': response.statusCode >= 200 && response.statusCode < 300,
+        'message': (body is Map ? body['message'] : null) ??
+            (response.statusCode == 200 ? 'School bus applied successfully!' : 'Failed to apply for bus.'),
+      };
+    } catch (_) {
+      return {'success': false, 'message': 'Unable to reach server.'};
+    }
   }
 
   // ==========================================================================
