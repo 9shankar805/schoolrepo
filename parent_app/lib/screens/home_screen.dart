@@ -16,6 +16,7 @@ import 'teacher_contact_screen.dart';
 import 'meeting_screen.dart';
 import 'events_screen.dart';
 import 'health_screen.dart';
+import 'behavior_screen.dart';
 import 'leave_request_screen.dart';
 import 'schedule_screen.dart';
 import 'fees_screen.dart';
@@ -748,6 +749,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildServicesGrid(BuildContext context, ApiProvider api, bool isDark) {
     final pendingAssignments = api.assignments.where((a) => !a.isCompleted).length;
     final nextExamDays = api.exams.isNotEmpty ? api.exams.first.daysLeft : null;
+    final pendingLeaves = api.leaveRequests.where((l) => l.status.toLowerCase() == 'pending').length;
+    final upcomingMeetings = api.meetings.where((m) => m.status.toLowerCase() != 'cancelled' && m.status.toLowerCase() != 'completed').length;
+    final attendancePct = (api.selectedChild.attendance * 100).toInt();
 
     final modules = [
       {
@@ -777,6 +781,24 @@ class _HomeScreenState extends State<HomeScreen> {
         'screen': const ReportCardScreen(),
       },
       {
+        'label': 'Attendance',
+        'icon': Icons.how_to_reg_rounded,
+        'image': 'assets/icons/3d/fluent_clipboard.png',
+        'color': const Color(0xFFECFDF5),
+        'border': const Color(0xFFA7F3D0),
+        'screen': const AttendanceScreen(),
+        'badge': attendancePct > 0 ? '$attendancePct%' : null,
+      },
+      {
+        'label': 'Timetable',
+        'icon': Icons.schedule_rounded,
+        'image': 'assets/icons/3d/clock.png',
+        'color': const Color(0xFFEEF2FF),
+        'border': const Color(0xFFE0E7FF),
+        'screen': const ScheduleScreen(),
+        'badge': AppData.schedule.isNotEmpty ? '${AppData.schedule.length}' : null,
+      },
+      {
         'label': 'Faculty',
         'icon': Icons.people_outline_rounded,
         'image': 'assets/icons/3d/student_info.png',
@@ -791,6 +813,7 @@ class _HomeScreenState extends State<HomeScreen> {
         'color': const Color(0xFFFEF2F2),
         'border': const Color(0xFFFECACA),
         'screen': const LeaveRequestScreen(),
+        'badge': pendingLeaves > 0 ? '$pendingLeaves' : null,
       },
       {
         'label': 'Meetings',
@@ -799,6 +822,7 @@ class _HomeScreenState extends State<HomeScreen> {
         'color': const Color(0xFFEEF2FF),
         'border': const Color(0xFFE0E7FF),
         'screen': const MeetingScreen(),
+        'badge': upcomingMeetings > 0 ? '$upcomingMeetings' : null,
       },
       {
         'label': 'Events',
@@ -807,6 +831,16 @@ class _HomeScreenState extends State<HomeScreen> {
         'color': const Color(0xFFFFF7ED),
         'border': const Color(0xFFFED7AA),
         'screen': const EventsScreen(),
+        'badge': api.events.isNotEmpty ? '${api.events.length}' : null,
+      },
+      {
+        'label': 'Behavior',
+        'icon': Icons.emoji_events_outlined,
+        'image': 'assets/icons/3d/crown.png',
+        'color': const Color(0xFFFFFBEB),
+        'border': const Color(0xFFFDE68A),
+        'screen': const BehaviorScreen(),
+        'badge': api.behaviorRecords.isNotEmpty ? '${api.behaviorRecords.length}' : null,
       },
       {
         'label': 'Health',
