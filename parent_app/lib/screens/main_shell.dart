@@ -101,7 +101,7 @@ class _MainShellState extends State<MainShell> {
                 onTap: (i) => setState(() => _currentIndex = i),
               ),
               _NavItem(
-                imageAsset: 'assets/icons/3d/student_info.png',
+                imageAsset: 'assets/icons/3d/student_nav_icon.png',
                 fallbackIcon: Icons.school_rounded,
                 label: 'Student',
                 index: 1,
@@ -127,7 +127,7 @@ class _MainShellState extends State<MainShell> {
                 badge: pendingFees > 0 ? pendingFees : null,
               ),
               _NavItem(
-                imageAsset: 'assets/icons/3d/nav_profile.png',
+                imageAsset: 'assets/icons/3d/profile_nav_icon.png',
                 fallbackIcon: Icons.person_rounded,
                 label: 'Profile',
                 index: 4,
