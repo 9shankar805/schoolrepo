@@ -901,6 +901,9 @@ class AppNotification {
 class DocumentItem {
   final int? id;
   final String title, type, fileSize, date, downloadUrl;
+  final String recordKind, status, statusLabel, notes;
+  final String? adminRemarks;
+  final bool canDelete;
 
   const DocumentItem({
     this.id,
@@ -909,6 +912,12 @@ class DocumentItem {
     required this.fileSize,
     required this.date,
     required this.downloadUrl,
+    this.recordKind = 'student_document',
+    this.status = '',
+    this.statusLabel = '',
+    this.notes = '',
+    this.adminRemarks,
+    this.canDelete = false,
   });
 
   factory DocumentItem.fromJson(Map<String, dynamic> json) {
@@ -916,9 +925,15 @@ class DocumentItem {
       id: json['id'] is int ? json['id'] : int.tryParse(json['id']?.toString() ?? ''),
       title: json['title'] ?? json['name'] ?? 'Document File.pdf',
       type: json['type'] ?? json['mime_type'] ?? 'PDF',
-      fileSize: json['size'] ?? json['file_size'] ?? '1.2 MB',
-      date: json['date'] ?? json['created_at'] ?? '2026-08-20',
+      fileSize: json['size'] ?? json['file_size'] ?? '',
+      date: json['date'] ?? json['created_at'] ?? '',
       downloadUrl: json['url'] ?? json['download_url'] ?? '',
+      recordKind: json['record_kind']?.toString() ?? 'student_document',
+      status: json['status']?.toString() ?? '',
+      statusLabel: json['status_label']?.toString() ?? '',
+      notes: json['notes']?.toString() ?? '',
+      adminRemarks: json['admin_remarks']?.toString(),
+      canDelete: json['can_delete'] == true,
     );
   }
 }

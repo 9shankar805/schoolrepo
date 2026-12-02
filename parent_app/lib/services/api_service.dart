@@ -1272,6 +1272,58 @@ class ApiService {
     }
   }
 
+  static Future<Map<String, dynamic>> uploadDocument({
+    required int childId,
+    required String documentType,
+    required String title,
+    required String filePath,
+    String? notes,
+  }) async {
+    try {
+      final headers = await _getHeaders();
+      headers.remove('Content-Type');
+      final request = http.MultipartRequest(
+        'POST',
+        Uri.parse('$baseUrl/documents/child/$childId/upload'),
+      );
+      request.headers.addAll(headers);
+      request.fields['document_type'] = documentType;
+      request.fields['title'] = title;
+      if (notes != null && notes.isNotEmpty) {
+        request.fields['notes'] = notes;
+      }
+      request.files.add(await http.MultipartFile.fromPath('file', filePath));
+
+      final streamed = await _client.send(request);
+      final response = await http.Response.fromStream(streamed);
+      final body = jsonDecode(response.body);
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return {
+          'success': true,
+          'message': (body is Map ? body['message']?.toString() : null) ?? 'Document uploaded successfully.',
+        };
+      }
+      return {
+        'success': false,
+        'message': (body is Map ? body['message']?.toString() : null) ?? 'Upload failed (${response.statusCode})',
+      };
+    } catch (e) {
+      return {'success': false, 'message': 'Upload error: $e'};
+    }
+  }
+
+  static Future<bool> deleteDocument(int id) async {
+    try {
+      final response = await _client.delete(
+        Uri.parse('$baseUrl/documents/$id'),
+        headers: await _getHeaders(),
+      );
+      return response.statusCode == 200;
+    } catch (_) {
+      return false;
+    }
+  }
+
   // ==========================================================================
   // 18. STUDY NOTES & MATERIALS MODULE
   // ==========================================================================
