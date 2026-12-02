@@ -226,7 +226,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HealthScreen())),
                   ),
                   _SettingsTile(
-                    imageAsset: 'assets/icons/3d/crown.png',
+                    imageAsset: 'assets/icons/3d/behavior_icon.png',
                     icon: Icons.emoji_events_outlined,
                     label: 'Conduct & Merit Awards',
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BehaviorScreen())),

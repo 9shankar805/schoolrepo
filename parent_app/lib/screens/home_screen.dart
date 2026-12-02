@@ -836,7 +836,7 @@ class _HomeScreenState extends State<HomeScreen> {
       {
         'label': 'Behavior',
         'icon': Icons.emoji_events_outlined,
-        'image': 'assets/icons/3d/crown.png',
+        'image': 'assets/icons/3d/behavior_icon.png',
         'color': const Color(0xFFFFFBEB),
         'border': const Color(0xFFFDE68A),
         'screen': const BehaviorScreen(),

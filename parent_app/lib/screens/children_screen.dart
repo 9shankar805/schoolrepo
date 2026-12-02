@@ -261,7 +261,7 @@ class _ChildrenScreenState extends State<ChildrenScreen> {
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HealthScreen())),
             ),
             _AcademicTile(
-              imageAsset: 'assets/icons/3d/crown.png',
+              imageAsset: 'assets/icons/3d/behavior_icon.png',
               icon: Icons.emoji_events_outlined,
               label: 'Behavior & Merits',
               subtitle: 'Merit points, conduct timeline & commendations',
