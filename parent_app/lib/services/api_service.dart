@@ -920,7 +920,17 @@ class ApiService {
       if (response.statusCode == 200) {
         final data = _extractData(response);
         if (data is List) {
-          return data.map((item) => DocumentItem.fromJson(item as Map<String, dynamic>)).toList();
+          const autoSeededTitles = {
+            'Verified Birth Certificate.pdf',
+            'Annual Health & Immunization Record.pdf',
+            'Previous School Transfer Certificate (TC).pdf',
+            'Term Academic Syllabus & Guidelines.pdf',
+            'National Board Registration Confirmation.pdf',
+          };
+          return data
+              .map((item) => DocumentItem.fromJson(item as Map<String, dynamic>))
+              .where((doc) => !(doc.status.isEmpty && autoSeededTitles.contains(doc.title)))
+              .toList();
         }
       }
     } catch (_) {}
