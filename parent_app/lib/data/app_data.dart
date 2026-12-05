@@ -673,13 +673,17 @@ class ChatMessage {
   });
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) {
+    final rawSender = json['sender'];
+    final senderName = rawSender is Map
+        ? (rawSender['name']?.toString() ?? 'User')
+        : (rawSender?.toString() ?? json['sender_name']?.toString() ?? 'User');
     return ChatMessage(
-      id: json['id'] is int ? json['id'] : null,
-      sender: json['sender']?['name'] ?? json['sender_name'] ?? 'User',
-      message: json['message'] ?? json['content'] ?? '',
-      time: json['created_at'] ?? json['time'] ?? 'Just now',
-      isMe: json['is_me'] == true || json['sender_type'] == 'parent',
-      attachmentUrl: json['attachment'] ?? json['file_url'],
+      id: json['id'] is int ? json['id'] : int.tryParse(json['id']?.toString() ?? ''),
+      sender: senderName,
+      message: (json['message'] ?? json['body'] ?? json['content'] ?? '').toString(),
+      time: (json['created_at'] ?? json['time'] ?? 'Just now').toString(),
+      isMe: json['is_me'] == true || json['is_me'] == 1 || json['sender_type'] == 'parent',
+      attachmentUrl: (json['attachment'] ?? json['file_url'])?.toString(),
     );
   }
 }

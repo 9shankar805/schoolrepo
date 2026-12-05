@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart';
 import 'package:parent_app/screens/main_shell.dart';
 import 'package:provider/provider.dart';
 import 'theme/app_theme.dart';
@@ -10,8 +12,16 @@ import 'services/fcm_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+    await FcmService.init();
+  } catch (e) {
+    debugPrint('Firebase init skipped/failed: $e');
+  }
   await ApiService.init();
-  await FcmService.init();
+  await FcmService.syncToken();
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   runApp(const ParentsApp());
 }

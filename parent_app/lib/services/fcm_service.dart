@@ -1,45 +1,35 @@
-import 'dart:async';
+import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb, debugPrint;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/foundation.dart';
+import '../firebase_options.dart';
 import 'api_service.dart';
 
-/// Top-level background handler required by firebase_messaging.
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   try {
-    await Firebase.initializeApp();
+    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   } catch (_) {}
+  debugPrint('Parent/Student FCM Background message: ${message.messageId}');
 }
 
 class FcmService {
   static bool _initialized = false;
-  static String? _currentToken;
-  static final StreamController<RemoteMessage> _foregroundController =
-      StreamController<RemoteMessage>.broadcast();
 
-  static Stream<RemoteMessage> get onForegroundMessage => _foregroundController.stream;
-  static String? get currentToken => _currentToken;
-
-  static String get _platform {
+  static String get _platformName {
     if (kIsWeb) return 'web';
-    switch (defaultTargetPlatform) {
-      case TargetPlatform.iOS:
-        return 'ios';
-      case TargetPlatform.android:
-      default:
-        return 'android';
-    }
+    try {
+      if (Platform.isIOS || Platform.isMacOS) return 'ios';
+      if (Platform.isAndroid) return 'android';
+    } catch (_) {}
+    return 'web';
   }
 
-  /// Safely initializes Firebase & FCM. If google-services.json / GoogleService-Info.plist
-  /// is not yet configured, it fails gracefully without crashing the app.
-  static Future<void> init() async {
+  static Future<void> init({void Function(RemoteMessage)? onForegroundMessage}) async {
     if (_initialized) return;
-    try {
-      await Firebase.initializeApp();
-      _initialized = true;
+    _initialized = true;
 
+    try {
       FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
       final messaging = FirebaseMessaging.instance;
@@ -55,37 +45,43 @@ class FcmService {
         sound: true,
       );
 
-      _currentToken = await messaging.getToken();
-      if (_currentToken != null && ApiService.token != null) {
-        await ApiService.registerDeviceToken(_currentToken!, _platform);
-      }
-
-      messaging.onTokenRefresh.listen((newToken) async {
-        _currentToken = newToken;
-        if (ApiService.token != null) {
-          await ApiService.registerDeviceToken(newToken, _platform);
-        }
-      });
-
       FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-        _foregroundController.add(message);
+        debugPrint('Parent/Student FCM Foreground: ${message.notification?.title}');
+        onForegroundMessage?.call(message);
       });
+
+      messaging.onTokenRefresh.listen((newToken) {
+        _sendTokenToBackend(newToken);
+      });
+
+      await syncToken();
     } catch (e) {
-      debugPrint('[FCM] Init skipped (Firebase config not present): $e');
+      debugPrint('Parent/Student FcmService init error: $e');
     }
   }
 
-  /// Registers the current FCM token with the backend after user login.
-  static Future<void> syncTokenWithBackend() async {
-    if (!_initialized) {
-      await init();
-    }
-    if (!_initialized || ApiService.token == null) return;
+  static Stream<RemoteMessage> get onForegroundMessage => FirebaseMessaging.onMessage;
+
+  static Future<void> syncTokenWithBackend() => syncToken();
+
+  static Future<void> syncToken() async {
     try {
-      _currentToken ??= await FirebaseMessaging.instance.getToken();
-      if (_currentToken != null) {
-        await ApiService.registerDeviceToken(_currentToken!, _platform);
+      if (ApiService.token == null || ApiService.token!.isEmpty) return;
+      final token = await FirebaseMessaging.instance.getToken();
+      if (token != null && token.isNotEmpty) {
+        await _sendTokenToBackend(token);
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Parent/Student FCM syncToken error: $e');
+    }
+  }
+
+  static Future<void> _sendTokenToBackend(String token) async {
+    try {
+      if (ApiService.token == null || ApiService.token!.isEmpty) return;
+      await ApiService.registerDeviceToken(token, _platformName);
+    } catch (e) {
+      debugPrint('Parent/Student FCM _sendTokenToBackend error: $e');
+    }
   }
 }
