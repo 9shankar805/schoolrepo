@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 
@@ -12,35 +13,36 @@ class TodoScreen extends StatefulWidget {
 class _TodoScreenState extends State<TodoScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tab;
-
-  final List<Map<String, dynamic>> _todos = [
-    {'title': 'Grade Calculus Problem Set 5', 'category': 'Grading',
-      'due': 'Today', 'priority': 'high', 'done': false,
-      'colorHex': 0xFFE3F2FD, 'icon': Icons.grade_outlined},
-    {'title': 'Prepare Mid-Term Exam Paper', 'category': 'Exam',
-      'due': 'Aug 20', 'priority': 'high', 'done': false,
-      'colorHex': 0xFFFCE4EC, 'icon': Icons.quiz_outlined},
-    {'title': 'Update Gradebook for Grade 12-A', 'category': 'Admin',
-      'due': 'Aug 18', 'priority': 'medium', 'done': false,
-      'colorHex': 0xFFE8F5E9, 'icon': Icons.bar_chart_rounded},
-    {'title': 'Reply to pending parent message', 'category': 'Communication',
-      'due': 'Today', 'priority': 'high', 'done': false,
-      'colorHex': 0xFFF3E5F5, 'icon': Icons.chat_bubble_outline_rounded},
-    {'title': 'Upload lecture slides for Grade 11-A', 'category': 'Resources',
-      'due': 'Aug 19', 'priority': 'medium', 'done': false,
-      'colorHex': 0xFFFFF3E0, 'icon': Icons.upload_outlined},
-    {'title': 'Submit attendance report', 'category': 'Admin',
-      'due': 'Aug 17', 'priority': 'low', 'done': true,
-      'colorHex': 0xFFE8EAF6, 'icon': Icons.how_to_reg_outlined},
-    {'title': 'Create quiz for Grade 10-A', 'category': 'Quiz',
-      'due': 'Aug 22', 'priority': 'medium', 'done': true,
-      'colorHex': 0xFFE3F2FD, 'icon': Icons.help_outline_rounded},
-  ];
+  final ApiService _apiService = ApiService();
+  List<Map<String, dynamic>> _todos = [];
 
   @override
   void initState() {
     super.initState();
     _tab = TabController(length: 3, vsync: this);
+    _loadTodos();
+  }
+
+  Future<void> _loadTodos() async {
+    final res = await _apiService.getTodos();
+    if (!mounted) return;
+    if (res.success && res.data != null) {
+      setState(() {
+        _todos = res.data!.whereType<Map>().map((raw) {
+          final m = Map<String, dynamic>.from(raw);
+          return <String, dynamic>{
+            'id': m['id'],
+            'title': m['title']?.toString() ?? 'Task',
+            'category': m['category']?.toString() ?? 'General',
+            'due': m['due_date']?.toString() ?? m['due']?.toString() ?? 'Today',
+            'priority': m['priority']?.toString() ?? 'medium',
+            'done': m['is_completed'] == true || m['done'] == true,
+            'colorHex': 0xFFE3F2FD,
+            'icon': Icons.task_outlined,
+          };
+        }).toList();
+      });
+    }
   }
 
   @override
@@ -57,8 +59,12 @@ class _TodoScreenState extends State<TodoScreen>
     return AppTheme.green;
   }
 
-  void _toggle(Map<String, dynamic> todo) {
+  void _toggle(Map<String, dynamic> todo) async {
     setState(() => todo['done'] = !(todo['done'] as bool));
+    final id = todo['id'];
+    if (id is int) {
+      await _apiService.toggleTodo(id);
+    }
   }
 
   @override
@@ -196,20 +202,18 @@ class _TodoScreenState extends State<TodoScreen>
             const SizedBox(height: 20),
             SizedBox(width: double.infinity, height: 50,
               child: ElevatedButton(
-                onPressed: () {
-                  if (titleCtrl.text.isNotEmpty) {
-                    setState(() {
-                      _todos.insert(0, {
-                        'title': titleCtrl.text,
-                        'category': category,
-                        'due': 'Today',
-                        'priority': priority,
-                        'done': false,
-                        'colorHex': 0xFFE3F2FD,
-                        'icon': Icons.task_outlined,
-                      });
-                    });
+                onPressed: () async {
+                  final title = titleCtrl.text.trim();
+                  if (title.isNotEmpty) {
                     Navigator.pop(ctx);
+                    final res = await _apiService.createTodo(
+                      title,
+                      category: category,
+                      priority: priority,
+                    );
+                    if (res.success) {
+                      _loadTodos();
+                    }
                   }
                 },
                 style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primary,

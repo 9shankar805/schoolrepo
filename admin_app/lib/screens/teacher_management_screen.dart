@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/user_avatar.dart';
 import 'teacher_form_screen.dart';
 
 class TeacherManagementScreen extends StatefulWidget {
@@ -15,6 +16,7 @@ class TeacherManagementScreen extends StatefulWidget {
 class _TeacherManagementScreenState extends State<TeacherManagementScreen> {
   final ApiService _api = ApiService();
   final TextEditingController _searchController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
 
   bool _isLoading = true;
   List<dynamic> _teachers = [];
@@ -23,6 +25,8 @@ class _TeacherManagementScreenState extends State<TeacherManagementScreen> {
 
   String _filter = 'all'; // all, present, absent, class_teacher, unmarked
   String _searchQuery = '';
+  int _currentPage = 1;
+  static const int _perPage = 20;
 
   @override
   void initState() {
@@ -33,6 +37,7 @@ class _TeacherManagementScreenState extends State<TeacherManagementScreen> {
   @override
   void dispose() {
     _searchController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -45,6 +50,7 @@ class _TeacherManagementScreenState extends State<TeacherManagementScreen> {
 
     setState(() {
       _isLoading = false;
+      _currentPage = 1;
       final tRes = results[0];
       if (tRes.success && tRes.data != null) {
         final data = tRes.data as Map<String, dynamic>;
@@ -103,13 +109,13 @@ class _TeacherManagementScreenState extends State<TeacherManagementScreen> {
     }).toList();
   }
 
-  String? _resolvePhotoUrl(dynamic rawUrl) {
-    if (rawUrl == null) return null;
-    final str = rawUrl.toString();
-    if (str.isEmpty) return null;
-    if (str.startsWith('http')) return str;
-    final base = _api.baseUrl.replaceAll(RegExp(r'/api(/.*)?$'), '');
-    return '$base/storage/${str.replaceFirst(RegExp(r'^/?storage/'), '').replaceFirst(RegExp(r'^/'), '')}';
+  void _goToPage(int page, int totalPages) {
+    final target = page.clamp(1, totalPages);
+    if (target == _currentPage) return;
+    setState(() => _currentPage = target);
+    if (_scrollController.hasClients) {
+      _scrollController.animateTo(0, duration: const Duration(milliseconds: 240), curve: Curves.easeOut);
+    }
   }
 
   // ===========================================================================
@@ -437,22 +443,12 @@ class _TeacherManagementScreenState extends State<TeacherManagementScreen> {
                                 // Hero Profile Info
                                 Row(
                                   children: [
-                                    CircleAvatar(
+                                    UserAvatar(
+                                      photoUrl: t['photo_url'],
+                                      fallbackPhoto: t['photo'],
+                                      name: t['name']?.toString() ?? 'T',
                                       radius: 34,
-                                      backgroundColor: AppTheme.royalBlue.withOpacity(0.12),
-                                      backgroundImage: t['photo_url'] != null
-                                          ? NetworkImage(_resolvePhotoUrl(t['photo_url'])!)
-                                          : null,
-                                      child: t['photo_url'] == null
-                                          ? Text(
-                                              (t['name'] ?? 'T')[0],
-                                              style: GoogleFonts.plusJakartaSans(
-                                                fontSize: 26,
-                                                fontWeight: FontWeight.bold,
-                                                color: AppTheme.royalBlue,
-                                              ),
-                                            )
-                                          : null,
+                                      fontSize: 26,
                                     ),
                                     const SizedBox(width: 16),
                                     Expanded(
@@ -899,7 +895,7 @@ class _TeacherManagementScreenState extends State<TeacherManagementScreen> {
     final list = _filteredTeachers;
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text(
           'Teacher Management',
@@ -984,7 +980,10 @@ class _TeacherManagementScreenState extends State<TeacherManagementScreen> {
                                 icon: const Icon(Icons.clear_rounded, size: 18),
                                 onPressed: () {
                                   _searchController.clear();
-                                  setState(() => _searchQuery = '');
+                                  setState(() {
+                                    _searchQuery = '';
+                                    _currentPage = 1;
+                                  });
                                 },
                               )
                             : null,
@@ -993,7 +992,10 @@ class _TeacherManagementScreenState extends State<TeacherManagementScreen> {
                         fillColor: const Color(0xFFF3F4F6),
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                       ),
-                      onChanged: (val) => setState(() => _searchQuery = val.trim()),
+                      onChanged: (val) => setState(() {
+                        _searchQuery = val.trim();
+                        _currentPage = 1;
+                      }),
                     ),
                   ),
 
@@ -1009,35 +1011,50 @@ class _TeacherManagementScreenState extends State<TeacherManagementScreen> {
                             label: 'All (${_teachers.length})',
                             selected: _filter == 'all',
                             color: AppTheme.royalBlue,
-                            onTap: () => setState(() => _filter = 'all'),
+                            onTap: () => setState(() {
+                              _filter = 'all';
+                              _currentPage = 1;
+                            }),
                           ),
                           const SizedBox(width: 8),
                           _FilterPill(
                             label: 'On Duty (${_counts['present'] ?? 0})',
                             selected: _filter == 'present',
                             color: AppTheme.emerald,
-                            onTap: () => setState(() => _filter = 'present'),
+                            onTap: () => setState(() {
+                              _filter = 'present';
+                              _currentPage = 1;
+                            }),
                           ),
                           const SizedBox(width: 8),
                           _FilterPill(
                             label: 'Class Teachers (${_counts['class_teachers'] ?? 0})',
                             selected: _filter == 'class_teacher',
                             color: AppTheme.amber,
-                            onTap: () => setState(() => _filter = 'class_teacher'),
+                            onTap: () => setState(() {
+                              _filter = 'class_teacher';
+                              _currentPage = 1;
+                            }),
                           ),
                           const SizedBox(width: 8),
                           _FilterPill(
                             label: 'Absent (${(_counts['absent'] ?? 0) + (_counts['on_leave'] ?? 0)})',
                             selected: _filter == 'absent',
                             color: AppTheme.crimson,
-                            onTap: () => setState(() => _filter = 'absent'),
+                            onTap: () => setState(() {
+                              _filter = 'absent';
+                              _currentPage = 1;
+                            }),
                           ),
                           const SizedBox(width: 8),
                           _FilterPill(
                             label: 'Unmarked (${_counts['unmarked'] ?? 0})',
                             selected: _filter == 'unmarked',
                             color: AppTheme.textMuted,
-                            onTap: () => setState(() => _filter = 'unmarked'),
+                            onTap: () => setState(() {
+                              _filter = 'unmarked';
+                              _currentPage = 1;
+                            }),
                           ),
                         ],
                       ),
@@ -1067,11 +1084,29 @@ class _TeacherManagementScreenState extends State<TeacherManagementScreen> {
                               ],
                             ),
                           )
-                        : ListView.builder(
-                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 80),
-                            itemCount: list.length,
-                            itemBuilder: (ctx, idx) {
-                              final t = list[idx];
+                        : (() {
+                            final total = list.length;
+                            final totalPages = (total / _perPage).ceil().clamp(1, 999999);
+                            final safePage = _currentPage.clamp(1, totalPages);
+                            final startIdx = (safePage - 1) * _perPage;
+                            final endIdx = (startIdx + _perPage).clamp(0, total);
+                            final pagedList = list.sublist(startIdx, endIdx);
+
+                            return ListView.builder(
+                              controller: _scrollController,
+                              padding: const EdgeInsets.fromLTRB(16, 12, 16, 140),
+                              itemCount: pagedList.length + 1,
+                              itemBuilder: (ctx, idx) {
+                                if (idx >= pagedList.length) {
+                                  return _buildTeacherPaginationBar(
+                                    total: total,
+                                    currentPage: safePage,
+                                    totalPages: totalPages,
+                                    startItem: startIdx + 1,
+                                    endItem: endIdx,
+                                  );
+                                }
+                                final t = pagedList[idx];
                               final status = t['status'] ?? 'unmarked';
                               final statusColor = status == 'present' || status == 'late'
                                   ? AppTheme.emerald
@@ -1104,22 +1139,12 @@ class _TeacherManagementScreenState extends State<TeacherManagementScreen> {
                                           children: [
                                             Stack(
                                               children: [
-                                                CircleAvatar(
+                                                UserAvatar(
+                                                  photoUrl: t['photo_url'],
+                                                  fallbackPhoto: t['photo'],
+                                                  name: t['name']?.toString() ?? 'T',
                                                   radius: 24,
-                                                  backgroundColor: AppTheme.royalBlue.withOpacity(0.1),
-                                                  backgroundImage: t['photo_url'] != null
-                                                      ? NetworkImage(_resolvePhotoUrl(t['photo_url'])!)
-                                                      : null,
-                                                  child: t['photo_url'] == null
-                                                      ? Text(
-                                                          (t['name'] ?? 'T')[0],
-                                                          style: GoogleFonts.plusJakartaSans(
-                                                            fontSize: 18,
-                                                            fontWeight: FontWeight.bold,
-                                                            color: AppTheme.royalBlue,
-                                                          ),
-                                                        )
-                                                      : null,
+                                                  fontSize: 18,
                                                 ),
                                                 Positioned(
                                                   right: 0,
@@ -1335,11 +1360,108 @@ class _TeacherManagementScreenState extends State<TeacherManagementScreen> {
                                 ),
                               );
                             },
-                          ),
+                          );
+                        })(),
                   ),
                 ],
               ),
             ),
+    );
+  }
+  Widget _buildTeacherPaginationBar({
+    required int total,
+    required int currentPage,
+    required int totalPages,
+    required int startItem,
+    required int endItem,
+  }) {
+    int startPage = (currentPage - 2).clamp(1, totalPages);
+    int endPage = (startPage + 4).clamp(1, totalPages);
+    if (endPage - startPage < 4) {
+      startPage = (endPage - 4).clamp(1, totalPages);
+    }
+    final pages = [for (int p = startPage; p <= endPage; p++) p];
+
+    return Container(
+      margin: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppTheme.borderLight),
+      ),
+      child: Column(
+        children: [
+          Text(
+            'Showing $startItem–$endItem of $total teachers • Page $currentPage of $totalPages',
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.textMuted,
+            ),
+          ),
+          if (totalPages > 1) ...[
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                TextButton.icon(
+                  onPressed: currentPage > 1 ? () => _goToPage(currentPage - 1, totalPages) : null,
+                  icon: const Icon(Icons.chevron_left_rounded, size: 18),
+                  label: const Text('Prev', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                ),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: pages.map((p) {
+                        final isCurrent = p == currentPage;
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 3),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(10),
+                            onTap: isCurrent ? null : () => _goToPage(p, totalPages),
+                            child: Container(
+                              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                              alignment: Alignment.center,
+                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              decoration: BoxDecoration(
+                                color: isCurrent ? AppTheme.royalBlue : const Color(0xFFF3F4F6),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                '$p',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: isCurrent ? Colors.white : AppTheme.textMain,
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                TextButton(
+                  onPressed: currentPage < totalPages ? () => _goToPage(currentPage + 1, totalPages) : null,
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('Next', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                      Icon(Icons.chevron_right_rounded, size: 18),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

@@ -4,6 +4,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/nepali_date_helper.dart';
+import '../widgets/user_avatar.dart';
 import '../widgets/glass_container.dart';
 import '../widgets/common_widgets.dart';
 
@@ -79,7 +81,7 @@ class _StudentAttendanceScreenState extends State<StudentAttendanceScreen>
   }
 
   String get _formattedDate => DateFormat('yyyy-MM-dd').format(_selectedDate);
-  String get _displayDate => DateFormat('EEE, MMM d, yyyy').format(_selectedDate);
+  String get _displayDate => '${NepaliDateHelper.toBsLong(_selectedDate)} • ${DateFormat('EEE, MMM d').format(_selectedDate)}';
 
   // ---------------------------------------------------------------------------
   // API LOADERS
@@ -1339,20 +1341,12 @@ class _StudentAttendanceScreenState extends State<StudentAttendanceScreen>
               // Roll No Badge & Photo
               Stack(
                 children: [
-                  CircleAvatar(
+                  UserAvatar(
+                    photoUrl: photoUrl,
+                    fallbackPhoto: s['photo'],
+                    name: name,
                     radius: 20,
-                    backgroundColor: AppTheme.royalBlue.withOpacity(0.12),
-                    backgroundImage: photoUrl != null ? NetworkImage(photoUrl) : null,
-                    child: photoUrl == null
-                        ? Text(
-                            name.isNotEmpty ? name[0].toUpperCase() : 'S',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w900,
-                              color: AppTheme.royalBlue,
-                              fontSize: 16,
-                            ),
-                          )
-                        : null,
+                    fontSize: 16,
                   ),
                   Positioned(
                     bottom: 0,

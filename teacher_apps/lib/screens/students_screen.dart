@@ -22,6 +22,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
   final _searchCtrl = TextEditingController();
   String _query = '';
   String _selectedClass = 'All';
+  String _selectedType = 'All'; // 'All' | 'Bus' | 'Hostel' | 'Siblings'
 
   String _normalize(String text) {
     return text
@@ -60,7 +61,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
     return opts;
   }
 
-  List<Student> _getFiltered(TeacherProvider teacher) {
+  List<Student> _getClassAndQueryFiltered(TeacherProvider teacher) {
     List<Student> list = teacher.studentList;
 
     if (_selectedClass != 'All') {
@@ -71,19 +72,16 @@ class _StudentsScreenState extends State<StudentsScreen> {
         final cNameNorm = _normalize(s.className ?? '');
         final sNameNorm = _normalize(s.sectionName ?? '');
 
-        // 1. Direct classSection match (e.g. "class 1 - a" == "class 1 - a")
         if (secNorm == targetNorm || secNorm.contains(targetNorm) || targetNorm.contains(secNorm)) {
           return true;
         }
 
-        // 2. Component match (e.g. className = "class 1", sectionName = "a")
         if (cNameNorm.isNotEmpty && targetNorm.contains(cNameNorm)) {
           if (sNameNorm.isEmpty || targetNorm.contains(sNameNorm)) {
             return true;
           }
         }
 
-        // 3. Fallback grade match if grade carries class string
         if (gradeNorm.contains('class') || gradeNorm.contains('grade') || gradeNorm.contains('kg')) {
           if (gradeNorm == targetNorm || gradeNorm.contains(targetNorm) || targetNorm.contains(gradeNorm)) {
             return true;
@@ -99,9 +97,25 @@ class _StudentsScreenState extends State<StudentsScreen> {
       list = list.where((s) =>
           s.name.toLowerCase().contains(q) ||
           s.rollNo.toLowerCase().contains(q) ||
-          s.displayClassSection.toLowerCase().contains(q)).toList();
+          s.displayClassSection.toLowerCase().contains(q) ||
+          (s.busRoute?.toLowerCase().contains(q) ?? false) ||
+          (s.hostelName?.toLowerCase().contains(q) ?? false)).toList();
     }
     return list;
+  }
+
+  List<Student> _getFiltered(TeacherProvider teacher) {
+    final base = _getClassAndQueryFiltered(teacher);
+    if (_selectedType == 'Bus') {
+      return base.where((s) => s.isBusStudent).toList();
+    }
+    if (_selectedType == 'Hostel') {
+      return base.where((s) => s.isHostelStudent).toList();
+    }
+    if (_selectedType == 'Siblings') {
+      return base.where((s) => s.hasSiblings).toList();
+    }
+    return base;
   }
 
   Color _gradeColor(String g) {
@@ -144,7 +158,11 @@ class _StudentsScreenState extends State<StudentsScreen> {
   Widget build(BuildContext context) {
     final teacher = Provider.of<TeacherProvider>(context);
     final classOptions = _getClassOptions(teacher);
+    final baseFiltered = _getClassAndQueryFiltered(teacher);
     final filtered = _getFiltered(teacher);
+    final busCount = baseFiltered.where((s) => s.isBusStudent).length;
+    final hostelCount = baseFiltered.where((s) => s.isHostelStudent).length;
+    final siblingCount = baseFiltered.where((s) => s.hasSiblings).length;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
       appBar: AppBar(
@@ -200,6 +218,20 @@ class _StudentsScreenState extends State<StudentsScreen> {
                 ),
               );
             },
+          ),
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 32,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            children: [
+              _typeFilterChip('All', 'All (${baseFiltered.length})', Icons.groups_rounded, AppTheme.primary, isDark),
+              _typeFilterChip('Bus', 'Bus ($busCount)', Icons.directions_bus_rounded, AppTheme.orange, isDark),
+              _typeFilterChip('Hostel', 'Hostel ($hostelCount)', Icons.hotel_rounded, const Color(0xFF7C3AED), isDark),
+              _typeFilterChip('Siblings', 'Siblings ($siblingCount)', Icons.people_alt_rounded, AppTheme.purple, isDark),
+            ],
           ),
         ),
         const SizedBox(height: 12),
@@ -350,6 +382,39 @@ class _StudentsScreenState extends State<StudentsScreen> {
                                       color: s.attendance >= 0.85 ? AppTheme.green
                                           : s.attendance >= 0.75 ? AppTheme.orange : AppTheme.red)),
                             ]),
+                            if (s.isBusStudent || s.isHostelStudent || s.hasSiblings) ...[
+                              const SizedBox(height: 6),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 4,
+                                children: [
+                                  if (s.isHostelStudent)
+                                    _miniStatusTag(
+                                      Icons.hotel_rounded,
+                                      s.hostelRoom != null && s.hostelRoom!.isNotEmpty
+                                          ? 'Hostel • ${s.hostelRoom}'
+                                          : (s.hostelName ?? 'Hostel'),
+                                      const Color(0xFF7C3AED),
+                                    ),
+                                  if (s.isBusStudent)
+                                    _miniStatusTag(
+                                      Icons.directions_bus_rounded,
+                                      s.busRoute != null && s.busRoute!.isNotEmpty
+                                          ? 'Bus • ${s.busRoute}'
+                                          : 'Bus Student',
+                                      AppTheme.orange,
+                                    ),
+                                  if (s.hasSiblings)
+                                    _miniStatusTag(
+                                      Icons.people_alt_rounded,
+                                      s.siblings.length == 1
+                                          ? 'Sibling: ${s.siblings.first.name}'
+                                          : '${s.siblings.length} Siblings',
+                                      AppTheme.purple,
+                                    ),
+                                ],
+                              ),
+                            ],
                           ])),
                           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                             GradeBadge(grade: s.grade),
@@ -366,11 +431,602 @@ class _StudentsScreenState extends State<StudentsScreen> {
       ]),
     );
   }
+
+  Widget _typeFilterChip(String key, String label, IconData icon, Color color, bool isDark) {
+    final selected = _selectedType == key;
+    return GestureDetector(
+      onTap: () => setState(() => _selectedType = key),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        margin: const EdgeInsets.only(right: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected ? color : (isDark ? AppTheme.darkCard : Colors.white),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: selected ? color : color.withOpacity(0.25)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 13, color: selected ? Colors.white : color),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: selected ? Colors.white : (isDark ? Colors.white70 : AppTheme.dark),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _miniStatusTag(IconData icon, String text, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.11),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withOpacity(0.25)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 11, color: color),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: color),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class StudentDetailScreen extends StatelessWidget {
   final Student student;
   const StudentDetailScreen({super.key, required this.student});
+
+  // ─── BUS ASSIGN MODAL ──────────────────────────────────────────────────────
+  void _showAssignBusModal(BuildContext context, Student student) {
+    final api = ApiService();
+    List<Map<String, dynamic>> routes = [];
+    List<Map<String, dynamic>> stops = [];
+    int? selectedRouteId = student.busRouteId;
+    String? selectedRouteName = student.busRoute;
+    int? selectedStopId = student.busStopId;
+    String? selectedStopName = student.busStop;
+    bool loadingRoutes = true;
+    bool loadingStops = false;
+    bool didInitLoad = false;
+    bool saving = false;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (ctx, setModal) {
+          final isDark = Theme.of(context).brightness == Brightness.dark;
+
+          Future<void> loadStops(int routeId, {bool preserveSelected = false}) async {
+            setModal(() {
+              loadingStops = true;
+              stops = [];
+              if (!preserveSelected) {
+                selectedStopId = null;
+                selectedStopName = null;
+              }
+            });
+            final res = await api.getBusStops(routeId);
+            if (!ctx.mounted) return;
+            if (res.success && res.data != null) {
+              final list = (res.data as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+              final hasStop = selectedStopId != null &&
+                  list.any((s) => (s['id'] is int ? s['id'] as int : int.tryParse(s['id']?.toString() ?? '')) == selectedStopId);
+              setModal(() {
+                stops = list;
+                loadingStops = false;
+                if (!hasStop) {
+                  selectedStopId = null;
+                  if (!preserveSelected) selectedStopName = null;
+                }
+              });
+            } else {
+              setModal(() => loadingStops = false);
+            }
+          }
+
+          Future<void> loadRoutes() async {
+            setModal(() => loadingRoutes = true);
+            final res = await api.getBusRoutes();
+            if (!ctx.mounted) return;
+            if (res.success && res.data != null) {
+              final list = (res.data as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+              final hasRoute = selectedRouteId != null &&
+                  list.any((r) => (r['id'] is int ? r['id'] as int : int.tryParse(r['id']?.toString() ?? '')) == selectedRouteId);
+              setModal(() {
+                routes = list;
+                loadingRoutes = false;
+                if (!hasRoute) {
+                  selectedRouteId = null;
+                }
+              });
+              if (hasRoute && selectedRouteId != null) {
+                loadStops(selectedRouteId!, preserveSelected: true);
+              }
+            } else {
+              setModal(() => loadingRoutes = false);
+            }
+          }
+
+          if (!didInitLoad) {
+            didInitLoad = true;
+            loadRoutes();
+          }
+
+          return Container(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.75),
+            padding: EdgeInsets.fromLTRB(20, 16, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
+            decoration: BoxDecoration(
+              color: isDark ? AppTheme.darkCard : Colors.white,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(child: Container(width: 36, height: 4, margin: const EdgeInsets.only(bottom: 14),
+                      decoration: BoxDecoration(color: Colors.grey.withOpacity(0.3), borderRadius: BorderRadius.circular(10)))),
+                  Row(children: [
+                    Container(padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(color: AppTheme.orange.withOpacity(0.12), shape: BoxShape.circle),
+                        child: const Icon(Icons.directions_bus_rounded, color: AppTheme.orange, size: 22)),
+                    const SizedBox(width: 10),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Text('Assign Bus Route', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900)),
+                      Text('For ${student.name}', style: const TextStyle(fontSize: 11, color: AppTheme.darkSubtext)),
+                    ])),
+                    IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.pop(sheetCtx)),
+                  ]),
+                  const Divider(height: 16),
+
+                  if (student.isBusStudent) ...[
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      margin: const EdgeInsets.only(bottom: 12),
+                      decoration: BoxDecoration(
+                        color: AppTheme.orange.withOpacity(0.08),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppTheme.orange.withOpacity(0.25)),
+                      ),
+                      child: Row(children: [
+                        const Icon(Icons.info_outline_rounded, size: 16, color: AppTheme.orange),
+                        const SizedBox(width: 8),
+                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('Current Route: ${student.busRoute ?? 'Unknown'}',
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                          if (student.busStop != null && student.busStop!.isNotEmpty)
+                            Text('Stop: ${student.busStop}', style: const TextStyle(fontSize: 11, color: AppTheme.darkSubtext)),
+                        ])),
+                      ]),
+                    ),
+                  ],
+
+                  const Text('Select Route', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  if (loadingRoutes)
+                    const Center(child: CircularProgressIndicator())
+                  else if (routes.isEmpty)
+                    Center(child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Column(children: [
+                        const Icon(Icons.directions_bus_outlined, size: 32, color: AppTheme.grey),
+                        const SizedBox(height: 8),
+                        const Text('No bus routes found on server', style: TextStyle(color: AppTheme.grey, fontSize: 12)),
+                        TextButton(onPressed: loadRoutes, child: const Text('Retry')),
+                      ]),
+                    ))
+                  else
+                    Container(
+                      decoration: BoxDecoration(
+                        color: isDark ? AppTheme.darkBg : AppTheme.lightBg,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<int>(
+                          isExpanded: true,
+                          borderRadius: BorderRadius.circular(12),
+                          value: routes.any((r) => (r['id'] is int ? r['id'] as int : int.tryParse(r['id']?.toString() ?? '')) == selectedRouteId)
+                              ? selectedRouteId
+                              : null,
+                          hint: const Padding(padding: EdgeInsets.symmetric(horizontal: 12),
+                              child: Text('Choose bus route...', style: TextStyle(fontSize: 13))),
+                          items: routes.map((r) {
+                            final id = r['id'] is int ? r['id'] as int : int.tryParse(r['id']?.toString() ?? '') ?? 0;
+                            final name = r['name']?.toString() ?? r['route_name']?.toString() ?? 'Route $id';
+                            return DropdownMenuItem(value: id, child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              child: Text(name, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                            ));
+                          }).toList(),
+                          onChanged: (val) {
+                            if (val == null) return;
+                            final r = routes.firstWhere((e) => (e['id'] is int ? e['id'] as int : int.tryParse(e['id']?.toString() ?? '')) == val, orElse: () => {});
+                            setModal(() {
+                              selectedRouteId = val;
+                              selectedRouteName = r['name']?.toString() ?? r['route_name']?.toString() ?? 'Route $val';
+                            });
+                            loadStops(val);
+                          },
+                        ),
+                      ),
+                    ),
+
+                  if (selectedRouteId != null) ...[
+                    const SizedBox(height: 14),
+                    const Text('Select Stop', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 8),
+                    if (loadingStops)
+                      const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator()))
+                    else
+                      Container(
+                        decoration: BoxDecoration(
+                          color: isDark ? AppTheme.darkBg : AppTheme.lightBg,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<int>(
+                            isExpanded: true,
+                            borderRadius: BorderRadius.circular(12),
+                            value: stops.any((s) => (s['id'] is int ? s['id'] as int : int.tryParse(s['id']?.toString() ?? '')) == selectedStopId)
+                                ? selectedStopId
+                                : null,
+                            hint: const Padding(padding: EdgeInsets.symmetric(horizontal: 12),
+                                child: Text('Choose stop (optional)...', style: TextStyle(fontSize: 13))),
+                            items: stops.map((s) {
+                              final id = s['id'] is int ? s['id'] as int : int.tryParse(s['id']?.toString() ?? '') ?? 0;
+                              final name = s['name']?.toString() ?? s['stop_name']?.toString() ?? 'Stop $id';
+                              return DropdownMenuItem(value: id, child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 12),
+                                child: Text(name, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                              ));
+                            }).toList(),
+                            onChanged: (val) {
+                              if (val == null) return;
+                              final s = stops.firstWhere((e) => (e['id'] is int ? e['id'] as int : int.tryParse(e['id']?.toString() ?? '')) == val, orElse: () => {});
+                              setModal(() {
+                                selectedStopId = val;
+                                selectedStopName = s['name']?.toString() ?? s['stop_name']?.toString();
+                              });
+                            },
+                          ),
+                        ),
+                      ),
+                  ],
+
+                  const SizedBox(height: 20),
+                  Row(children: [
+                    if (student.isBusStudent)
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppTheme.red,
+                            side: const BorderSide(color: AppTheme.red),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                          ),
+                          onPressed: saving ? null : () async {
+                            if (student.id == null) return;
+                            setModal(() => saving = true);
+                            final res = await api.removeStudentBus(student.id.toString());
+                            if (!context.mounted) return;
+                            if (!res.success) {
+                              setModal(() => saving = false);
+                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                backgroundColor: AppTheme.red,
+                                content: Text(res.message.isNotEmpty ? res.message : 'Failed to remove bus assignment'),
+                              ));
+                              return;
+                            }
+                            await Provider.of<TeacherProvider>(context, listen: false).fetchStudents();
+                            if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                                backgroundColor: AppTheme.orange,
+                                content: Text('Bus assignment removed'),
+                              ));
+                            }
+                          },
+                          icon: const Icon(Icons.remove_circle_outline_rounded, size: 16),
+                          label: const Text('Remove Bus', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                        ),
+                      ),
+                    if (student.isBusStudent) const SizedBox(width: 10),
+                    Expanded(
+                      flex: 2,
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.orange,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                        onPressed: (saving || selectedRouteId == null) ? null : () async {
+                          if (student.id == null) return;
+                          setModal(() => saving = true);
+                          final res = await api.assignStudentBus(
+                            student.id.toString(),
+                            routeId: selectedRouteId,
+                            stopId: selectedStopId,
+                            stopName: selectedStopName,
+                          );
+                          if (!context.mounted) return;
+                          if (!res.success) {
+                            setModal(() => saving = false);
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                              backgroundColor: AppTheme.red,
+                              content: Text(res.message.isNotEmpty ? res.message : 'Failed to assign bus route'),
+                            ));
+                            return;
+                          }
+                          await Provider.of<TeacherProvider>(context, listen: false).fetchStudents();
+                          if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                              backgroundColor: AppTheme.green,
+                              content: Text('Bus route assigned: ${selectedRouteName ?? ''}'),
+                            ));
+                          }
+                        },
+                        icon: saving
+                            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                            : const Icon(Icons.check_circle_outline_rounded, size: 18),
+                        label: Text(saving ? 'Saving...' : 'Assign Route',
+                            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                      ),
+                    ),
+                  ]),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  // ─── SIBLING ASSIGN MODAL ──────────────────────────────────────────────────
+  void _showAssignSiblingModal(BuildContext context, Student student) {
+    final teacher = Provider.of<TeacherProvider>(context, listen: false);
+    final localStudents = teacher.studentList.where((s) => s.id != student.id).toList();
+    final searchCtrl = TextEditingController();
+    String query = '';
+    bool saving = false;
+    bool searchingRemote = false;
+    List<Student> remoteResults = [];
+    final linkedIds = <int>{
+      for (final sb in student.siblings)
+        if ((sb.studentId ?? sb.id) != null) (sb.studentId ?? sb.id)!,
+    };
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (ctx, setModal) {
+          final isDark = Theme.of(context).brightness == Brightness.dark;
+
+          Future<void> runSearch(String value) async {
+            setModal(() => query = value);
+            final trimmed = value.trim();
+            if (trimmed.length < 2) {
+              setModal(() {
+                remoteResults = [];
+                searchingRemote = false;
+              });
+              return;
+            }
+            setModal(() => searchingRemote = true);
+            final res = await ApiService().searchStudents(trimmed);
+            if (!ctx.mounted) return;
+            if (res.success && res.data != null) {
+              final parsed = <Student>[];
+              for (var i = 0; i < res.data!.length; i++) {
+                final item = res.data![i];
+                if (item is Map<String, dynamic>) {
+                  parsed.add(Student.fromJson(item, i));
+                } else if (item is Map) {
+                  parsed.add(Student.fromJson(Map<String, dynamic>.from(item), i));
+                }
+              }
+              setModal(() {
+                remoteResults = parsed.where((s) => s.id != null && s.id != student.id).toList();
+                searchingRemote = false;
+              });
+            } else {
+              setModal(() => searchingRemote = false);
+            }
+          }
+
+          final localMatches = localStudents.where((s) {
+            if (query.isEmpty) return true;
+            final q = query.toLowerCase();
+            return s.name.toLowerCase().contains(q) ||
+                s.rollNo.toLowerCase().contains(q) ||
+                s.displayClassSection.toLowerCase().contains(q);
+          }).toList();
+
+          final seenIds = <int>{};
+          final filtered = <Student>[];
+          for (final s in [...localMatches, ...remoteResults]) {
+            if (s.id != null) {
+              if (!seenIds.add(s.id!)) continue;
+            }
+            filtered.add(s);
+          }
+
+          return Container(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.85),
+            padding: EdgeInsets.fromLTRB(20, 16, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+            decoration: BoxDecoration(
+              color: isDark ? AppTheme.darkCard : Colors.white,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(child: Container(width: 36, height: 4, margin: const EdgeInsets.only(bottom: 14),
+                    decoration: BoxDecoration(color: Colors.grey.withOpacity(0.3), borderRadius: BorderRadius.circular(10)))),
+                Row(children: [
+                  Container(padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(color: AppTheme.purple.withOpacity(0.12), shape: BoxShape.circle),
+                      child: const Icon(Icons.people_alt_rounded, color: AppTheme.purple, size: 22)),
+                  const SizedBox(width: 10),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('Link Sibling', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900)),
+                    Text('For ${student.name}', style: const TextStyle(fontSize: 11, color: AppTheme.darkSubtext)),
+                  ])),
+                  IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.pop(sheetCtx)),
+                ]),
+                const Divider(height: 16),
+                TextField(
+                  controller: searchCtrl,
+                  onChanged: runSearch,
+                  decoration: InputDecoration(
+                    hintText: 'Search student by name or roll no...',
+                    prefixIcon: const Icon(Icons.search_rounded, color: AppTheme.grey),
+                    suffixIcon: searchingRemote
+                        ? const Padding(
+                            padding: EdgeInsets.all(12),
+                            child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                          )
+                        : null,
+                    filled: true,
+                    fillColor: isDark ? AppTheme.darkBg : AppTheme.lightBg,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                    contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Expanded(
+                  child: filtered.isEmpty
+                      ? Center(child: Text(query.isEmpty ? 'No other students found' : 'No match for "$query"',
+                          style: const TextStyle(color: AppTheme.grey, fontSize: 13)))
+                      : ListView.builder(
+                          itemCount: filtered.length,
+                          itemBuilder: (_, i) {
+                            final s = filtered[i];
+                            final alreadySibling = s.id != null && linkedIds.contains(s.id);
+                            return ListTile(
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                              leading: s.photoUrl != null && s.photoUrl!.isNotEmpty
+                                  ? ClipOval(child: CachedNetworkImage(
+                                      imageUrl: s.photoUrl!, width: 40, height: 40, fit: BoxFit.cover,
+                                      errorWidget: (_, __, ___) => _avatarCircle(s)))
+                                  : _avatarCircle(s),
+                              title: Text(s.name, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                              subtitle: Text('${s.displayClassSection} • Roll #${s.rollNo}',
+                                  style: const TextStyle(fontSize: 11, color: AppTheme.grey)),
+                              trailing: alreadySibling
+                                  ? OutlinedButton.icon(
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: AppTheme.red,
+                                        side: BorderSide(color: AppTheme.red.withOpacity(0.5)),
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                        minimumSize: const Size(68, 30),
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                      ),
+                                      onPressed: saving ? null : () async {
+                                        if (student.id == null || s.id == null) return;
+                                        setModal(() => saving = true);
+                                        final res = await ApiService().removeStudentSibling(student.id.toString(), s.id!);
+                                        if (!context.mounted) return;
+                                        if (!res.success) {
+                                          setModal(() => saving = false);
+                                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                            backgroundColor: AppTheme.red,
+                                            content: Text(res.message.isNotEmpty ? res.message : 'Failed to unlink sibling'),
+                                          ));
+                                          return;
+                                        }
+                                        linkedIds.remove(s.id!);
+                                        await Provider.of<TeacherProvider>(context, listen: false).fetchStudents();
+                                        if (ctx.mounted) setModal(() => saving = false);
+                                        if (context.mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                            backgroundColor: AppTheme.orange,
+                                            content: Text('${s.name} unlinked from siblings'),
+                                          ));
+                                        }
+                                      },
+                                      icon: const Icon(Icons.link_off_rounded, size: 14),
+                                      label: const Text('Unlink', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                                    )
+                                  : ElevatedButton(
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: AppTheme.purple,
+                                        foregroundColor: Colors.white,
+                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                        minimumSize: const Size(60, 30),
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                      ),
+                                      onPressed: saving ? null : () async {
+                                        if (student.id == null || s.id == null) return;
+                                        setModal(() => saving = true);
+                                        final res = await ApiService().addStudentSibling(student.id.toString(), s.id!);
+                                        if (!context.mounted) return;
+                                        if (!res.success) {
+                                          setModal(() => saving = false);
+                                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                            backgroundColor: AppTheme.red,
+                                            content: Text(res.message.isNotEmpty ? res.message : 'Failed to link sibling'),
+                                          ));
+                                          return;
+                                        }
+                                        linkedIds.add(s.id!);
+                                        await Provider.of<TeacherProvider>(context, listen: false).fetchStudents();
+                                        if (ctx.mounted) setModal(() => saving = false);
+                                        if (context.mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                            backgroundColor: AppTheme.green,
+                                            content: Text('${s.name} linked as sibling'),
+                                          ));
+                                        }
+                                      },
+                                      child: const Text('Link', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                                    ),
+                            );
+                          }),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _avatarCircle(Student s) {
+    return Container(
+      width: 40, height: 40,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(colors: [AppTheme.purple, AppTheme.purple.withOpacity(0.6)]),
+      ),
+      child: Center(child: Text(s.avatar, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14))),
+    );
+  }
 
   Color _gradeColor(String g) {
     if (g.startsWith('A')) return AppTheme.green;
@@ -900,7 +1556,9 @@ class StudentDetailScreen extends StatelessWidget {
                           controller: emailCtrl,
                           keyboardType: TextInputType.emailAddress,
                           decoration: InputDecoration(
-                            labelText: 'Student Email',
+                            labelText: 'Student Email (Gmail)',
+                            hintText: 'student@gmail.com',
+                            hintStyle: const TextStyle(fontSize: 11, color: AppTheme.grey),
                             labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
                             prefixIcon: const Icon(Icons.email_outlined, size: 16),
                             filled: true,
@@ -1012,6 +1670,16 @@ class StudentDetailScreen extends StatelessWidget {
                               if (newName.isEmpty) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(content: Text('Please enter student name')),
+                                );
+                                return;
+                              }
+                              if (newEmail.isNotEmpty &&
+                                  !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(newEmail)) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    backgroundColor: AppTheme.red,
+                                    content: Text('Please enter a valid email / Gmail address'),
+                                  ),
                                 );
                                 return;
                               }
@@ -1222,7 +1890,9 @@ class StudentDetailScreen extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text('Roll #${liveStudent.rollNo} • ${liveStudent.displayClassSection}',
                     style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
+                _StudentTypeBadge(student: liveStudent),
+                const SizedBox(height: 8),
                 Row(children: [
                   _InfoChip(label: 'GPA', value: liveStudent.gpa.toStringAsFixed(2)),
                   const SizedBox(width: 8),
@@ -1266,8 +1936,11 @@ class StudentDetailScreen extends StatelessWidget {
                   _detailRow(Icons.person_pin_rounded, 'Gender', liveStudent.gender!.toUpperCase()),
                 if (liveStudent.phone != null && liveStudent.phone!.isNotEmpty)
                   _detailRow(Icons.phone_android_rounded, 'Student Phone', liveStudent.phone!),
-                if (liveStudent.email != null && liveStudent.email!.isNotEmpty)
-                  _detailRow(Icons.email_outlined, 'Student Email', liveStudent.email!),
+                _detailRow(
+                  Icons.email_outlined,
+                  'Email / Gmail',
+                  (liveStudent.email != null && liveStudent.email!.isNotEmpty) ? liveStudent.email! : 'Not set',
+                ),
                 if (liveStudent.address != null && liveStudent.address!.isNotEmpty)
                   _detailRow(Icons.location_on_outlined, 'Residence', liveStudent.address!),
                 const SizedBox(height: 8),
@@ -1280,6 +1953,78 @@ class StudentDetailScreen extends StatelessWidget {
                 _detailRow(Icons.phone_rounded, 'Guardian Phone', liveStudent.parentPhone),
               ],
             ),
+          ),
+          const SizedBox(height: 16),
+
+          // ── Bus Section ────────────────────────────────────────────────────
+          _BusSection(
+            student: liveStudent,
+            onAssign: () => _showAssignBusModal(context, liveStudent),
+            onUnlink: () async {
+              if (liveStudent.id == null) return;
+              final res = await ApiService().removeStudentBus(liveStudent.id.toString());
+              if (!context.mounted) return;
+              if (!res.success) {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  backgroundColor: AppTheme.red,
+                  content: Text(res.message.isNotEmpty ? res.message : 'Failed to unlink bus'),
+                ));
+                return;
+              }
+              await Provider.of<TeacherProvider>(context, listen: false).fetchStudents();
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                  backgroundColor: AppTheme.orange,
+                  content: Text('Student unlinked from bus'),
+                ));
+              }
+            },
+          ),
+          const SizedBox(height: 16),
+
+          // ── Hostel Section ─────────────────────────────────────────────────
+          _HostelSection(
+            student: liveStudent,
+            onUnlink: () async {
+              if (liveStudent.id == null) return;
+              final res = await ApiService().removeStudentHostel(liveStudent.id.toString());
+              if (!context.mounted) return;
+              if (!res.success) {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  backgroundColor: AppTheme.red,
+                  content: Text(res.message.isNotEmpty ? res.message : 'Failed to unlink hostel'),
+                ));
+                return;
+              }
+              await Provider.of<TeacherProvider>(context, listen: false).fetchStudents();
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                  backgroundColor: AppTheme.orange,
+                  content: Text('Student unlinked from hostel'),
+                ));
+              }
+            },
+          ),
+          const SizedBox(height: 16),
+
+          // ── Siblings Section ───────────────────────────────────────────────
+          _SiblingsSection(
+            student: liveStudent,
+            onAddSibling: () => _showAssignSiblingModal(context, liveStudent),
+            onRemoveSibling: (siblingId) async {
+              if (liveStudent.id == null) return false;
+              final res = await ApiService().removeStudentSibling(liveStudent.id.toString(), siblingId);
+              if (!context.mounted) return false;
+              if (!res.success) {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  backgroundColor: AppTheme.red,
+                  content: Text(res.message.isNotEmpty ? res.message : 'Failed to remove sibling link'),
+                ));
+                return false;
+              }
+              await Provider.of<TeacherProvider>(context, listen: false).fetchStudents();
+              return true;
+            },
           ),
           const SizedBox(height: 20),
           const SectionHeader(title: 'Performance Overview'),
@@ -1357,7 +2102,7 @@ class _ProgressRow extends StatelessWidget {
             style: TextStyle(fontSize: 12, color: color, fontWeight: FontWeight.w700)),
       ]),
       const SizedBox(height: 6),
-      ClipRRect(
+        ClipRRect(
         borderRadius: BorderRadius.circular(4),
         child: LinearProgressIndicator(
           value: value,
@@ -1367,5 +2112,360 @@ class _ProgressRow extends StatelessWidget {
         ),
       ),
     ]);
+  }
+}
+
+// ── Student type badge chip ───────────────────────────────────────────────────
+class _StudentTypeBadge extends StatelessWidget {
+  final Student student;
+  const _StudentTypeBadge({required this.student});
+
+  @override
+  Widget build(BuildContext context) {
+    if (student.isHostelStudent) {
+      return _badge(Icons.hotel_rounded, 'Hostel Student', const Color(0xFF7C3AED), const Color(0xFFEDE9FE));
+    }
+    if (student.isBusStudent) {
+      return _badge(Icons.directions_bus_rounded, 'Bus Student', AppTheme.orange, AppTheme.orangeLight);
+    }
+    return _badge(Icons.home_rounded, 'Day Scholar', AppTheme.green, AppTheme.greenLight);
+  }
+
+  Widget _badge(IconData icon, String label, Color fg, Color bg) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(color: bg.withOpacity(0.9), borderRadius: BorderRadius.circular(20)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 13, color: fg),
+        const SizedBox(width: 5),
+        Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: fg)),
+      ]),
+    );
+  }
+}
+
+// ── Bus Section widget ────────────────────────────────────────────────────────
+class _BusSection extends StatelessWidget {
+  final Student student;
+  final VoidCallback onAssign;
+  final Future<void> Function() onUnlink;
+  const _BusSection({required this.student, required this.onAssign, required this.onUnlink});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return AppCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(color: AppTheme.orange.withOpacity(0.12), shape: BoxShape.circle),
+              child: const Icon(Icons.directions_bus_rounded, color: AppTheme.orange, size: 18)),
+          const SizedBox(width: 10),
+          const Expanded(child: Text('Transport / Bus', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800))),
+          if (student.isBusStudent)
+            TextButton.icon(
+              style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4)),
+              onPressed: () async {
+                final confirm = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text('Unlink Bus', style: TextStyle(fontWeight: FontWeight.w800)),
+                    content: Text('Remove ${student.name} from bus route "${student.busRoute ?? 'assigned route'}"?'),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: const Text('Unlink', style: TextStyle(color: AppTheme.red, fontWeight: FontWeight.w700)),
+                      ),
+                    ],
+                  ),
+                );
+                if (confirm == true) {
+                  await onUnlink();
+                }
+              },
+              icon: const Icon(Icons.link_off_rounded, size: 14, color: AppTheme.red),
+              label: const Text('Unlink', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.red)),
+            ),
+          TextButton.icon(
+            style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4)),
+            onPressed: onAssign,
+            icon: Icon(student.isBusStudent ? Icons.edit_rounded : Icons.add_rounded, size: 14, color: AppTheme.orange),
+            label: Text(student.isBusStudent ? 'Change' : 'Assign Bus',
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.orange)),
+          ),
+        ]),
+        const Divider(height: 14),
+        if (!student.isBusStudent)
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: isDark ? AppTheme.darkBg : AppTheme.lightBg,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Row(children: [
+              Icon(Icons.info_outline_rounded, size: 16, color: AppTheme.grey),
+              SizedBox(width: 8),
+              Expanded(child: Text('No bus assigned. Tap "Assign Bus" to assign a route.',
+                  style: TextStyle(fontSize: 12, color: AppTheme.grey))),
+            ]),
+          )
+        else ...[
+          _busRow(Icons.route_rounded, 'Route', student.busRoute ?? 'Unknown Route'),
+          if (student.busStop != null && student.busStop!.isNotEmpty)
+            _busRow(Icons.location_pin, 'Stop', student.busStop!),
+          if (student.busRouteId != null)
+            _busRow(Icons.tag_rounded, 'Route ID', '#${student.busRouteId}'),
+        ],
+      ]),
+    );
+  }
+
+  Widget _busRow(IconData icon, String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(children: [
+        Icon(icon, size: 15, color: AppTheme.orange),
+        const SizedBox(width: 8),
+        Text('$label: ', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.darkSubtext)),
+        Expanded(child: Text(value, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis)),
+      ]),
+    );
+  }
+}
+
+// ── Hostel Section widget ─────────────────────────────────────────────────────
+class _HostelSection extends StatelessWidget {
+  final Student student;
+  final Future<void> Function() onUnlink;
+  const _HostelSection({required this.student, required this.onUnlink});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    const hostelColor = Color(0xFF7C3AED);
+    return AppCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(color: hostelColor.withOpacity(0.12), shape: BoxShape.circle),
+              child: const Icon(Icons.hotel_rounded, color: hostelColor, size: 18)),
+          const SizedBox(width: 10),
+          const Expanded(child: Text('Hostel', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800))),
+          if (student.isHostelStudent) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(color: hostelColor.withOpacity(0.1), borderRadius: BorderRadius.circular(20)),
+              child: const Text('Resident', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: hostelColor)),
+            ),
+            const SizedBox(width: 4),
+            TextButton.icon(
+              style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4)),
+              onPressed: () async {
+                final confirm = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text('Unlink Hostel', style: TextStyle(fontWeight: FontWeight.w800)),
+                    content: Text('Remove ${student.name} from hostel "${student.hostelName ?? 'Hostel'}"?'),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: const Text('Unlink', style: TextStyle(color: AppTheme.red, fontWeight: FontWeight.w700)),
+                      ),
+                    ],
+                  ),
+                );
+                if (confirm == true) {
+                  await onUnlink();
+                }
+              },
+              icon: const Icon(Icons.link_off_rounded, size: 14, color: AppTheme.red),
+              label: const Text('Unlink', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.red)),
+            ),
+          ],
+        ]),
+        const Divider(height: 14),
+        if (!student.isHostelStudent)
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: isDark ? AppTheme.darkBg : AppTheme.lightBg,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Row(children: [
+              Icon(Icons.info_outline_rounded, size: 16, color: AppTheme.grey),
+              SizedBox(width: 8),
+              Expanded(child: Text('Not a hostel resident. Student lives outside campus.',
+                  style: TextStyle(fontSize: 12, color: AppTheme.grey))),
+            ]),
+          )
+        else ...[
+          _hostelRow(Icons.apartment_rounded, 'Hostel', student.hostelName ?? 'Main Hostel'),
+          if (student.hostelRoom != null && student.hostelRoom!.isNotEmpty)
+            _hostelRow(Icons.meeting_room_rounded, 'Room', student.hostelRoom!),
+          if (student.hostelId != null)
+            _hostelRow(Icons.tag_rounded, 'Hostel ID', '#${student.hostelId}'),
+        ],
+      ]),
+    );
+  }
+
+  Widget _hostelRow(IconData icon, String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(children: [
+        Icon(icon, size: 15, color: const Color(0xFF7C3AED)),
+        const SizedBox(width: 8),
+        Text('$label: ', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.darkSubtext)),
+        Expanded(child: Text(value, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis)),
+      ]),
+    );
+  }
+}
+
+// ── Siblings Section widget ───────────────────────────────────────────────────
+class _SiblingsSection extends StatelessWidget {
+  final Student student;
+  final VoidCallback onAddSibling;
+  final Future<bool> Function(int siblingId) onRemoveSibling;
+  const _SiblingsSection({
+    required this.student,
+    required this.onAddSibling,
+    required this.onRemoveSibling,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final siblings = student.siblings;
+    return AppCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(color: AppTheme.purple.withOpacity(0.12), shape: BoxShape.circle),
+              child: const Icon(Icons.people_alt_rounded, color: AppTheme.purple, size: 18)),
+          const SizedBox(width: 10),
+          Expanded(child: Row(children: [
+            const Text('Siblings', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+            const SizedBox(width: 8),
+            if (siblings.isNotEmpty)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(color: AppTheme.purple.withOpacity(0.12), borderRadius: BorderRadius.circular(20)),
+                child: Text('${siblings.length}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppTheme.purple)),
+              ),
+          ])),
+          TextButton.icon(
+            style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4)),
+            onPressed: onAddSibling,
+            icon: const Icon(Icons.person_add_rounded, size: 14, color: AppTheme.purple),
+            label: const Text('Link Sibling', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.purple)),
+          ),
+        ]),
+        const Divider(height: 14),
+        if (siblings.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: isDark ? AppTheme.darkBg : AppTheme.lightBg,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Row(children: [
+              Icon(Icons.info_outline_rounded, size: 16, color: AppTheme.grey),
+              SizedBox(width: 8),
+              Expanded(child: Text('No siblings linked. Tap "Link Sibling" to add one.',
+                  style: TextStyle(fontSize: 12, color: AppTheme.grey))),
+            ]),
+          )
+        else
+          ...siblings.map((sibling) => InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () {
+              final targetId = sibling.studentId ?? sibling.id;
+              if (targetId == null) return;
+              final list = Provider.of<TeacherProvider>(context, listen: false).studentList;
+              final matched = list.where((s) => s.id == targetId).firstOrNull;
+              if (matched != null) {
+                Navigator.push(context, MaterialPageRoute(
+                  builder: (_) => StudentDetailScreen(student: matched),
+                ));
+              }
+            },
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: isDark ? AppTheme.darkBg : AppTheme.lightBg,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppTheme.purple.withOpacity(0.15)),
+              ),
+              child: Row(children: [
+                sibling.photoUrl != null && sibling.photoUrl!.isNotEmpty
+                    ? ClipOval(child: CachedNetworkImage(imageUrl: sibling.photoUrl!, width: 40, height: 40, fit: BoxFit.cover,
+                        errorWidget: (_, __, ___) => _siblingAvatar(sibling)))
+                    : _siblingAvatar(sibling),
+                const SizedBox(width: 10),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(sibling.name, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                  if (sibling.className != null || sibling.sectionName != null)
+                    Text(
+                      [sibling.className, sibling.sectionName].where((e) => e != null && e.isNotEmpty).join(' — '),
+                      style: const TextStyle(fontSize: 11, color: AppTheme.grey),
+                    ),
+                  if (sibling.rollNo != null && sibling.rollNo!.isNotEmpty)
+                    Text('Roll #${sibling.rollNo}', style: const TextStyle(fontSize: 11, color: AppTheme.grey)),
+                ])),
+                IconButton(
+                  icon: const Icon(Icons.link_off_rounded, size: 18, color: AppTheme.red),
+                  tooltip: 'Remove sibling link',
+                  onPressed: () async {
+                    final targetId = sibling.studentId ?? sibling.id;
+                    if (targetId == null) return;
+                    final confirm = await showDialog<bool>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: const Text('Remove Sibling Link', style: TextStyle(fontWeight: FontWeight.w800)),
+                        content: Text('Remove ${sibling.name} as a sibling of ${student.name}?'),
+                        actions: [
+                          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                          TextButton(
+                            onPressed: () => Navigator.pop(ctx, true),
+                            child: const Text('Remove', style: TextStyle(color: AppTheme.red, fontWeight: FontWeight.w700)),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirm == true && context.mounted) {
+                      final removed = await onRemoveSibling(targetId);
+                      if (removed && context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(backgroundColor: AppTheme.orange, content: Text('Sibling link removed: ${sibling.name}')),
+                        );
+                      }
+                    }
+                  },
+                ),
+              ]),
+            ),
+          )),
+      ]),
+    );
+  }
+
+  Widget _siblingAvatar(StudentSibling s) {
+    final initials = s.name.split(' ').where((e) => e.isNotEmpty).map((e) => e[0]).take(2).join();
+    return Container(
+      width: 40, height: 40,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(colors: [AppTheme.purple, AppTheme.purple.withOpacity(0.6)]),
+      ),
+      child: Center(child: Text(initials.isNotEmpty ? initials : 'SB',
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13))),
+    );
   }
 }

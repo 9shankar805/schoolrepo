@@ -22,6 +22,8 @@ class _PayslipScreenState extends State<PayslipScreen> {
   Map<String, dynamic> _summary = {};
   Map<String, dynamic>? _latestSlip;
   List<Map<String, dynamic>> _payslips = [];
+  List<Map<String, dynamic>> _adjustments = [];
+  Map<String, dynamic> _pendingSummary = {};
   String _academicYear = '2081/82 BS';
 
   static const String _cacheKey = 'cached_teacher_payroll_data';
@@ -29,8 +31,6 @@ class _PayslipScreenState extends State<PayslipScreen> {
   @override
   void initState() {
     super.initState();
-    // 0. Immediately populate default payroll dataset so UI never renders blank or null
-    _loadDefaultFallback();
     _loadPayrollData();
   }
 
@@ -71,28 +71,38 @@ class _PayslipScreenState extends State<PayslipScreen> {
   void _applyPayrollData(Map<String, dynamic> data) {
     setState(() {
       _academicYear = data['academic_year']?.toString() ?? '2081/82 BS';
-      
-      if (data['summary'] is Map && (data['summary'] as Map).isNotEmpty) {
+
+      if (data['summary'] is Map) {
         _summary = Map<String, dynamic>.from(data['summary']);
       }
       if (data['latest'] is Map && (data['latest'] as Map).isNotEmpty) {
         _latestSlip = Map<String, dynamic>.from(data['latest']);
+      } else {
+        _latestSlip = null;
       }
-      
-      if (data['payslips'] is List && (data['payslips'] as List).isNotEmpty) {
+
+      if (data['payslips'] is List) {
         _payslips = (data['payslips'] as List)
-            .map((e) => Map<String, dynamic>.from(e as Map))
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
             .toList();
+      }
+
+      if (data['adjustments'] is List) {
+        _adjustments = (data['adjustments'] as List)
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      }
+
+      if (data['pending_summary'] is Map) {
+        _pendingSummary = Map<String, dynamic>.from(data['pending_summary']);
       }
 
       if (_latestSlip == null && _payslips.isNotEmpty) {
         _latestSlip = _payslips.first;
       }
     });
-
-    if (_payslips.isEmpty || _latestSlip == null) {
-      _loadDefaultFallback();
-    }
   }
 
   void _loadDefaultFallback() {
@@ -315,17 +325,25 @@ class _PayslipScreenState extends State<PayslipScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 1. Latest Salary Hero Card
-                    if (latest != null) _buildLatestSalaryHero(latest, isDark),
+                    // 1. Latest Salary Hero Card (or Active Salary Profile)
+                    if (latest != null)
+                      _buildLatestSalaryHero(latest, isDark)
+                    else
+                      _buildNoPayslipBanner(isDark),
 
                     const SizedBox(height: 16),
 
-                    // 2. Action Buttons (Digital Voucher, Advance, Tax Statement)
+                    // 2. Action Buttons (Digital Voucher, Advance/Bonus Request, Tax Statement)
                     _buildQuickActionButtons(context, latest, isDark),
+
+                    const SizedBox(height: 20),
+
+                    // 3. Advance, Bonus & Adjustment Requests
+                    _buildAdjustmentsSection(context, isDark),
 
                     const SizedBox(height: 22),
 
-                    // 3. YTD Fiscal Year Summary Card
+                    // 4. YTD Fiscal Year Summary Card
                     _buildYtdSummaryCard(isDark),
 
                     const SizedBox(height: 22),
@@ -624,11 +642,11 @@ class _PayslipScreenState extends State<PayslipScreen> {
         ),
         const SizedBox(width: 10),
 
-        // 2. Advance Salary Request
+        // 2. Advance / Bonus / Allowance Request
         Expanded(
           child: _buildActionButton(
-            label: 'पेश्की अनुरोध',
-            sub: 'Advance Salary',
+            label: 'पेश्की / बोनस',
+            sub: 'Advance & Bonus',
             icon: Icons.handshake_rounded,
             color: const Color(0xFF0D9488), // Teal
             isDark: isDark,
@@ -1956,12 +1974,196 @@ class _PayslipScreenState extends State<PayslipScreen> {
   // =========================================================================
   // 7. ADVANCE SALARY REQUEST MODAL (तलब पेश्की अनुरोध)
   // =========================================================================
+  Widget _buildNoPayslipBanner(bool isDark) {
+    final basic = _summary['basic_salary'] ?? 0;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF0F4C81), Color(0xFF1E3A8A)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Active Salary Profile',
+            style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'रु. ${_formatAmount(basic)} / month',
+            style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'No monthly payslip generated yet. You can still apply for Advance, Bonus, Overtime, or Allowance below.',
+            style: TextStyle(color: Colors.white70, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAdjustmentsSection(BuildContext context, bool isDark) {
+    final pendingCount = _pendingSummary['count'] ?? _adjustments.where((a) => a['status'] == 'pending').length;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: isDark ? AppTheme.darkCard : Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: isDark ? Colors.white10 : Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Advance, Bonus & Adjustments',
+                      style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900),
+                    ),
+                    Text(
+                      '$pendingCount pending with Administration',
+                      style: const TextStyle(fontSize: 11.5, color: AppTheme.grey),
+                    ),
+                  ],
+                ),
+              ),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF0D9488),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                onPressed: () => _showAdvanceRequestModal(context),
+                icon: const Icon(Icons.add_rounded, size: 16),
+                label: const Text('Apply', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+              ),
+            ],
+          ),
+          if (_adjustments.isEmpty) ...[
+            const SizedBox(height: 12),
+            const Text(
+              'No advance, bonus, or allowance requests submitted yet.',
+              style: TextStyle(fontSize: 12, color: AppTheme.grey),
+            ),
+          ] else ...[
+            const SizedBox(height: 12),
+            ..._adjustments.take(6).map((adj) {
+              final status = (adj['status'] ?? 'pending').toString().toLowerCase();
+              final isEarning = adj['is_earning'] == true;
+              final statusColor = status == 'cleared'
+                  ? AppTheme.green
+                  : (status == 'cancelled' ? AppTheme.red : AppTheme.orange);
+              final typeLabel = (adj['type_label'] ?? adj['type'] ?? 'Request').toString();
+              final notes = (adj['notes'] ?? '').toString();
+              final date = (adj['date'] ?? '').toString();
+              final amt = adj['amount'] ?? 0;
+
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: isDark ? AppTheme.darkSurface : AppTheme.lightBg,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            typeLabel,
+                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+                          ),
+                          if (notes.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(notes, style: const TextStyle(fontSize: 11.5, color: AppTheme.grey)),
+                          ],
+                          const SizedBox(height: 2),
+                          Text(date, style: const TextStyle(fontSize: 10.5, color: AppTheme.grey)),
+                        ],
+                      ),
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          '${isEarning ? '+' : '-'} रु. ${_formatAmount(amt)}',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w900,
+                            color: isEarning ? AppTheme.green : AppTheme.red,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: statusColor.withOpacity(0.14),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                status.toUpperCase(),
+                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: statusColor),
+                              ),
+                            ),
+                            if (status == 'pending' && adj['id'] is int) ...[
+                              const SizedBox(width: 6),
+                              GestureDetector(
+                                onTap: () async {
+                                  final res = await _apiService.cancelPayrollAdjustment(adj['id'] as int);
+                                  if (!mounted) return;
+                                  if (res.success) {
+                                    _loadPayrollData();
+                                  }
+                                },
+                                child: const Icon(Icons.close_rounded, size: 16, color: AppTheme.red),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ],
+        ],
+      ),
+    );
+  }
+
   void _showAdvanceRequestModal(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final amountController = TextEditingController(text: '20000');
+    final amountController = TextEditingController(text: '10000');
     final reasonController = TextEditingController();
+    String selectedType = 'advance';
     int repaymentMonths = 3;
     bool isSubmitting = false;
+
+    const requestTypes = <Map<String, String>>[
+      {'key': 'advance', 'label': 'Advance (पेश्की)'},
+      {'key': 'bonus', 'label': 'Bonus (बोनस)'},
+      {'key': 'overtime', 'label': 'Overtime (ओभरटाइम)'},
+      {'key': 'allowance', 'label': 'Allowance (भत्ता)'},
+    ];
 
     showModalBottomSheet(
       context: context,
@@ -1982,264 +2184,290 @@ class _PayslipScreenState extends State<PayslipScreen> {
                     top: Radius.circular(26),
                   ),
                 ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Handle
-                    Center(
-                      child: Container(
-                        width: 44,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? AppTheme.darkSurface
-                              : Colors.grey.shade300,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-
-                    // Header
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'तलब पेश्की अनुरोध (Advance Request)',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              Text(
-                                'विद्यालय प्रशासन तथा लेखा शाखा समक्ष अनुरोध',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: AppTheme.darkSubtext,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Handle
+                      Center(
+                        child: Container(
+                          width: 44,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? AppTheme.darkSurface
+                                : Colors.grey.shade300,
+                            borderRadius: BorderRadius.circular(2),
                           ),
                         ),
-                        IconButton(
-                          icon: const Icon(Icons.close_rounded),
-                          onPressed: () => Navigator.pop(modalCtx),
+                      ),
+                      const SizedBox(height: 14),
+
+                      // Header
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Advance / Bonus Request',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                Text(
+                                  'विद्यालय प्रशासन तथा लेखा शाखा समक्ष अनुरोध',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: AppTheme.darkSubtext,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.close_rounded),
+                            onPressed: () => Navigator.pop(modalCtx),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 12),
+
+                      // Request Type Chips
+                      const Text(
+                        'अनुरोध प्रकार (Request Type):',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: requestTypes.map((t) {
+                          final key = t['key']!;
+                          return ChoiceChip(
+                            label: Text(t['label']!, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                            selected: selectedType == key,
+                            onSelected: (_) => setModalState(() => selectedType = key),
+                          );
+                        }).toList(),
+                      ),
+
+                      const SizedBox(height: 14),
+
+                      // Amount Field
+                      const Text(
+                        'अनुरोध गरिएको रकम (Amount in रु.):',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: amountController,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          prefixIcon: const Padding(
+                            padding: EdgeInsets.all(12),
+                            child: Text(
+                              'रु.',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 16,
+                              ),
+                            ),
+                          ),
+                          hintText: 'रकम प्रविष्ट गर्नुहोस्',
+                          filled: true,
+                          fillColor: isDark ? AppTheme.darkSurface : AppTheme.lightBg,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                      ),
+
+                      const SizedBox(height: 10),
+
+                      // Quick Chips
+                      Wrap(
+                        spacing: 8,
+                        children: [2000, 5000, 10000, 20000].map((amt) {
+                          return ActionChip(
+                            label: Text('रु. ${_formatAmount(amt)}'),
+                            labelStyle: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            onPressed: () {
+                              setModalState(() {
+                                amountController.text = amt.toString();
+                              });
+                            },
+                          );
+                        }).toList(),
+                      ),
+
+                      if (selectedType == 'advance') ...[
+                        const SizedBox(height: 14),
+                        const Text(
+                          'किस्ता भुक्तानी अवधि (Repayment Months):',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [1, 2, 3, 6].map((m) {
+                            final isSel = repaymentMonths == m;
+                            return Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 3),
+                                child: ChoiceChip(
+                                  label: Text('$m महिना'),
+                                  selected: isSel,
+                                  onSelected: (_) {
+                                    setModalState(() => repaymentMonths = m);
+                                  },
+                                ),
+                              ),
+                            );
+                          }).toList(),
                         ),
                       ],
-                    ),
 
-                    const SizedBox(height: 16),
+                      const SizedBox(height: 14),
 
-                    // Amount Field
-                    const Text(
-                      'अनुरोध गरिएको रकम (Amount in रु.):',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    TextField(
-                      controller: amountController,
-                      keyboardType: TextInputType.number,
-                      decoration: InputDecoration(
-                        prefixIcon: const Padding(
-                          padding: EdgeInsets.all(12),
-                          child: Text(
-                            'रु.',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w900,
-                              fontSize: 16,
-                            ),
-                          ),
-                        ),
-                        hintText: 'रकम प्रविष्ट गर्नुहोस्',
-                        filled: true,
-                        fillColor: isDark ? AppTheme.darkSurface : AppTheme.lightBg,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: BorderSide.none,
+                      // Reason Field
+                      const Text(
+                        'प्रयोजन / कारण (Reason / Notes):',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
-                    ),
-
-                    const SizedBox(height: 10),
-
-                    // Quick Chips
-                    Wrap(
-                      spacing: 8,
-                      children: [10000, 20000, 30000, 50000].map((amt) {
-                        return ActionChip(
-                          label: Text('रु. ${_formatAmount(amt)}'),
-                          labelStyle: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                          ),
-                          onPressed: () {
-                            setModalState(() {
-                              amountController.text = amt.toString();
-                            });
-                          },
-                        );
-                      }).toList(),
-                    ),
-
-                    const SizedBox(height: 14),
-
-                    // Repayment Duration
-                    const Text(
-                      'किस्ता भुक्तानी अवधि (Repayment Months):',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [1, 2, 3, 6].map((m) {
-                        final isSel = repaymentMonths == m;
-                        return Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 3),
-                            child: ChoiceChip(
-                              label: Text('$m महिना'),
-                              selected: isSel,
-                              onSelected: (_) {
-                                setModalState(() => repaymentMonths = m);
-                              },
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-
-                    const SizedBox(height: 14),
-
-                    // Reason Field
-                    const Text(
-                      'पेश्की लिनुको प्रयोजन / कारण (Reason):',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    TextField(
-                      controller: reasonController,
-                      maxLines: 2,
-                      decoration: InputDecoration(
-                        hintText: 'उदा: चाडपर्व खर्च, उपचार वा घरायसी काम...',
-                        hintStyle: const TextStyle(fontSize: 12),
-                        filled: true,
-                        fillColor: isDark ? AppTheme.darkSurface : AppTheme.lightBg,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: BorderSide.none,
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 20),
-
-                    // Submit Button
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF0D9488),
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: reasonController,
+                        maxLines: 2,
+                        decoration: InputDecoration(
+                          hintText: 'उदा: चाडपर्व बोनस, अतिरिक्त कक्षा ओभरटाइम, वा पेश्की...',
+                          hintStyle: const TextStyle(fontSize: 12),
+                          filled: true,
+                          fillColor: isDark ? AppTheme.darkSurface : AppTheme.lightBg,
+                          border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide.none,
                           ),
                         ),
-                        onPressed: isSubmitting
-                            ? null
-                            : () async {
-                                final amt = double.tryParse(amountController.text.trim()) ?? 0;
-                                final reason = reasonController.text.trim();
-
-                                if (amt < 5000) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      backgroundColor: AppTheme.red,
-                                      content: Text('कृपया न्यूनतम रु. ५,००० पेश्की रकम प्रविष्ट गर्नुहोस्।'),
-                                    ),
-                                  );
-                                  return;
-                                }
-
-                                if (reason.isEmpty) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      backgroundColor: AppTheme.red,
-                                      content: Text('कृपया पेश्की लिनुको कारण प्रविष्ट गर्नुहोस्।'),
-                                    ),
-                                  );
-                                  return;
-                                }
-
-                                setModalState(() => isSubmitting = true);
-
-                                final res = await _apiService.requestSalaryAdvance({
-                                  'amount': amt,
-                                  'reason': reason,
-                                  'repayment_months': repaymentMonths,
-                                });
-
-                                if (!modalCtx.mounted) return;
-                                Navigator.pop(modalCtx);
-
-                                if (res.success) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      backgroundColor: AppTheme.green,
-                                      content: Text(
-                                        res.message.isNotEmpty
-                                            ? res.message
-                                            : 'Salary Advance request submitted successfully! लेखा शाखाले छिट्टै स्वीकृति गर्नेछ।',
-                                      ),
-                                    ),
-                                  );
-                                } else {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      backgroundColor: AppTheme.red,
-                                      content: Text('अनुरोध पठाउन असफल: ${res.message}'),
-                                    ),
-                                  );
-                                }
-                              },
-                        child: isSubmitting
-                            ? const SizedBox(
-                                height: 20,
-                                width: 20,
-                                child: CircularProgressIndicator(
-                                  color: Colors.white,
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Text(
-                                'अनुरोध पेश गर्नुहोस् (Submit Request)',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 14,
-                                ),
-                              ),
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
+
+                      const SizedBox(height: 20),
+
+                      // Submit Button
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF0D9488),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          onPressed: isSubmitting
+                              ? null
+                              : () async {
+                                  final amt = double.tryParse(amountController.text.trim()) ?? 0;
+                                  final reason = reasonController.text.trim();
+
+                                  if (amt < 100) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        backgroundColor: AppTheme.red,
+                                        content: Text('कृपया न्यूनतम रु. १०० रकम प्रविष्ट गर्नुहोस्।'),
+                                      ),
+                                    );
+                                    return;
+                                  }
+
+                                  if (reason.isEmpty) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        backgroundColor: AppTheme.red,
+                                        content: Text('कृपया कारण / विवरण प्रविष्ट गर्नुहोस्।'),
+                                      ),
+                                    );
+                                    return;
+                                  }
+
+                                  setModalState(() => isSubmitting = true);
+
+                                  final res = await _apiService.requestPayrollAdjustment({
+                                    'type': selectedType,
+                                    'amount': amt,
+                                    'reason': reason,
+                                    'notes': reason,
+                                    if (selectedType == 'advance') 'repayment_months': repaymentMonths,
+                                  });
+
+                                  if (!modalCtx.mounted) return;
+                                  Navigator.pop(modalCtx);
+
+                                  if (res.success) {
+                                    _loadPayrollData();
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        backgroundColor: AppTheme.green,
+                                        content: Text(
+                                          res.message.isNotEmpty
+                                              ? res.message
+                                              : 'Request submitted successfully!',
+                                        ),
+                                      ),
+                                    );
+                                  } else {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        backgroundColor: AppTheme.red,
+                                        content: Text('अनुरोध पठाउन असफल: ${res.message}'),
+                                      ),
+                                    );
+                                  }
+                                },
+                          child: isSubmitting
+                              ? const SizedBox(
+                                  height: 20,
+                                  width: 20,
+                                  child: CircularProgressIndicator(
+                                    color: Colors.white,
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Text(
+                                  'अनुरोध पेश गर्नुहोस् (Submit Request)',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                  ),
                 ),
               ),
             );

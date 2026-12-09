@@ -76,6 +76,51 @@ class TeacherClass {
   }
 }
 
+/// Sibling entry stored inside a Student record
+class StudentSibling {
+  final int? id;
+  final String name;
+  final String? className;
+  final String? sectionName;
+  final String? rollNo;
+  final String? photoUrl;
+  final int? studentId;
+
+  const StudentSibling({
+    this.id,
+    required this.name,
+    this.className,
+    this.sectionName,
+    this.rollNo,
+    this.photoUrl,
+    this.studentId,
+  });
+
+  factory StudentSibling.fromJson(Map<String, dynamic> json) {
+    final name = json['name']?.toString() ??
+        (json['first_name'] != null
+            ? '${json['first_name']} ${json['last_name'] ?? ''}'.trim()
+            : 'Sibling');
+    String? rawPhoto = json['photo_url']?.toString() ?? json['photo']?.toString();
+    if (rawPhoto != null && rawPhoto.isNotEmpty && !rawPhoto.startsWith('http')) {
+      final baseOrigin = ApiService().baseUrl.replaceAll(RegExp(r'/api(/.*)?$'), '');
+      rawPhoto = '$baseOrigin/storage/${rawPhoto.replaceFirst(RegExp(r'^/?storage/'), '').replaceFirst(RegExp(r'^/'), '')}';
+    }
+    return StudentSibling(
+      id: json['id'] is int ? json['id'] : int.tryParse(json['id']?.toString() ?? ''),
+      studentId: json['student_id'] is int
+          ? json['student_id']
+          : int.tryParse(json['student_id']?.toString() ?? '') ??
+              (json['id'] is int ? json['id'] : int.tryParse(json['id']?.toString() ?? '')),
+      name: name,
+      className: json['class_name']?.toString() ?? json['class']?.toString() ?? json['class_section']?.toString(),
+      sectionName: json['section_name']?.toString() ?? json['section']?.toString(),
+      rollNo: json['roll_no']?.toString(),
+      photoUrl: rawPhoto,
+    );
+  }
+}
+
 class Student {
   final String name, grade, avatar, rollNo;
   final double gpa, attendance;
@@ -91,13 +136,43 @@ class Student {
   final String? photoUrl;
   final String? gender;
   final String? address;
+  final String? birthday;
+  final String? motherName;
+  final String? motherPhone;
   final String? _parentName;
   final String? _parentPhone;
+
+  // Transport / Bus
+  final String? busRoute;
+  final String? busStop;
+  final int? busRouteId;
+  final int? busStopId;
+
+  // Hostel
+  final String? hostelName;
+  final String? hostelRoom;
+  final int? hostelId;
+
+  // Student type: 'day_scholar' | 'bus' | 'hostel'
+  final String? studentType;
+
+  // Siblings
+  final List<StudentSibling> siblings;
 
   String get rollNumber => rollNo;
   double get attendanceRate => attendance;
   String get parentName => _parentName ?? 'Parent of $name';
   String get parentPhone => _parentPhone ?? '+977 9841000000';
+  bool get isBusStudent =>
+      studentType == 'bus' ||
+      (busRoute != null && busRoute!.isNotEmpty) ||
+      (busRouteId != null);
+  bool get isHostelStudent =>
+      studentType == 'hostel' ||
+      (hostelName != null && hostelName!.isNotEmpty) ||
+      (hostelId != null);
+  bool get hasSiblings => siblings.isNotEmpty;
+
   String get displayClassSection {
     if (classSection != null && classSection!.isNotEmpty) return classSection!;
     if (className != null && sectionName != null) return '$className — $sectionName';
@@ -124,8 +199,20 @@ class Student {
     this.photoUrl,
     this.gender,
     this.address,
+    this.birthday,
+    this.motherName,
+    this.motherPhone,
     String? parentName,
     String? parentPhone,
+    this.busRoute,
+    this.busStop,
+    this.busRouteId,
+    this.busStopId,
+    this.hostelName,
+    this.hostelRoom,
+    this.hostelId,
+    this.studentType,
+    this.siblings = const [],
   })  : _parentName = parentName,
         _parentPhone = parentPhone;
 
@@ -169,6 +256,53 @@ class Student {
       rawPhoto = '$baseOrigin/storage/${rawPhoto.replaceFirst(RegExp(r'^/?storage/'), '').replaceFirst(RegExp(r'^/'), '')}';
     }
 
+    // Parse siblings
+    List<StudentSibling> siblingList = [];
+    final rawSiblings = json['siblings'] ?? json['sibling_students'];
+    if (rawSiblings is List) {
+      for (final s in rawSiblings) {
+        if (s is Map<String, dynamic>) {
+          siblingList.add(StudentSibling.fromJson(s));
+        } else if (s is Map) {
+          siblingList.add(StudentSibling.fromJson(Map<String, dynamic>.from(s)));
+        }
+      }
+    }
+
+    // Bus info
+    final busRoute = json['bus_route']?.toString() ??
+        json['route_name']?.toString() ??
+        (json['bus'] is Map ? (json['bus'] as Map)['route_name']?.toString() : null);
+    final busStop = json['bus_stop']?.toString() ??
+        json['stop_name']?.toString() ??
+        (json['bus'] is Map ? (json['bus'] as Map)['stop_name']?.toString() : null);
+    final busRouteId = json['bus_route_id'] is int
+        ? json['bus_route_id'] as int
+        : int.tryParse(json['bus_route_id']?.toString() ?? '');
+    final busStopId = json['bus_stop_id'] is int
+        ? json['bus_stop_id'] as int
+        : int.tryParse(json['bus_stop_id']?.toString() ?? '');
+
+    // Hostel info
+    final hostelName = json['hostel_name']?.toString() ??
+        (json['hostel'] is Map ? (json['hostel'] as Map)['name']?.toString() : null);
+    final hostelRoom = json['hostel_room']?.toString() ??
+        json['room_no']?.toString() ??
+        (json['hostel'] is Map ? (json['hostel'] as Map)['room_no']?.toString() : null);
+    final hostelId = json['hostel_id'] is int
+        ? json['hostel_id'] as int
+        : int.tryParse(json['hostel_id']?.toString() ?? '');
+
+    // student_type: 'day_scholar' | 'bus' | 'hostel'
+    String? studentType = json['student_type']?.toString() ?? json['type']?.toString();
+    if (studentType == null || studentType.isEmpty) {
+      if (hostelId != null || (hostelName != null && hostelName.isNotEmpty)) {
+        studentType = 'hostel';
+      } else if (busRouteId != null || (busRoute != null && busRoute.isNotEmpty)) {
+        studentType = 'bus';
+      }
+    }
+
     return Student(
       id: json['id'] is int ? json['id'] : int.tryParse(json['id']?.toString() ?? ''),
       name: name,
@@ -188,8 +322,20 @@ class Student {
       photoUrl: rawPhoto,
       gender: json['gender']?.toString(),
       address: json['address']?.toString() ?? json['current_address']?.toString(),
+      birthday: json['birthday']?.toString() ?? json['date_of_birth']?.toString(),
+      motherName: json['mother_name']?.toString(),
+      motherPhone: json['mother_phone']?.toString(),
       parentName: json['parent_name']?.toString() ?? json['guardian_name']?.toString(),
       parentPhone: json['parent_phone']?.toString() ?? json['guardian_phone']?.toString() ?? json['phone']?.toString(),
+      busRoute: busRoute,
+      busStop: busStop,
+      busRouteId: busRouteId,
+      busStopId: busStopId,
+      hostelName: hostelName,
+      hostelRoom: hostelRoom,
+      hostelId: hostelId,
+      studentType: studentType,
+      siblings: siblingList,
     );
   }
 

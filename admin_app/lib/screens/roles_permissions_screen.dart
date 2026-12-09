@@ -158,7 +158,7 @@ class _RolesPermissionsScreenState extends State<RolesPermissionsScreen> with Si
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text(
           'Roles & Permissions',

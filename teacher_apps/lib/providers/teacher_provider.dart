@@ -24,6 +24,9 @@ class TeacherProvider extends ChangeNotifier {
   List<dynamic> _timeline = [];
   List<dynamic> _todos = [];
   Map<String, dynamic>? _nextClass;
+  Map<String, dynamic>? _myAttendance;
+  List<Map<String, dynamic>> _attendanceAlerts = [];
+  Map<String, dynamic> _schoolTimings = {};
 
   Map<String, dynamic> get stats => _stats;
   List<dynamic> get classes => _classes;
@@ -35,6 +38,48 @@ class TeacherProvider extends ChangeNotifier {
   List<dynamic> get timeline => _timeline;
   List<dynamic> get todos => _todos;
   Map<String, dynamic>? get nextClass => _nextClass;
+  Map<String, dynamic>? get myAttendance => _myAttendance;
+  List<Map<String, dynamic>> get attendanceAlerts => _attendanceAlerts;
+  Map<String, dynamic> get schoolTimings => _schoolTimings;
+
+  Map<String, dynamic>? _classInchargeInfo;
+  String? _selectedClass;
+
+  Map<String, dynamic>? get classInchargeInfo => _classInchargeInfo;
+  String? get selectedClass => _selectedClass;
+
+  void setClassInchargeInfo(Map<String, dynamic>? incharge) {
+    _classInchargeInfo = incharge;
+    _cachedTeacherClasses = null;
+    notifyListeners();
+  }
+
+  void setActiveClass(String className) {
+    if (_selectedClass != className) {
+      _selectedClass = className;
+      notifyListeners();
+    }
+  }
+
+  String get activeClass {
+    if (_selectedClass != null && _selectedClass!.isNotEmpty) {
+      return _selectedClass!;
+    }
+    // 1. Incharge class
+    if (_classInchargeInfo != null) {
+      final cName = _classInchargeInfo!['class_name']?.toString() ?? _classInchargeInfo!['name']?.toString();
+      final sName = _classInchargeInfo!['section_name']?.toString() ?? _classInchargeInfo!['section']?.toString();
+      if (cName != null && cName.isNotEmpty) {
+        return sName != null && sName.isNotEmpty ? '$cName — $sName' : cName;
+      }
+    }
+    // 2. First assigned class
+    if (teacherClasses.isNotEmpty) {
+      final sec = teacherClasses.first.section.trim();
+      if (sec.isNotEmpty) return sec;
+    }
+    return '';
+  }
 
   List<TeacherClass>? _cachedTeacherClasses;
   List<Student>? _cachedStudents;
@@ -43,8 +88,34 @@ class TeacherProvider extends ChangeNotifier {
 
   List<TeacherClass> get teacherClasses {
     if (_cachedTeacherClasses != null) return _cachedTeacherClasses!;
+    final Map<String, TeacherClass> uniqueMap = {};
+
+    // 1. If teacher is Class In-Charge, ensure the in-charge section is ALWAYS present
+    if (_classInchargeInfo != null) {
+      final cName = _classInchargeInfo!['class_name']?.toString() ?? _classInchargeInfo!['name']?.toString();
+      final sName = _classInchargeInfo!['section_name']?.toString() ?? _classInchargeInfo!['section']?.toString();
+      if (cName != null && cName.isNotEmpty) {
+        final secStr = sName != null && sName.isNotEmpty ? '$cName — $sName' : cName;
+        final cId = _classInchargeInfo!['class_id'] is int ? _classInchargeInfo!['class_id'] : int.tryParse(_classInchargeInfo!['class_id']?.toString() ?? '');
+        final sId = _classInchargeInfo!['section_id'] is int ? _classInchargeInfo!['section_id'] : int.tryParse(_classInchargeInfo!['section_id']?.toString() ?? '');
+        final inchargeKey = '${cId ?? 0}_${sId ?? 0}_${secStr.trim().toLowerCase()}';
+        uniqueMap[inchargeKey] = TeacherClass(
+          id: 0,
+          classId: cId,
+          sectionId: sId,
+          name: 'Class In-Charge (कक्षा शिक्षक)',
+          section: secStr,
+          room: 'Room 101',
+          time: '10:00 AM - 04:00 PM',
+          subject: 'Class Teacher',
+          students: studentList.isNotEmpty ? studentList.length : (_stats['total_students'] is int && _stats['total_students'] > 0 ? _stats['total_students'] : 0),
+          isClassTeacher: true,
+        );
+      }
+    }
+
+    // 2. Add classes returned from server summary
     if (_classes.isNotEmpty) {
-      final Map<String, TeacherClass> uniqueMap = {};
       for (var i = 0; i < _classes.length; i++) {
         final val = _classes[i];
         TeacherClass tc;
@@ -72,32 +143,30 @@ class TeacherProvider extends ChangeNotifier {
         } else {
           // If any duplicate entry has isClassTeacher = true, preserve isClassTeacher
           final existing = uniqueMap[key]!;
-          if (!existing.isClassTeacher && tc.isClassTeacher) {
-            uniqueMap[key] = TeacherClass(
-              name: existing.name,
-              section: existing.section,
-              room: existing.room,
-              time: existing.time,
-              subject: existing.subject,
-              students: existing.students > 0 ? existing.students : tc.students,
-              colorHex: existing.colorHex,
-              iconCode: existing.iconCode,
-              avgGrade: existing.avgGrade,
-              period: existing.period,
-              isOngoing: existing.isOngoing,
-              id: existing.id,
-              classId: existing.classId,
-              sectionId: existing.sectionId,
-              courseId: existing.courseId,
-              isClassTeacher: true,
-            );
-          }
+          uniqueMap[key] = TeacherClass(
+            name: existing.isClassTeacher ? existing.name : tc.name,
+            section: existing.section,
+            room: existing.room,
+            time: existing.time,
+            subject: existing.subject != 'Class Teacher' ? existing.subject : tc.subject,
+            students: tc.students > 0 ? tc.students : existing.students,
+            colorHex: existing.colorHex,
+            iconCode: existing.iconCode,
+            avgGrade: existing.avgGrade,
+            period: existing.period,
+            isOngoing: existing.isOngoing || tc.isOngoing,
+            id: existing.id != null && existing.id! > 0 ? existing.id : tc.id,
+            classId: existing.classId ?? tc.classId,
+            sectionId: existing.sectionId ?? tc.sectionId,
+            courseId: existing.courseId ?? tc.courseId,
+            isClassTeacher: existing.isClassTeacher || tc.isClassTeacher,
+          );
         }
       }
-      _cachedTeacherClasses = uniqueMap.values.toList();
-      return _cachedTeacherClasses!;
     }
-    return [];
+
+    _cachedTeacherClasses = uniqueMap.values.toList();
+    return _cachedTeacherClasses!;
   }
 
   List<Student> get studentList {
@@ -109,8 +178,13 @@ class TeacherProvider extends ChangeNotifier {
         if (e.value is Map) return Student.fromJson(Map<String, dynamic>.from(e.value as Map), e.key);
         return null;
       }).whereType<Student>().where((s) {
-        // Strip mock fallback students if real students exist
-        return s.name != 'Aayush Shrestha' && s.name != 'Sneha Adhikari' && s.name != 'Bibek Thapa';
+        // Strip mock fallback students from demo dataset
+        return s.name != 'Aayush Shrestha' &&
+            s.name != 'Sneha Adhikari' &&
+            s.name != 'Bibek Thapa' &&
+            s.name != 'Prashant Karki' &&
+            s.name != 'Pooja Sharma' &&
+            s.name != 'Rohan Gurung';
       }).toList();
       return _cachedStudents!;
     }
@@ -146,28 +220,30 @@ class TeacherProvider extends ChangeNotifier {
   }
 
   int get classesCount {
+    if (teacherClasses.isNotEmpty) return teacherClasses.length;
     final val = _stats['total_classes'] ?? _stats['classes_count'];
     if (val is int && val > 0) return val;
     if (val != null) {
       final p = int.tryParse(val.toString());
       if (p != null && p > 0) return p;
     }
-    if (teacherClasses.isNotEmpty) return teacherClasses.length;
-    return 1;
+    return 0;
   }
 
   int get studentsCount {
+    if (studentList.isNotEmpty) return studentList.length;
+    int sum = 0;
+    for (final tc in teacherClasses) {
+      if (tc.students > 0) sum += tc.students;
+    }
+    if (sum > 0) return sum;
     final val = _stats['total_students'] ?? _stats['students_count'];
     if (val is int && val > 0) return val;
     if (val != null) {
       final p = int.tryParse(val.toString());
       if (p != null && p > 0) return p;
     }
-    if (studentList.isNotEmpty) return studentList.length;
-    for (final tc in teacherClasses) {
-      if (tc.students > 0) return tc.students;
-    }
-    return 41;
+    return 0;
   }
 
   int get pendingAssignmentsCount {
@@ -204,6 +280,8 @@ class TeacherProvider extends ChangeNotifier {
       fetchNotifications(),
       fetchAnnouncements(),
       fetchTodos(),
+      fetchMyAttendance(),
+      fetchAttendanceAlerts(),
     ]);
 
     _loading = false;
@@ -327,8 +405,54 @@ class TeacherProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> fetchMyAttendance({String? month}) async {
+    try {
+      final res = await _apiService.getMyAttendance(month: month);
+      if (res.success && res.data != null) {
+        final d = res.data!['data'] is Map<String, dynamic>
+            ? res.data!['data'] as Map<String, dynamic>
+            : res.data!;
+        _myAttendance = d;
+        if (d['school_timings'] is Map<String, dynamic>) {
+          _schoolTimings = Map<String, dynamic>.from(d['school_timings']);
+        }
+        if (d['alerts'] is List) {
+          _attendanceAlerts = (d['alerts'] as List)
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+        }
+        notifyListeners();
+      }
+    } catch (_) {}
+  }
+
+  Future<void> fetchAttendanceAlerts() async {
+    try {
+      final res = await _apiService.getAttendanceAlerts();
+      if (res.success && res.data != null) {
+        final d = res.data!['data'] is Map<String, dynamic>
+            ? res.data!['data'] as Map<String, dynamic>
+            : res.data!;
+        if (d['school_timings'] is Map<String, dynamic>) {
+          _schoolTimings = Map<String, dynamic>.from(d['school_timings']);
+        }
+        if (d['alerts'] is List) {
+          _attendanceAlerts = (d['alerts'] as List)
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+        }
+        notifyListeners();
+      }
+    } catch (_) {}
+  }
+
   Future<bool> submitAttendance(String classId, Map<String, dynamic> payload) async {
     final res = await _apiService.submitAttendance(classId, payload);
+    if (res.success) {
+      fetchAttendanceAlerts();
+    }
     return res.success;
   }
 }

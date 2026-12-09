@@ -152,13 +152,15 @@ class _LibrarianScreenState extends State<LibrarianScreen>
                 (() {
                   final uniqueBooks = <int, Map<String, dynamic>>{};
                   for (final b in availableBooks) {
-                    if (b is Map && b['id'] != null) {
-                      uniqueBooks[b['id'] as int] = Map<String, dynamic>.from(b);
+                    final bid = (b is Map ? b['id'] as num? : null)?.toInt();
+                    if (b is Map && bid != null) {
+                      uniqueBooks[bid] = Map<String, dynamic>.from(b);
                     }
                   }
-                  final items = uniqueBooks.values.map<DropdownMenuItem<int>>((b) {
+                  final items = uniqueBooks.entries.map<DropdownMenuItem<int>>((e) {
+                    final b = e.value;
                     return DropdownMenuItem<int>(
-                      value: b['id'] as int,
+                      value: e.key,
                       child: Text(
                         '${b['title']} (${b['available_qty']} in stock)',
                         maxLines: 1,
@@ -189,14 +191,16 @@ class _LibrarianScreenState extends State<LibrarianScreen>
                 (() {
                   final uniqueMembers = <int, Map<String, dynamic>>{};
                   for (final m in _membersList) {
-                    if (m is Map && m['id'] != null) {
-                      uniqueMembers[m['id'] as int] = Map<String, dynamic>.from(m);
+                    final mid = (m is Map ? m['id'] as num? : null)?.toInt();
+                    if (m is Map && mid != null) {
+                      uniqueMembers[mid] = Map<String, dynamic>.from(m);
                     }
                   }
-                  final items = uniqueMembers.values.map<DropdownMenuItem<int>>((m) {
-                    final remaining = m['remaining_quota'] ?? 0;
+                  final items = uniqueMembers.entries.map<DropdownMenuItem<int>>((e) {
+                    final m = e.value;
+                    final remaining = (m['remaining_quota'] as num?)?.toInt() ?? 0;
                     return DropdownMenuItem<int>(
-                      value: m['id'] as int,
+                      value: e.key,
                       child: Text(
                         '${m['name']} (${m['card_number']}) • Quota: $remaining',
                         maxLines: 1,
@@ -608,7 +612,7 @@ class _LibrarianScreenState extends State<LibrarianScreen>
     final summary = _dashboardData?['summary'] ?? {};
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

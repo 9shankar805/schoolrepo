@@ -283,7 +283,7 @@ class _CrisisSosScreenState extends State<CrisisSosScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text(
           'Crisis SOS & Lockdown Protocol',
@@ -509,12 +509,13 @@ class _CrisisSosScreenState extends State<CrisisSosScreen>
                 const SizedBox(height: 6),
                 DropdownButtonFormField<String>(
                   value: _audience,
+                  isExpanded: true,
                   decoration: const InputDecoration(isDense: true),
                   items: const [
-                    DropdownMenuItem(value: 'all', child: Text('All Campus (Parents, Staff & Students)')),
-                    DropdownMenuItem(value: 'parents', child: Text('Parents & Guardians Only')),
-                    DropdownMenuItem(value: 'teachers', child: Text('Faculty & Staff Only')),
-                    DropdownMenuItem(value: 'students', child: Text('Students Only')),
+                    DropdownMenuItem(value: 'all', child: Text('All Campus (Parents, Staff & Students)', overflow: TextOverflow.ellipsis, maxLines: 1)),
+                    DropdownMenuItem(value: 'parents', child: Text('Parents & Guardians Only', overflow: TextOverflow.ellipsis, maxLines: 1)),
+                    DropdownMenuItem(value: 'teachers', child: Text('Faculty & Staff Only', overflow: TextOverflow.ellipsis, maxLines: 1)),
+                    DropdownMenuItem(value: 'students', child: Text('Students Only', overflow: TextOverflow.ellipsis, maxLines: 1)),
                   ],
                   onChanged: (val) => setState(() => _audience = val ?? 'all'),
                 ),

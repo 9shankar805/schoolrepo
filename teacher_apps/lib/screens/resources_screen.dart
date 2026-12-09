@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
+import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import '../data/app_data.dart';
 import '../widgets/common_widgets.dart';
@@ -13,28 +14,45 @@ class ResourcesScreen extends StatefulWidget {
 }
 
 class _ResourcesScreenState extends State<ResourcesScreen> {
+  final ApiService _apiService = ApiService();
   int _selectedClass = 0;
   String _filter = 'All';
   final _filters = ['All', 'PDF', 'Video', 'Doc', 'Link'];
 
-  final List<Map<String, dynamic>> _resources = [
-    {'title': 'Calculus Textbook Ch.5-8', 'type': 'PDF', 'size': '8.4 MB',
-      'class': 'Grade 10 - A', 'date': 'Aug 10', 'colorHex': 0xFFE3F2FD, 'downloads': 28},
-    {'title': 'Quadratic Formula Slides', 'type': 'PDF', 'size': '2.1 MB',
-      'class': 'Grade 10 - A', 'date': 'Aug 12', 'colorHex': 0xFFE3F2FD, 'downloads': 30},
-    {'title': 'Integration Video Lecture', 'type': 'Video', 'size': '245 MB',
-      'class': 'Grade 11 - A', 'date': 'Aug 8', 'colorHex': 0xFFF3E5F5, 'downloads': 22},
-    {'title': 'Statistics Reference Sheet', 'type': 'PDF', 'size': '1.2 MB',
-      'class': 'Grade 12 - A', 'date': 'Aug 14', 'colorHex': 0xFFE8F5E9, 'downloads': 25},
-    {'title': 'Practice Problems Set 3', 'type': 'Doc', 'size': '0.8 MB',
-      'class': 'Grade 10 - B', 'date': 'Aug 15', 'colorHex': 0xFFE8EAF6, 'downloads': 18},
-    {'title': 'Khan Academy - Calculus', 'type': 'Link', 'size': '',
-      'class': 'Grade 11 - A', 'date': 'Aug 5', 'colorHex': 0xFFF3E5F5, 'downloads': 15},
-    {'title': 'Geometry Proof Examples', 'type': 'PDF', 'size': '3.5 MB',
-      'class': 'Grade 10 - B', 'date': 'Aug 11', 'colorHex': 0xFFE8EAF6, 'downloads': 20},
-    {'title': 'Mid-Term Study Guide', 'type': 'Doc', 'size': '1.5 MB',
-      'class': 'Grade 10 - A', 'date': 'Aug 16', 'colorHex': 0xFFE3F2FD, 'downloads': 32},
-  ];
+  List<Map<String, dynamic>> _resources = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadResources();
+  }
+
+  Future<void> _loadResources() async {
+    final res = await _apiService.getResources();
+    if (!mounted) return;
+    if (res.success && res.data != null) {
+      final raw = res.data!['resources'] ?? res.data!['data'] ?? [];
+      if (raw is List) {
+        setState(() {
+          _resources = raw.whereType<Map>().map((e) {
+            final m = Map<String, dynamic>.from(e);
+            return <String, dynamic>{
+              'id': m['id'],
+              'title': m['title']?.toString() ?? 'Resource',
+              'description': m['description']?.toString() ?? '',
+              'type': (m['type']?.toString() ?? 'PDF').toUpperCase(),
+              'size': '',
+              'class': m['class']?.toString() ?? 'All Classes',
+              'date': m['date']?.toString() ?? '',
+              'downloads': 0,
+              'file_url': m['file_url'],
+              'external_url': m['external_url'],
+            };
+          }).toList();
+        });
+      }
+    }
+  }
 
   List<Map<String, dynamic>> _getFiltered(List<TeacherClass> classes) {
     var list = _resources;
@@ -218,42 +236,94 @@ class _ResourcesScreenState extends State<ResourcesScreen> {
   }
 
   void _showUploadSheet() {
+    final titleCtrl = TextEditingController();
+    final urlCtrl = TextEditingController();
+    final descCtrl = TextEditingController();
+    String selectedType = 'PDF';
+    bool saving = false;
+
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (_) => Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Upload Resource', style: TextStyle(
-              fontSize: 18, fontWeight: FontWeight.w800, color: AppTheme.dark)),
-          const SizedBox(height: 20),
-          Row(children: [
-            _UploadOption(icon: Icons.picture_as_pdf_outlined,
-                label: 'PDF', color: Colors.red),
-            const SizedBox(width: 12),
-            _UploadOption(icon: Icons.videocam_outlined,
-                label: 'Video', color: AppTheme.blue),
-            const SizedBox(width: 12),
-            _UploadOption(icon: Icons.description_outlined,
-                label: 'Document', color: AppTheme.orange),
-            const SizedBox(width: 12),
-            _UploadOption(icon: Icons.link_rounded,
-                label: 'Link', color: AppTheme.teal),
-          ]),
-          const SizedBox(height: 20),
-          SizedBox(width: double.infinity, height: 50,
-            child: ElevatedButton(
-              onPressed: () => Navigator.pop(context),
-              style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primary,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-              child: const Text('Choose File', style: TextStyle(fontWeight: FontWeight.w700)),
-            ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (modalCtx, setModalState) => Padding(
+          padding: EdgeInsets.fromLTRB(24, 24, 24, MediaQuery.of(modalCtx).viewInsets.bottom + 24),
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Add Study Resource', style: TextStyle(
+                  fontSize: 18, fontWeight: FontWeight.w800, color: AppTheme.dark)),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 8,
+                children: ['PDF', 'Video', 'Doc', 'Link'].map((t) => ChoiceChip(
+                  label: Text(t),
+                  selected: selectedType == t,
+                  onSelected: (_) => setModalState(() => selectedType = t),
+                )).toList(),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: titleCtrl,
+                decoration: InputDecoration(
+                  labelText: 'Resource Title *',
+                  filled: true,
+                  fillColor: AppTheme.lightBg,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: urlCtrl,
+                decoration: InputDecoration(
+                  labelText: 'Resource Link / URL',
+                  filled: true,
+                  fillColor: AppTheme.lightBg,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: descCtrl,
+                maxLines: 2,
+                decoration: InputDecoration(
+                  labelText: 'Description',
+                  filled: true,
+                  fillColor: AppTheme.lightBg,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                ),
+              ),
+              const SizedBox(height: 18),
+              SizedBox(width: double.infinity, height: 50,
+                child: ElevatedButton(
+                  onPressed: saving ? null : () async {
+                    final title = titleCtrl.text.trim();
+                    if (title.isEmpty) return;
+                    setModalState(() => saving = true);
+                    final res = await _apiService.createResource({
+                      'title': title,
+                      'type': selectedType,
+                      'external_url': urlCtrl.text.trim(),
+                      'description': descCtrl.text.trim(),
+                    });
+                    if (!modalCtx.mounted) return;
+                    Navigator.pop(modalCtx);
+                    if (res.success) {
+                      _loadResources();
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primary,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                  child: Text(saving ? 'Saving...' : 'Save Resource', style: const TextStyle(fontWeight: FontWeight.w700)),
+                ),
+              ),
+            ]),
           ),
-        ]),
+        ),
       ),
     );
   }

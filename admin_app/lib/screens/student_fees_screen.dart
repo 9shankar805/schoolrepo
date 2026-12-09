@@ -86,7 +86,6 @@ class _StudentFeesScreenState extends State<StudentFeesScreen> with SingleTicker
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) {
         return StatefulBuilder(
@@ -285,7 +284,7 @@ class _StudentFeesScreenState extends State<StudentFeesScreen> with SingleTicker
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text(
           'Student Fees & Verification',
@@ -398,7 +397,7 @@ class _StudentFeesScreenState extends State<StudentFeesScreen> with SingleTicker
               : _selectedStudent == null
                   ? const Center(child: Text('Search and select a student to inspect dues and ledger.'))
                   : ListView(
-                      padding: const EdgeInsets.all(14),
+                      padding: const EdgeInsets.fromLTRB(14, 14, 14, 110),
                       children: [
                         // Student Profile & Dues Card
                         Container(
@@ -600,7 +599,7 @@ class _StudentFeesScreenState extends State<StudentFeesScreen> with SingleTicker
                       ),
                     )
                   : ListView.builder(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 110),
                       itemCount: _proofs.length,
                       itemBuilder: (ctx, idx) {
                         final p = _proofs[idx];

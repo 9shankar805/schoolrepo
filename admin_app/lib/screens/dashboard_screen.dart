@@ -9,19 +9,23 @@ import '../providers/dashboard_provider.dart';
 import '../providers/approvals_provider.dart';
 import '../providers/theme_provider.dart';
 import '../theme/app_theme.dart';
+import '../utils/nepali_date_helper.dart';
 import '../widgets/glass_container.dart';
 import '../widgets/metric_card.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/user_avatar.dart';
 import 'broadcast_screen.dart';
 import 'qr_scanner_screen.dart';
 import 'login_screen.dart';
 import 'academics_screen.dart';
+import 'admin_profile_screen.dart';
 import 'operations_hub_screen.dart';
 import 'roles_permissions_screen.dart';
 import 'coordinator_hub_screen.dart';
 import 'hostel_manager_screen.dart';
 import 'transport_manager_screen.dart';
 import 'exam_controller_screen.dart';
+import 'exam_hall_planning_screen.dart';
 import 'librarian_screen.dart';
 import 'approvals_screen.dart';
 import 'discipline_pastoral_screen.dart';
@@ -212,354 +216,355 @@ class DashboardScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 24),
 
-                      // Specialized Command Hubs
+                      // Specialized Command Hubs (Organized by Management Category Containers)
                       const SectionHeader(title: 'Command Hubs'),
                       const SizedBox(height: 12),
 
-                      _buildHubTile(
-                        context: context,
-                        icon: Icons.how_to_reg_rounded,
-                        color: AppTheme.royalBlue,
-                        title: 'Student Attendance & Roll Call',
-                        subtitle: 'Live campus attendance rate, class roll call sheets, quick mark & audit trail',
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const StudentAttendanceScreen()),
+                      Builder(
+                        builder: (context) {
+                          final groups = <_HubCategory>[
+                            _HubCategory(
+                              title: 'Student & Academic Management',
+                              icon: Icons.school_rounded,
+                              color: AppTheme.royalBlue,
+                              items: [
+                                _HubItem(
+                                  icon: Icons.how_to_reg_rounded,
+                                  color: AppTheme.royalBlue,
+                                  title: 'Student Attendance',
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(builder: (_) => const StudentAttendanceScreen()),
+                                  ),
+                                ),
+                                _HubItem(
+                                  icon: Icons.person_add_alt_1_rounded,
+                                  color: AppTheme.emerald,
+                                  title: 'Admissions',
+                                  badgeCount: (dash.overview?['kpis']?['pending_admissions'] as int?) ?? 0,
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(builder: (_) => const AdmissionsManagementScreen()),
+                                  ),
+                                ),
+                                _HubItem(
+                                  icon: Icons.auto_mode_rounded,
+                                  color: AppTheme.royalBlue,
+                                  title: 'Student Promotion',
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(builder: (_) => const StudentPromotionScreen()),
+                                  ),
+                                ),
+                                _HubItem(
+                                  icon: Icons.badge_rounded,
+                                  color: AppTheme.emerald,
+                                  title: 'Student ID Cards',
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(builder: (_) => const StudentIdCardScreen()),
+                                  ),
+                                ),
+                                _HubItem(
+                                  icon: Icons.verified_user_rounded,
+                                  color: AppTheme.secondary,
+                                  title: 'Certificates',
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(builder: (_) => const CertificateManagerScreen()),
+                                  ),
+                                ),
+                                _HubItem(
+                                  icon: Icons.radar_rounded,
+                                  color: AppTheme.purple,
+                                  title: 'Syllabus & Homework',
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(builder: (_) => const SyllabusHomeworkScreen()),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            _HubCategory(
+                              title: 'Exams, Timetable & Faculty',
+                              icon: Icons.calendar_month_rounded,
+                              color: AppTheme.primary,
+                              items: [
+                                if (auth.isCoordinator || auth.isSuperOrAdmin) ...[
+                                  _HubItem(
+                                    icon: Icons.calendar_month_rounded,
+                                    color: AppTheme.primary,
+                                    title: 'Timetable Studio',
+                                    onTap: () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(builder: (_) => const RoutineMakerScreen()),
+                                    ),
+                                  ),
+                                  _HubItem(
+                                    icon: Icons.tune_rounded,
+                                    color: AppTheme.blue,
+                                    title: 'Coordinator Hub',
+                                    onTap: () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(builder: (_) => const CoordinatorHubScreen()),
+                                    ),
+                                  ),
+                                  _HubItem(
+                                    icon: Icons.badge_rounded,
+                                    color: AppTheme.royalBlue,
+                                    title: 'Teachers & Faculty',
+                                    onTap: () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(builder: (_) => const TeacherManagementScreen()),
+                                    ),
+                                  ),
+                                ],
+                                if (auth.isExamController || auth.isSuperOrAdmin) ...[
+                                  _HubItem(
+                                    icon: Icons.assignment_turned_in_rounded,
+                                    color: AppTheme.secondary,
+                                    title: 'Exam Controller',
+                                    onTap: () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(builder: (_) => const ExamControllerScreen()),
+                                    ),
+                                  ),
+                                  _HubItem(
+                                    icon: Icons.event_seat_rounded,
+                                    color: AppTheme.royalBlue,
+                                    title: 'Hall & Seat Plan',
+                                    onTap: () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(builder: (_) => const ExamHallPlanningScreen()),
+                                    ),
+                                  ),
+                                ],
+                                _HubItem(
+                                  icon: Icons.event_note_rounded,
+                                  color: AppTheme.primary,
+                                  title: 'Calendar & Events',
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(builder: (_) => const AcademicCalendarScreen()),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            _HubCategory(
+                              title: 'HR, Staff & Analytics',
+                              icon: Icons.payments_rounded,
+                              color: AppTheme.blue,
+                              items: [
+                                _HubItem(
+                                  icon: Icons.payments_rounded,
+                                  color: AppTheme.blue,
+                                  title: 'HR & Payroll',
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(builder: (_) => const StaffHrPayrollScreen()),
+                                  ),
+                                ),
+                                _HubItem(
+                                  icon: Icons.event_busy_rounded,
+                                  color: AppTheme.purple,
+                                  title: 'Staff Leave',
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(builder: (_) => const StaffLeaveManagementScreen()),
+                                  ),
+                                ),
+                                _HubItem(
+                                  icon: Icons.analytics_rounded,
+                                  color: AppTheme.royalBlue,
+                                  title: 'Analytics & Reports',
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(builder: (_) => const AnalyticsReportsScreen()),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            _HubCategory(
+                              title: 'Campus Facilities & Operations',
+                              icon: Icons.apartment_rounded,
+                              color: AppTheme.teal,
+                              items: [
+                                if (auth.isHostelManager || auth.isSuperOrAdmin)
+                                  _HubItem(
+                                    icon: Icons.bed_rounded,
+                                    color: AppTheme.teal,
+                                    title: 'Hostel Hub',
+                                    onTap: () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(builder: (_) => const HostelManagerScreen()),
+                                    ),
+                                  ),
+                                if (auth.isTransportManager || auth.isSuperOrAdmin)
+                                  _HubItem(
+                                    icon: Icons.directions_bus_rounded,
+                                    color: AppTheme.blue,
+                                    title: 'Transport Hub',
+                                    onTap: () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(builder: (_) => const TransportManagerScreen()),
+                                    ),
+                                  ),
+                                if (auth.isLibrarian || auth.isSuperOrAdmin)
+                                  _HubItem(
+                                    icon: Icons.local_library_rounded,
+                                    color: const Color(0xFFC026D3),
+                                    title: 'Library Hub',
+                                    onTap: () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(builder: (_) => const LibrarianScreen()),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            _HubCategory(
+                              title: 'Safety, Welfare & Settings',
+                              icon: Icons.shield_rounded,
+                              color: AppTheme.crimson,
+                              items: [
+                                _HubItem(
+                                  icon: Icons.security_rounded,
+                                  color: AppTheme.emerald,
+                                  title: 'Campus Visitors',
+                                  badgeCount: (dash.overview?['kpis']?['active_visitors'] as int?) ?? 0,
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(builder: (_) => const VisitorManagerScreen()),
+                                  ),
+                                ),
+                                _HubItem(
+                                  icon: Icons.shield_outlined,
+                                  color: AppTheme.amber,
+                                  title: 'Discipline & Merits',
+                                  badgeCount: (dash.overview?['kpis']?['pending_disciplinary_sign_offs'] as int?) ?? 0,
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(builder: (_) => const DisciplinePastoralScreen()),
+                                  ),
+                                ),
+                                _HubItem(
+                                  icon: Icons.local_hospital_rounded,
+                                  color: AppTheme.rose,
+                                  title: 'Campus Infirmary',
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(builder: (_) => const CampusInfirmaryScreen()),
+                                  ),
+                                ),
+                                _HubItem(
+                                  icon: Icons.shield_rounded,
+                                  color: AppTheme.crimson,
+                                  title: 'Crisis SOS',
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(builder: (_) => const CrisisSosScreen()),
+                                  ),
+                                ),
+                                _HubItem(
+                                  icon: Icons.settings_suggest_rounded,
+                                  color: AppTheme.purple,
+                                  title: 'School Settings',
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(builder: (_) => const SchoolSettingsScreen()),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ].where((g) => g.items.isNotEmpty).toList();
+
+                          return Column(
+                            children: groups.map((group) {
+                              return Container(
+                                margin: const EdgeInsets.only(bottom: 14),
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: isDark ? AppTheme.darkCard : Colors.white,
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: isDark ? AppTheme.darkBorder : const Color(0xFFEFF2F7),
+                                    width: 1.2,
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
+                                      blurRadius: 14,
+                                      offset: const Offset(0, 4),
+                                    ),
+                                  ],
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.all(7),
+                                          decoration: BoxDecoration(
+                                            color: group.color.withValues(alpha: 0.12),
+                                            borderRadius: BorderRadius.circular(10),
+                                          ),
+                                          child: Icon(group.icon, size: 16, color: group.color),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Text(
+                                            group.title,
+                                            style: GoogleFonts.plusJakartaSans(
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.w800,
+                                              color: isDark ? Colors.white : AppTheme.dark,
+                                            ),
+                                          ),
+                                        ),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                          decoration: BoxDecoration(
+                                            color: group.color.withValues(alpha: 0.1),
+                                            borderRadius: BorderRadius.circular(10),
+                                          ),
+                                          child: Text(
+                                            '${group.items.length}',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w800,
+                                              color: group.color,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 12),
+                                    GridView.builder(
+                                      shrinkWrap: true,
+                                      physics: const NeverScrollableScrollPhysics(),
+                                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                        crossAxisCount: 3,
+                                        crossAxisSpacing: 8,
+                                        mainAxisSpacing: 8,
+                                        childAspectRatio: 0.96,
+                                      ),
+                                      itemCount: group.items.length,
+                                      itemBuilder: (ctx, index) => _buildHubTile(
+                                        context: ctx,
+                                        item: group.items[index],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }).toList(),
                           );
                         },
                       ),
-                      const SizedBox(height: 10),
-
-                      _buildHubTile(
-                        context: context,
-                        icon: Icons.person_add_alt_1_rounded,
-                        color: AppTheme.emerald,
-                        title: 'Admissions & Inquiries Pipeline',
-                        subtitle: 'Review applications, applicant 360, class assignment & student enrollment',
-                        badgeCount: (dash.overview?['kpis']?['pending_admissions'] as int?) ?? 0,
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const AdmissionsManagementScreen()),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 10),
-
-                      _buildHubTile(
-                        context: context,
-                        icon: Icons.settings_suggest_rounded,
-                        color: AppTheme.purple,
-                        title: 'School Settings & QR Branding',
-                        subtitle: 'Institution details, payment QR codes, academic year & branding palette',
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const SchoolSettingsScreen()),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 10),
-
-                      _buildHubTile(
-                        context: context,
-                        icon: Icons.auto_mode_rounded,
-                        color: AppTheme.royalBlue,
-                        title: 'Student Promotion & Progression',
-                        subtitle: 'Annual batch promotion, grade rollover & graduation assessment',
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const StudentPromotionScreen()),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 10),
-
-                      _buildHubTile(
-                        context: context,
-                        icon: Icons.badge_rounded,
-                        color: AppTheme.emerald,
-                        title: 'Student ID Cards & Digital Badges',
-                        subtitle: 'CR80 standard card studio, gate security passes & bulk generator',
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const StudentIdCardScreen()),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 10),
-
-                      _buildHubTile(
-                        context: context,
-                        icon: Icons.analytics_rounded,
-                        color: AppTheme.royalBlue,
-                        title: 'Analytics & Executive Reports',
-                        subtitle: 'Attendance velocity, fee collection summaries & academic report query studio',
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const AnalyticsReportsScreen()),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 10),
-
-                      _buildHubTile(
-                        context: context,
-                        icon: Icons.security_rounded,
-                        color: AppTheme.emerald,
-                        title: 'Front Desk & Campus Visitors',
-                        subtitle: 'Active headcount, live security roster & emergency roll call',
-                        badgeCount: (dash.overview?['kpis']?['active_visitors'] as int?) ?? 0,
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const VisitorManagerScreen()),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 10),
-
-                      _buildHubTile(
-                        context: context,
-                        icon: Icons.shield_outlined,
-                        color: AppTheme.amber,
-                        title: 'Pastoral Care, Discipline & Merits',
-                        subtitle: 'Behavioral logging, merit honors, suspension tracking & executive sign-off',
-                        badgeCount: (dash.overview?['kpis']?['pending_disciplinary_sign_offs'] as int?) ?? 0,
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const DisciplinePastoralScreen()),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 10),
-
-                      _buildHubTile(
-                        context: context,
-                        icon: Icons.event_note_rounded,
-                        color: AppTheme.primary,
-                        title: 'Academic Calendar & Event Planner',
-                        subtitle: 'Term dates, exams, holidays & 1-tap push alerts to campus',
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const AcademicCalendarScreen()),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 10),
-
-                      _buildHubTile(
-                        context: context,
-                        icon: Icons.payments_rounded,
-                        color: AppTheme.blue,
-                        title: 'Staff HR, Contracts & Payroll',
-                        subtitle: 'Monthly disbursement, salary slips, probation alerts & faculty workshops',
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const StaffHrPayrollScreen()),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 10),
-
-                      _buildHubTile(
-                        context: context,
-                        icon: Icons.event_busy_rounded,
-                        color: AppTheme.purple,
-                        title: 'HR Staff Leave Center',
-                        subtitle: 'Faculty leave applications, quota balances, approvals & coverage',
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const StaffLeaveManagementScreen()),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 10),
-
-                      _buildHubTile(
-                        context: context,
-                        icon: Icons.verified_user_rounded,
-                        color: AppTheme.secondary,
-                        title: 'Certificates & Document Issuance',
-                        subtitle: 'Transfer Certificates (TC), Character & Bonafide with digital seal',
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const CertificateManagerScreen()),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 10),
-
-                      _buildHubTile(
-                        context: context,
-                        icon: Icons.local_hospital_rounded,
-                        color: AppTheme.rose,
-                        title: 'Campus Infirmary & Medical Records',
-                        subtitle: 'Daily clinic roster, resting students, symptoms, treatment & emergency badges',
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const CampusInfirmaryScreen()),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 10),
-
-                      _buildHubTile(
-                        context: context,
-                        icon: Icons.radar_rounded,
-                        color: AppTheme.purple,
-                        title: 'Academic Syllabus & Homework Radar',
-                        subtitle: 'Grade-wise coverage pace, daily homework overload alerts & lesson verification',
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const SyllabusHomeworkScreen()),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 10),
-
-                      _buildHubTile(
-                        context: context,
-                        icon: Icons.shield_rounded,
-                        color: AppTheme.crimson,
-                        title: 'Crisis Alert & Lockdown SOS Protocol',
-                        subtitle: '1-tap emergency templates, high-priority push/SMS broadcast & all-clear',
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const CrisisSosScreen()),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 10),
-
-                      if (auth.isCoordinator || auth.isSuperOrAdmin) ...[
-                        _buildHubTile(
-                          context: context,
-                          icon: Icons.calendar_month_rounded,
-                          color: AppTheme.primary,
-                          title: 'Routine & Timetable Studio',
-                          subtitle: 'Bell schedules, clash prevention, period generator & faculty workload',
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (_) => const RoutineMakerScreen()),
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 10),
-                        _buildHubTile(
-                          context: context,
-                          icon: Icons.tune_rounded,
-                          color: AppTheme.blue,
-                          title: 'Coordinator Command Hub',
-                          subtitle: 'Teacher substitutions, question papers & marks entry lock',
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (_) => const CoordinatorHubScreen()),
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 10),
-                        _buildHubTile(
-                          context: context,
-                          icon: Icons.badge_rounded,
-                          color: AppTheme.royalBlue,
-                          title: 'Teacher & Faculty Management',
-                          subtitle: 'Add faculty, edit profiles, assign classes & class teachers, roster',
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (_) => const TeacherManagementScreen()),
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 10),
-                      ],
-
-                      if (auth.isHostelManager || auth.isSuperOrAdmin) ...[
-                        _buildHubTile(
-                          context: context,
-                          icon: Icons.bed_rounded,
-                          color: AppTheme.teal,
-                          title: 'Hostel & Boarding Hub',
-                          subtitle: 'Room & bed allocation, evening roll call & visitor logs',
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (_) => const HostelManagerScreen()),
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 10),
-                      ],
-
-                      if (auth.isTransportManager || auth.isSuperOrAdmin) ...[
-                        _buildHubTile(
-                          context: context,
-                          icon: Icons.directions_bus_rounded,
-                          color: AppTheme.blue,
-                          title: 'Transport & Fleet Hub',
-                          subtitle: 'Bus routes, passenger manifests, boarding logs & fuel',
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (_) => const TransportManagerScreen()),
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 10),
-                      ],
-
-                      if (auth.isExamController || auth.isSuperOrAdmin) ...[
-                        _buildHubTile(
-                          context: context,
-                          icon: Icons.assignment_turned_in_rounded,
-                          color: AppTheme.secondary,
-                          title: 'Exam Controller Hub',
-                          subtitle: 'Marks entry tracking, admit cards clearance & terminal results release',
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (_) => const ExamControllerScreen()),
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 10),
-                      ],
-
-                      if (auth.isLibrarian || auth.isSuperOrAdmin) ...[
-                        _buildHubTile(
-                          context: context,
-                          icon: Icons.local_library_rounded,
-                          color: const Color(0xFFC026D3),
-                          title: 'Library Circulation Hub',
-                          subtitle: 'Issue/return circulation, catalog stock & overdue fines',
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (_) => const LibrarianScreen()),
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 10),
-                      ],
 
                       if (auth.canManageRbac) ...[
+                        const SizedBox(height: 12),
                         _buildRbacTile(context),
-                        const SizedBox(height: 10),
                       ],
 
                       const SizedBox(height: 18),
@@ -695,33 +700,38 @@ class DashboardScreen extends StatelessWidget {
   }
 
   Widget _buildHeader(BuildContext context, AuthProvider auth, DashboardProvider dash, ThemeProvider theme, bool isDark) {
-    final initials = auth.adminName.isNotEmpty ? auth.adminName[0].toUpperCase() : 'A';
     final roleName = auth.primaryRole.isNotEmpty ? auth.primaryRole.replaceAll('-', ' ').toUpperCase() : 'ADMIN';
 
     return Row(
       children: [
-        Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            gradient: AppTheme.primaryGradient,
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: AppTheme.primary.withOpacity(0.35),
-                blurRadius: 10,
-                offset: const Offset(0, 3),
-              ),
-            ],
-          ),
-          child: Center(
-            child: Text(
-              initials,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 17,
-                fontWeight: FontWeight.w900,
-              ),
+        GestureDetector(
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const AdminProfileScreen()),
+            );
+          },
+          child: Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              gradient: AppTheme.primaryGradient,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: AppTheme.primary.withValues(alpha: 0.3),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            padding: const EdgeInsets.all(2),
+            child: UserAvatar(
+              photoUrl: auth.userPhoto,
+              name: auth.adminName,
+              radius: 20,
+              fontSize: 16,
+              color: AppTheme.primary,
             ),
           ),
         ),
@@ -736,7 +746,7 @@ class DashboardScreen extends StatelessWidget {
                 runSpacing: 2,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  const Text('Namaste! 🇳🇵', style: TextStyle(fontSize: 11, color: AppTheme.grey, fontWeight: FontWeight.w600)),
+                  Text('Namaste! 🇳🇵 • ${NepaliDateHelper.todayBsLong()}', style: const TextStyle(fontSize: 11, color: AppTheme.grey, fontWeight: FontWeight.w600)),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
@@ -766,194 +776,383 @@ class DashboardScreen extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
-              InkWell(
-                onTap: () => _showCampusSwitcherSheet(context, auth, dash),
-                borderRadius: BorderRadius.circular(8),
-                child: Container(
-                  margin: const EdgeInsets.only(top: 3),
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: AppTheme.royalBlue.withOpacity(0.08),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: AppTheme.royalBlue.withOpacity(0.25)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
+              Container(
+                margin: const EdgeInsets.only(top: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppTheme.royalBlue.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: AppTheme.royalBlue.withValues(alpha: 0.25)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (resolveMediaUrl(auth.schoolLogo) != null)
+                      UserAvatar(
+                        photoUrl: auth.schoolLogo,
+                        name: auth.schoolName,
+                        radius: 8,
+                        fontSize: 8,
+                      )
+                    else
                       const Icon(Icons.apartment_rounded, size: 11, color: AppTheme.royalBlue),
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(
-                          auth.schoolName.isNotEmpty ? auth.schoolName : 'Main Campus',
-                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppTheme.royalBlue),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        auth.schoolName.isNotEmpty ? auth.schoolName : 'Main Campus',
+                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppTheme.royalBlue),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(width: 2),
-                      const Icon(Icons.arrow_drop_down, size: 14, color: AppTheme.royalBlue),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
         ),
         const SizedBox(width: 8),
-        // Action Buttons Row: Notifications, Theme Toggle, Quick Actions Popup Menu
-        Row(
-          mainAxisSize: MainAxisSize.min,
+        // Single Control Center Icon Button (replaces notification, theme, and 3-dot icons)
+        Stack(
+          clipBehavior: Clip.none,
           children: [
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                CircleIconButton(
-                  icon: Icons.notifications_none_rounded,
-                  iconColor: AppTheme.royalBlue,
-                  size: 38,
-                  onTap: () async {
-                    await Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const NotificationsScreen()),
-                    );
-                    dash.refreshUnreadNotifications();
-                  },
-                ),
-                if (dash.unreadNotifications > 0)
-                  Positioned(
-                    top: -2,
-                    right: -2,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: AppTheme.crimson,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: isDark ? AppTheme.darkCard : Colors.white, width: 1.5),
-                      ),
-                      constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-                      child: Text(
-                        dash.unreadNotifications > 9 ? '9+' : '${dash.unreadNotifications}',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w900,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(width: 6),
-            CircleIconButton(
-              icon: isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-              size: 38,
-              onTap: () => theme.toggle(),
-            ),
-            const SizedBox(width: 6),
-            // Quick Actions & Settings Popup Menu
-            PopupMenuButton<String>(
-              tooltip: 'Quick Actions & Settings',
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-              color: isDark ? AppTheme.darkCard : Colors.white,
-              elevation: 8,
-              offset: const Offset(0, 44),
-              icon: Container(
-                width: 38,
-                height: 38,
+            GestureDetector(
+              onTap: () => _showControlCenterSheet(context, auth, dash, theme),
+              child: Container(
+                width: 34,
+                height: 34,
                 decoration: BoxDecoration(
-                  color: isDark ? AppTheme.darkCard : Colors.white,
+                  color: isDark ? const Color(0xFF3A3A3C) : const Color(0xFF8E8E93).withValues(alpha: 0.85),
                   shape: BoxShape.circle,
-                  border: Border.all(color: isDark ? AppTheme.darkBorder : AppTheme.borderLight, width: 1.2),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.04),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
                 ),
-                child: Icon(
-                  Icons.more_vert_rounded,
-                  size: 20,
-                  color: isDark ? Colors.white70 : AppTheme.dark,
+                child: const Center(
+                  child: _ControlCenterIcon(
+                    color: Colors.white,
+                    cutoutColor: Color(0xFF8E8E93),
+                    size: 16,
+                  ),
                 ),
               ),
-              onSelected: (action) async {
-                switch (action) {
-                  case 'qr':
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const QrScannerScreen()),
-                    );
-                    break;
-                  case 'lock':
-                    _showSecurityLockSheet(context);
-                    break;
-                  case 'settings':
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const SchoolSettingsScreen()),
-                    );
-                    break;
-                  case 'logout':
-                    await auth.logout();
-                    if (context.mounted) {
-                      Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(builder: (_) => const LoginScreen()),
-                      );
-                    }
-                    break;
-                }
-              },
-              itemBuilder: (ctx) => [
-                const PopupMenuItem(
-                  value: 'qr',
-                  child: Row(
-                    children: [
-                      Icon(Icons.qr_code_scanner_rounded, size: 18, color: AppTheme.royalBlue),
-                      SizedBox(width: 12),
-                      Text('Campus Gate Scanner', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                    ],
-                  ),
-                ),
-                const PopupMenuItem(
-                  value: 'lock',
-                  child: Row(
-                    children: [
-                      Icon(Icons.lock_outline_rounded, size: 18, color: AppTheme.primary),
-                      SizedBox(width: 12),
-                      Text('Lock Command Center', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                    ],
-                  ),
-                ),
-                const PopupMenuItem(
-                  value: 'settings',
-                  child: Row(
-                    children: [
-                      Icon(Icons.settings_outlined, size: 18, color: AppTheme.grey),
-                      SizedBox(width: 12),
-                      Text('School Settings', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                    ],
-                  ),
-                ),
-                const PopupMenuDivider(),
-                const PopupMenuItem(
-                  value: 'logout',
-                  child: Row(
-                    children: [
-                      Icon(Icons.logout_rounded, size: 18, color: AppTheme.red),
-                      SizedBox(width: 12),
-                      Text('Sign Out', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.red)),
-                    ],
-                  ),
-                ),
-              ],
             ),
+            if (dash.unreadNotifications > 0)
+              Positioned(
+                top: -2,
+                right: -2,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: AppTheme.crimson,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: isDark ? AppTheme.darkCard : Colors.white, width: 1.5),
+                  ),
+                  constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                  child: Text(
+                    dash.unreadNotifications > 9 ? '9+' : '${dash.unreadNotifications}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 9,
+                      fontWeight: FontWeight.w900,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
           ],
         ),
       ],
+    );
+  }
+
+  void _showControlCenterSheet(
+    BuildContext context,
+    AuthProvider auth,
+    DashboardProvider dash,
+    ThemeProvider theme,
+  ) {
+    showGeneralDialog(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Control Center',
+      barrierColor: Colors.black.withValues(alpha: 0.28),
+      transitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (ctx, anim1, anim2) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final isDark = theme.isDark;
+            return GestureDetector(
+              onTap: () => Navigator.pop(ctx),
+              child: Material(
+                color: Colors.transparent,
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                  child: SafeArea(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          // Close pill at top-right
+                          GestureDetector(
+                            onTap: () => Navigator.pop(ctx),
+                            child: _glassPill(
+                              radius: 20,
+                              padding: const EdgeInsets.all(8),
+                              child: const Icon(Icons.close_rounded, color: Colors.white, size: 18),
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+                          // GestureDetector absorbs taps inside the grid so tapping tiles doesn't dismiss
+                          GestureDetector(
+                            onTap: () {},
+                            child: Column(
+                              children: [
+                                // Row 1: Two wide Liquid Glass pills (Notifications & Dark Mode)
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: GestureDetector(
+                                        onTap: () async {
+                                          Navigator.pop(ctx);
+                                          await Navigator.push(
+                                            context,
+                                            MaterialPageRoute(builder: (_) => const NotificationsScreen()),
+                                          );
+                                          dash.refreshUnreadNotifications();
+                                        },
+                                        child: _glassPill(
+                                          radius: 28,
+                                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                                          child: Row(
+                                            children: [
+                                              Container(
+                                                width: 38,
+                                                height: 38,
+                                                decoration: BoxDecoration(
+                                                  color: dash.unreadNotifications > 0
+                                                      ? AppTheme.royalBlue
+                                                      : Colors.white.withValues(alpha: 0.22),
+                                                  shape: BoxShape.circle,
+                                                ),
+                                                child: const Icon(Icons.notifications_rounded, color: Colors.white, size: 20),
+                                              ),
+                                              const SizedBox(width: 10),
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                                  children: [
+                                                    const Text(
+                                                      'Alerts',
+                                                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13),
+                                                    ),
+                                                    Text(
+                                                      dash.unreadNotifications > 0
+                                                          ? '${dash.unreadNotifications} unread'
+                                                          : 'All clear',
+                                                      maxLines: 1,
+                                                      overflow: TextOverflow.ellipsis,
+                                                      style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 11),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: GestureDetector(
+                                        onTap: () {
+                                          theme.toggle();
+                                          setSheetState(() {});
+                                        },
+                                        child: _glassPill(
+                                          radius: 28,
+                                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                                          child: Row(
+                                            children: [
+                                              Container(
+                                                width: 38,
+                                                height: 38,
+                                                decoration: BoxDecoration(
+                                                  color: isDark
+                                                      ? AppTheme.purple
+                                                      : Colors.white.withValues(alpha: 0.22),
+                                                  shape: BoxShape.circle,
+                                                ),
+                                                child: Icon(
+                                                  isDark ? Icons.dark_mode_rounded : Icons.contrast_rounded,
+                                                  color: Colors.white,
+                                                  size: 20,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 10),
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                                  children: [
+                                                    const Text(
+                                                      'Appearance',
+                                                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13),
+                                                    ),
+                                                    Text(
+                                                      isDark ? 'Dark' : 'Light',
+                                                      style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 11),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 16),
+
+                                // Row 2: 4 Circular Liquid Glass Control Tiles
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    _buildControlCircleTile(
+                                      icon: Icons.qr_code_scanner_rounded,
+                                      label: 'Scanner',
+                                      onTap: () {
+                                        Navigator.pop(ctx);
+                                        Navigator.push(context, MaterialPageRoute(builder: (_) => const QrScannerScreen()));
+                                      },
+                                    ),
+                                    _buildControlCircleTile(
+                                      icon: Icons.lock_rounded,
+                                      label: 'App Lock',
+                                      onTap: () {
+                                        Navigator.pop(ctx);
+                                        _showSecurityLockSheet(context);
+                                      },
+                                    ),
+                                    _buildControlCircleTile(
+                                      icon: Icons.settings_rounded,
+                                      label: 'Settings',
+                                      onTap: () {
+                                        Navigator.pop(ctx);
+                                        Navigator.push(context, MaterialPageRoute(builder: (_) => const SchoolSettingsScreen()));
+                                      },
+                                    ),
+                                    _buildControlCircleTile(
+                                      icon: Icons.logout_rounded,
+                                      label: 'Sign Out',
+                                      iconColor: const Color(0xFFFF8A80),
+                                      onTap: () async {
+                                        Navigator.pop(ctx);
+                                        await auth.logout();
+                                        if (context.mounted) {
+                                          Navigator.pushReplacement(
+                                            context,
+                                            MaterialPageRoute(builder: (_) => const LoginScreen()),
+                                          );
+                                        }
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+      transitionBuilder: (ctx, anim1, anim2, child) {
+        return FadeTransition(
+          opacity: anim1,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.96, end: 1.0).animate(
+              CurvedAnimation(parent: anim1, curve: Curves.easeOutCubic),
+            ),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _glassPill({
+    required double radius,
+    required EdgeInsets padding,
+    required Widget child,
+  }) {
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: const Color(0xFF7A7A80).withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.45),
+          width: 1.1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.14),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+
+  Widget _buildControlCircleTile({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    Color iconColor = Colors.white,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(
+              color: const Color(0xFF7A7A80).withValues(alpha: 0.55),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.45),
+                width: 1.1,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.14),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: Icon(icon, color: iconColor, size: 26),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              shadows: [Shadow(color: Colors.black38, blurRadius: 4)],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1148,71 +1347,67 @@ class DashboardScreen extends StatelessWidget {
 
   Widget _buildHubTile({
     required BuildContext context,
-    required IconData icon,
-    required Color color,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-    int? badgeCount,
+    required _HubItem item,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final badgeCount = item.badgeCount;
     return GestureDetector(
-      onTap: onTap,
+      onTap: item.onTap,
       child: AppCard(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Row(
+        radius: 18,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        child: Stack(
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: color.withOpacity(0.12),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(icon, color: color, size: 22),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
+            Center(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Row(
-                    children: [
-                      Text(
-                        title,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                          color: isDark ? Colors.white : AppTheme.dark,
-                        ),
-                      ),
-                      if (badgeCount != null && badgeCount > 0) ...[
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-                          decoration: BoxDecoration(
-                            color: color,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            '$badgeCount Inside',
-                            style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                      ],
-                    ],
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: item.color.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: Icon(item.icon, color: item.color, size: 22),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 8),
                   Text(
-                    subtitle,
-                    style: const TextStyle(fontSize: 11, color: AppTheme.grey),
-                    maxLines: 1,
+                    item.title,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 11.5,
+                      height: 1.2,
+                      color: isDark ? Colors.white : AppTheme.dark,
+                    ),
                   ),
                 ],
               ),
             ),
-            Icon(Icons.arrow_forward_ios_rounded, size: 13, color: color),
+            if (badgeCount != null && badgeCount > 0)
+              Positioned(
+                top: 0,
+                right: 0,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: item.color,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    '$badgeCount',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -1370,9 +1565,11 @@ class DashboardScreen extends StatelessWidget {
                         ),
                         child: ListTile(
                           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                          leading: CircleAvatar(
-                            backgroundColor: isCurrent ? AppTheme.royalBlue : Colors.grey.shade300,
-                            child: Icon(Icons.school, color: isCurrent ? Colors.white : Colors.grey.shade700, size: 20),
+                          leading: UserAvatar(
+                            photoUrl: sch['logo_url'] ?? sch['logo'],
+                            name: sch['name']?.toString() ?? 'S',
+                            radius: 20,
+                            fontSize: 14,
                           ),
                           title: Text(
                             sch['name'] ?? 'School Branch',
@@ -1584,6 +1781,88 @@ class DashboardScreen extends StatelessWidget {
   }
 }
 
+class _ControlCenterIcon extends StatelessWidget {
+  final Color color;
+  final Color cutoutColor;
+  final double size;
+
+  const _ControlCenterIcon({
+    this.color = Colors.white,
+    this.cutoutColor = const Color(0xFF8E8E93),
+    this.size = 20,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final pillW = size;
+    final pillH = size * 0.42;
+    final dotSize = pillH * 0.62;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Top pill: white outline with white left dot
+        Container(
+          width: pillW,
+          height: pillH,
+          padding: EdgeInsets.symmetric(horizontal: pillH * 0.16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(pillH / 2),
+            border: Border.all(color: color, width: 1.6),
+          ),
+          alignment: Alignment.centerLeft,
+          child: Container(
+            width: dotSize,
+            height: dotSize,
+            decoration: BoxDecoration(
+              color: color,
+              shape: BoxShape.circle,
+            ),
+          ),
+        ),
+        SizedBox(height: size * 0.12),
+        // Bottom pill: solid white with cutout right dot
+        Container(
+          width: pillW,
+          height: pillH,
+          padding: EdgeInsets.symmetric(horizontal: pillH * 0.16),
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(pillH / 2),
+          ),
+          alignment: Alignment.centerRight,
+          child: Container(
+            width: dotSize,
+            height: dotSize,
+            decoration: BoxDecoration(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? const Color(0xFF3A3A3C)
+                  : cutoutColor,
+              shape: BoxShape.circle,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HubItem {
+  final IconData icon;
+  final Color color;
+  final String title;
+  final VoidCallback onTap;
+  final int? badgeCount;
+
+  const _HubItem({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.onTap,
+    this.badgeCount,
+  });
+}
+
 class _QuickActionButton extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -1631,4 +1910,18 @@ class _QuickActionButton extends StatelessWidget {
       ),
     );
   }
+}
+
+class _HubCategory {
+  final String title;
+  final IconData icon;
+  final Color color;
+  final List<_HubItem> items;
+
+  const _HubCategory({
+    required this.title,
+    required this.icon,
+    required this.color,
+    required this.items,
+  });
 }

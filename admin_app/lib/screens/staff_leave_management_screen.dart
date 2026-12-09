@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/user_avatar.dart';
 
 class StaffLeaveManagementScreen extends StatefulWidget {
   const StaffLeaveManagementScreen({Key? key}) : super(key: key);
@@ -211,7 +212,7 @@ class _StaffLeaveManagementScreenState extends State<StaffLeaveManagementScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text(
           'Staff Leave Center',
@@ -616,22 +617,12 @@ class _StaffLeaveManagementScreenState extends State<StaffLeaveManagementScreen>
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    CircleAvatar(
+                    UserAvatar(
+                      photoUrl: item['staff_photo_url'],
+                      fallbackPhoto: item['staff_photo'],
+                      name: item['staff_name']?.toString() ?? 'S',
                       radius: 22,
-                      backgroundColor: AppTheme.royalBlue.withOpacity(0.1),
-                      backgroundImage: item['staff_photo_url'] != null
-                          ? NetworkImage(item['staff_photo_url'])
-                          : null,
-                      child: item['staff_photo_url'] == null
-                          ? Text(
-                              (item['staff_name'] ?? 'S')[0].toUpperCase(),
-                              style: GoogleFonts.plusJakartaSans(
-                                fontWeight: FontWeight.w800,
-                                color: AppTheme.royalBlue,
-                                fontSize: 16,
-                              ),
-                            )
-                          : null,
+                      fontSize: 16,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -910,22 +901,12 @@ class _StaffLeaveDetailSheetState extends State<_StaffLeaveDetailSheet> {
                         // Staff Card
                         Row(
                           children: [
-                            CircleAvatar(
+                            UserAvatar(
+                              photoUrl: data['staff_photo_url'],
+                              fallbackPhoto: data['staff_photo'],
+                              name: data['staff_name']?.toString() ?? 'S',
                               radius: 28,
-                              backgroundColor: AppTheme.royalBlue.withOpacity(0.1),
-                              backgroundImage: data['staff_photo_url'] != null
-                                  ? NetworkImage(data['staff_photo_url'])
-                                  : null,
-                              child: data['staff_photo_url'] == null
-                                  ? Text(
-                                      (data['staff_name'] ?? 'S')[0].toUpperCase(),
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 20,
-                                        color: AppTheme.royalBlue,
-                                      ),
-                                    )
-                                  : null,
+                              fontSize: 20,
                             ),
                             const SizedBox(width: 14),
                             Expanded(

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/nepali_date_helper.dart';
+import '../widgets/user_avatar.dart';
 import '../widgets/glass_container.dart';
 import '../widgets/common_widgets.dart';
 
@@ -441,16 +443,12 @@ class _AdmissionsManagementScreenState extends State<AdmissionsManagementScreen>
               // Header
               Row(
                 children: [
-                  CircleAvatar(
+                  UserAvatar(
+                    photoUrl: photoUrl,
+                    fallbackPhoto: app['photo'],
+                    name: app['full_name']?.toString() ?? app['first_name']?.toString() ?? 'A',
                     radius: 26,
-                    backgroundColor: AppTheme.royalBlue.withOpacity(0.12),
-                    backgroundImage: photoUrl != null ? NetworkImage(photoUrl) : null,
-                    child: photoUrl == null
-                        ? Text(
-                            app['first_name'] != null ? app['first_name'][0].toUpperCase() : 'A',
-                            style: const TextStyle(fontWeight: FontWeight.w900, color: AppTheme.royalBlue, fontSize: 18),
-                          )
-                        : null,
+                    fontSize: 18,
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -496,7 +494,7 @@ class _AdmissionsManagementScreenState extends State<AdmissionsManagementScreen>
 
                     _infoSection('Personal & Physical Information', [
                       _infoRow('Gender', app['gender'] ?? 'Not specified'),
-                      _infoRow('Date of Birth', app['birthday'] ?? '-'),
+                      _infoRow('Date of Birth', NepaliDateHelper.formatBsWithAd(app['birthday'])),
                       _infoRow('Blood Group', app['blood_type'] ?? '-'),
                       _infoRow('Address', app['address'] ?? '-'),
                     ]),
@@ -958,16 +956,12 @@ class _AdmissionsManagementScreenState extends State<AdmissionsManagementScreen>
             onTap: () => _openApplicationDetail(app),
             child: Row(
               children: [
-                CircleAvatar(
+                UserAvatar(
+                  photoUrl: photoUrl,
+                  fallbackPhoto: app['photo'],
+                  name: app['full_name']?.toString() ?? app['first_name']?.toString() ?? 'A',
                   radius: 22,
-                  backgroundColor: AppTheme.royalBlue.withOpacity(0.12),
-                  backgroundImage: photoUrl != null ? NetworkImage(photoUrl) : null,
-                  child: photoUrl == null
-                      ? Text(
-                          app['first_name'] != null ? app['first_name'][0].toUpperCase() : 'A',
-                          style: const TextStyle(fontWeight: FontWeight.w900, color: AppTheme.royalBlue, fontSize: 16),
-                        )
-                      : null,
+                  fontSize: 16,
                 ),
                 const SizedBox(width: 12),
                 Expanded(

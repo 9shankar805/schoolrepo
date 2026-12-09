@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/nepali_date_helper.dart';
 
 class AnalyticsReportsScreen extends StatefulWidget {
   const AnalyticsReportsScreen({Key? key}) : super(key: key);
@@ -260,7 +261,7 @@ class _AnalyticsReportsScreenState extends State<AnalyticsReportsScreen> with Si
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text(
           'Analytics & Reports Studio',
@@ -858,9 +859,11 @@ class _AnalyticsReportsScreenState extends State<AnalyticsReportsScreen> with Si
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Report Query Parameters',
-                style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w800, fontSize: 15),
+              Expanded(
+                child: Text(
+                  'Report Query Parameters',
+                  style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w800, fontSize: 15),
+                ),
               ),
               IconButton(
                 icon: const Icon(Icons.print_rounded, color: AppTheme.royalBlue),
@@ -876,15 +879,28 @@ class _AnalyticsReportsScreenState extends State<AnalyticsReportsScreen> with Si
           const SizedBox(height: 6),
           DropdownButtonFormField<String>(
             value: _selectedReportType,
+            isExpanded: true,
             decoration: InputDecoration(
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
               contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             ),
             items: const [
-              DropdownMenuItem(value: 'student_attendance', child: Text('Student Attendance & Truancy')),
-              DropdownMenuItem(value: 'staff_attendance',   child: Text('Staff & Faculty Attendance')),
-              DropdownMenuItem(value: 'finance',            child: Text('Fee Collection & Outstanding Dues')),
-              DropdownMenuItem(value: 'academics',          child: Text('Exam Performance & Marks Standing')),
+              DropdownMenuItem(
+                value: 'student_attendance',
+                child: Text('Student Attendance & Truancy', overflow: TextOverflow.ellipsis, maxLines: 1),
+              ),
+              DropdownMenuItem(
+                value: 'staff_attendance',
+                child: Text('Staff & Faculty Attendance', overflow: TextOverflow.ellipsis, maxLines: 1),
+              ),
+              DropdownMenuItem(
+                value: 'finance',
+                child: Text('Fee Collection & Outstanding Dues', overflow: TextOverflow.ellipsis, maxLines: 1),
+              ),
+              DropdownMenuItem(
+                value: 'academics',
+                child: Text('Exam Performance & Marks Standing', overflow: TextOverflow.ellipsis, maxLines: 1),
+              ),
             ],
             onChanged: (val) {
               if (val != null) {
@@ -898,29 +914,26 @@ class _AnalyticsReportsScreenState extends State<AnalyticsReportsScreen> with Si
           // Date presets
           Text('Timeline Scope', style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.textMuted)),
           const SizedBox(height: 6),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _buildPresetChip('today', 'Today'),
-                const SizedBox(width: 6),
-                _buildPresetChip('this_week', 'This Week'),
-                const SizedBox(width: 6),
-                _buildPresetChip('this_month', 'This Month'),
-                const SizedBox(width: 6),
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.date_range_rounded, size: 14),
-                  label: const Text('Custom'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: _datePreset == 'custom' ? AppTheme.royalBlue : AppTheme.textMuted,
-                    side: BorderSide(color: _datePreset == 'custom' ? AppTheme.royalBlue : AppTheme.glassBorder),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  ),
-                  onPressed: _pickDateRange,
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _buildPresetChip('today', 'Today'),
+              _buildPresetChip('this_week', 'This Week'),
+              _buildPresetChip('this_month', 'This Month'),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.date_range_rounded, size: 14),
+                label: const Text('Custom'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _datePreset == 'custom' ? AppTheme.royalBlue : AppTheme.textMuted,
+                  side: BorderSide(color: _datePreset == 'custom' ? AppTheme.royalBlue : AppTheme.glassBorder),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 ),
-              ],
-            ),
+                onPressed: _pickDateRange,
+              ),
+            ],
           ),
           const SizedBox(height: 14),
 
@@ -931,16 +944,20 @@ class _AnalyticsReportsScreenState extends State<AnalyticsReportsScreen> with Si
             (() {
               final uniqueClasses = <int, Map<String, dynamic>>{};
               for (final c in _classes) {
-                if (c is Map && c['id'] != null) {
-                  uniqueClasses[c['id'] as int] = Map<String, dynamic>.from(c);
+                final cid = (c is Map ? c['id'] as num? : null)?.toInt();
+                if (c is Map && cid != null) {
+                  uniqueClasses[cid] = Map<String, dynamic>.from(c);
                 }
               }
               final items = [
-                const DropdownMenuItem<int?>(value: null, child: Text('All Classes (Whole School)')),
-                ...uniqueClasses.values.map<DropdownMenuItem<int?>>((c) {
+                const DropdownMenuItem<int?>(
+                  value: null,
+                  child: Text('All Classes (Whole School)', overflow: TextOverflow.ellipsis, maxLines: 1),
+                ),
+                ...uniqueClasses.entries.map<DropdownMenuItem<int?>>((e) {
                   return DropdownMenuItem<int?>(
-                    value: c['id'] as int?,
-                    child: Text(c['class_name'] ?? 'Class'),
+                    value: e.key,
+                    child: Text(e.value['class_name']?.toString() ?? 'Class', overflow: TextOverflow.ellipsis, maxLines: 1),
                   );
                 }),
               ];
@@ -948,6 +965,7 @@ class _AnalyticsReportsScreenState extends State<AnalyticsReportsScreen> with Si
 
               return DropdownButtonFormField<int?>(
                 value: safeVal,
+                isExpanded: true,
                 decoration: InputDecoration(
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -1015,9 +1033,13 @@ class _AnalyticsReportsScreenState extends State<AnalyticsReportsScreen> with Si
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    '${summary['date_from'] ?? ''}  →  ${summary['date_to'] ?? ''}',
-                    style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.textMuted, fontWeight: FontWeight.w600),
+                  Flexible(
+                    child: Text(
+                      '${NepaliDateHelper.toBsShort(summary['date_from'], fallback: '')}  →  ${NepaliDateHelper.toBsShort(summary['date_to'], fallback: '')}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.textMuted, fontWeight: FontWeight.w600),
+                    ),
                   ),
                 ],
               ),

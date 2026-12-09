@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 
@@ -11,6 +12,7 @@ class NepaliCalendarScreen extends StatefulWidget {
 }
 
 class _NepaliCalendarScreenState extends State<NepaliCalendarScreen> {
+  final ApiService _apiService = ApiService();
   String _selectedMonth = 'Ashwin 2081 (असोज)';
 
   final List<String> _bsMonths = [
@@ -28,50 +30,41 @@ class _NepaliCalendarScreenState extends State<NepaliCalendarScreen> {
     'Chaitra 2081 (चैत)',
   ];
 
-  final List<Map<String, dynamic>> _upcomingEvents = [
-    {
-      'date': 'Ashwin 10 (Sep 26 - Today)',
-      'title': 'Faculty Evaluation & Lesson Diary Review',
-      'type': 'Academic Work',
-      'color': AppTheme.primary,
-      'isHoliday': false,
-    },
-    {
-      'date': 'Ashwin 17 (Oct 03)',
-      'title': 'Ghatasthapana (घटस्थापना / बडादशैं प्रारम्भ)',
-      'type': 'Public Holiday',
-      'color': AppTheme.red,
-      'isHoliday': true,
-    },
-    {
-      'date': 'Ashwin 24 - Kartik 02 (Oct 10 - 18)',
-      'title': 'Dashain Vacation 2081 (विजयादशमी बिदा)',
-      'type': 'School Vacation',
-      'color': AppTheme.red,
-      'isHoliday': true,
-    },
-    {
-      'date': 'Kartik 15 - 19 (Oct 31 - Nov 04)',
-      'title': 'Tihar, Laxmi Puja & Bhai Tika (तिहार बिदा)',
-      'type': 'Festival Holiday',
-      'color': AppTheme.orange,
-      'isHoliday': true,
-    },
-    {
-      'date': 'Kartik 22 (Nov 07)',
-      'title': 'Chhath Puja (छठ पर्व)',
-      'type': 'Public Holiday',
-      'color': AppTheme.red,
-      'isHoliday': true,
-    },
-    {
-      'date': 'Mangsir 10 - 18',
-      'title': 'Second Terminal Examination 2081',
-      'type': 'Term Exams',
-      'color': AppTheme.primary,
-      'isHoliday': false,
-    },
-  ];
+  List<Map<String, dynamic>> _upcomingEvents = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadEvents();
+  }
+
+  Future<void> _loadEvents() async {
+    final res = await _apiService.getEvents();
+    if (!mounted) return;
+    if (res.success && res.data != null) {
+      final raw = res.data!['events'] ?? res.data!['data'] ?? [];
+      if (raw is List) {
+        setState(() {
+          _upcomingEvents = raw.whereType<Map>().map((e) {
+            final m = Map<String, dynamic>.from(e);
+            final isHoliday = m['is_holiday'] == true;
+            final startBs = m['start_bs']?.toString() ?? '';
+            final startAd = m['start']?.toString() ?? '';
+            final dateLabel = startBs.isNotEmpty
+                ? (startAd.isNotEmpty ? '$startBs ($startAd)' : startBs)
+                : startAd;
+            return <String, dynamic>{
+              'date': dateLabel,
+              'title': m['title']?.toString() ?? 'School Event',
+              'type': m['category']?.toString().toUpperCase() ?? 'EVENT',
+              'color': isHoliday ? AppTheme.red : AppTheme.primary,
+              'isHoliday': isHoliday,
+            };
+          }).toList();
+        });
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -250,11 +243,25 @@ class _NepaliCalendarScreenState extends State<NepaliCalendarScreen> {
 
             // Holidays & School Events
             const SectionHeader(
-              title: 'Holidays & School Events (२०८१)',
+              title: 'Holidays & School Events',
               subtitle: 'Academic deadlines, festivals and public breaks',
             ),
             const SizedBox(height: 10),
-            ..._upcomingEvents.map((evt) {
+            if (_upcomingEvents.isEmpty)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: isDark ? AppTheme.darkCard : Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: const Text(
+                  'No school events or holidays scheduled.',
+                  style: TextStyle(fontSize: 12.5, color: AppTheme.grey),
+                ),
+              )
+            else
+              ..._upcomingEvents.map((evt) {
               final color = evt['color'] as Color;
               final isHoliday = evt['isHoliday'] == true;
 

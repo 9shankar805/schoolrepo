@@ -1,7 +1,7 @@
 name: admin_app
 description: "Nepal School Hub (NSHLMS) - Executive School Admin & Principal Command Center Mobile Application."
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.1+2
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -38,6 +38,8 @@ dependencies:
   # Networking & Storage
   http: ^1.2.0
   shared_preferences: ^2.2.2
+  image_cropper: ^12.2.1
+  nepali_utils: ^3.0.8
 
 dev_dependencies:
   flutter_test:

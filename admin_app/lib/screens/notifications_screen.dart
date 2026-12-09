@@ -1,4 +1,7 @@
+import 'dart:io' show Platform;
 import 'dart:ui';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/api_service.dart';
@@ -126,27 +129,59 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Future<void> _testRegisterDevicePush() async {
-    // Registers current device push token to backend
-    const dummyToken = 'fcm_admin_app_executive_token_live';
-    final res = await _api.registerPushToken(
-      dummyToken,
-      platform: 'android',
-      deviceName: 'Executive Admin Device',
-    );
+    try {
+      final messaging = FirebaseMessaging.instance;
+      await messaging.requestPermission(alert: true, badge: true, sound: true);
+      final token = await messaging.getToken();
 
-    if (mounted) {
-      if (res.success) {
-        setState(() => _fcmRegistered = true);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('FCM Push Notification Token synchronized successfully! ✅'),
-            backgroundColor: AppTheme.emerald,
-          ),
-        );
-      } else {
+      if (token == null || token.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Unable to retrieve device FCM token (check notification permissions or device Play Services).'),
+              backgroundColor: AppTheme.crimson,
+            ),
+          );
+        }
+        return;
+      }
+
+      final platform = kIsWeb
+          ? 'web'
+          : (Platform.isIOS ? 'ios' : 'android');
+      final deviceName = kIsWeb
+          ? 'Admin Web Browser'
+          : (Platform.isIOS ? 'Admin iOS Device' : 'Admin Android Device');
+
+      final res = await _api.registerPushToken(
+        token,
+        platform: platform,
+        deviceName: deviceName,
+      );
+
+      if (mounted) {
+        if (res.success) {
+          setState(() => _fcmRegistered = true);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('FCM Push Notification Token synchronized successfully! ✅'),
+              backgroundColor: AppTheme.emerald,
+            ),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Failed: ${res.message}'),
+              backgroundColor: AppTheme.crimson,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed: ${res.message}'),
+            content: Text('Push registration error: $e'),
             backgroundColor: AppTheme.crimson,
           ),
         );

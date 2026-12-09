@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -6,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/api_service.dart';
+import '../services/reverb_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common_widgets.dart';
 import '../providers/teacher_provider.dart';
@@ -32,32 +34,7 @@ class _ParentCommunicationScreenState extends State<ParentCommunicationScreen>
 
   static const String _cacheKey = 'cached_parent_chat_conversations';
 
-  final List<Map<String, dynamic>> _meetings = [
-    {
-      'parent': 'Sunita Adhikari',
-      'child': 'Bibek Adhikari (Grade 10 - A)',
-      'date': '१० असोज २०८१ (Today)',
-      'time': '03:30 PM',
-      'type': 'In-Person (School Meeting Room)',
-      'status': 'Confirmed',
-    },
-    {
-      'parent': 'Dilip Kumar Thapa',
-      'child': 'Rohan Thapa (Grade 10 - A)',
-      'date': '१२ असोज २०८१ (Friday)',
-      'time': '04:00 PM',
-      'type': 'Phone Consultation',
-      'status': 'Pending',
-    },
-    {
-      'parent': 'Babita Devi Yadav',
-      'child': 'Ritesh Yadav (Grade 9 - B)',
-      'date': '१५ असोज २०८१ (Monday)',
-      'time': '02:30 PM',
-      'type': 'In-Person (Faculty Room)',
-      'status': 'Confirmed',
-    },
-  ];
+  final List<Map<String, dynamic>> _meetings = [];
 
   @override
   void initState() {
@@ -73,16 +50,27 @@ class _ParentCommunicationScreenState extends State<ParentCommunicationScreen>
     super.dispose();
   }
 
+  static const Set<String> _demoParentNames = {
+    'Gopal Sharma',
+    'Sunita Adhikari',
+    'Krishna Prasad Poudel',
+    'Dilip Kumar Thapa',
+    'Babita Devi Yadav',
+  };
+
   Future<void> _loadConversations() async {
-    // 1. Load from cache for instant rendering
+    // 1. Load from cache for instant rendering (stripping legacy demo entries)
     try {
       final prefs = await SharedPreferences.getInstance();
       final cachedJson = prefs.getString(_cacheKey);
       if (cachedJson != null && mounted) {
         final decoded = jsonDecode(cachedJson) as List;
+        final cleaned = decoded
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .where((c) => !_demoParentNames.contains(c['parent_name']?.toString() ?? ''))
+            .toList();
         setState(() {
-          _conversations =
-              decoded.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+          _conversations = cleaned;
         });
       }
     } catch (_) {}
@@ -91,16 +79,17 @@ class _ParentCommunicationScreenState extends State<ParentCommunicationScreen>
     final res = await _apiService.getChatConversations();
     if (!mounted) return;
 
-    if (res.success && res.data != null && res.data!.isNotEmpty) {
+    if (res.success && res.data != null) {
       final list = res.data!
           .map((e) => Map<String, dynamic>.from(e as Map))
+          .where((c) => !_demoParentNames.contains(c['parent_name']?.toString() ?? ''))
           .toList();
       setState(() {
         _conversations = list;
         _isLoading = false;
       });
 
-      // Update cache
+      // Update cache (even when empty, so stale demo conversations are cleared)
       try {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(_cacheKey, jsonEncode(list));
@@ -148,93 +137,7 @@ class _ParentCommunicationScreenState extends State<ParentCommunicationScreen>
 
   void _loadDefaultFallback() {
     setState(() {
-      _conversations = [
-        {
-          'id': 1,
-          'parent_name': 'Gopal Sharma',
-          'relationship': 'Father (बुबा)',
-          'student_name': 'Aarav Sharma',
-          'child': 'Aarav Sharma (Roll 1)',
-          'grade': 'Class 10 - Section A',
-          'phone': '+977 9841234567',
-          'avatar': 'GS',
-          'subject': 'Math Worksheet & Term Preparation',
-          'last': 'Namaste Sir, Aarav has completed his algebra worksheet today.',
-          'time': '10m ago',
-          'unread': 0,
-          'is_online': true,
-          'attendance': '96%',
-          'exam_score': 'GPA 3.85 (A+)',
-        },
-        {
-          'id': 2,
-          'parent_name': 'Sunita Adhikari',
-          'relationship': 'Mother (आमा)',
-          'student_name': 'Bibek Adhikari',
-          'child': 'Bibek Adhikari (Roll 2)',
-          'grade': 'Class 10 - Section A',
-          'phone': '+977 9851098765',
-          'avatar': 'SA',
-          'subject': 'Parent-Teacher Meeting (PTM) Timing',
-          'last': 'Can we schedule a short consultation regarding second term science preparation?',
-          'time': '1h ago',
-          'unread': 1,
-          'is_online': true,
-          'attendance': '91%',
-          'exam_score': 'GPA 3.60 (A)',
-        },
-        {
-          'id': 3,
-          'parent_name': 'Krishna Prasad Poudel',
-          'relationship': 'Father (बुबा)',
-          'student_name': 'Puja Poudel',
-          'child': 'Puja Poudel (Roll 3)',
-          'grade': 'Class 10 - Section A',
-          'phone': '+977 9860112233',
-          'avatar': 'KP',
-          'subject': 'Terminal Feedback Appreciation',
-          'last': 'Thank you teacher for the detailed terminal progress feedback. She is practicing daily.',
-          'time': '3h ago',
-          'unread': 0,
-          'is_online': false,
-          'attendance': '98%',
-          'exam_score': 'GPA 3.90 (A+)',
-        },
-        {
-          'id': 4,
-          'parent_name': 'Dilip Kumar Thapa',
-          'relationship': 'Father (बुबा)',
-          'student_name': 'Rohan Thapa',
-          'child': 'Rohan Thapa (Roll 4)',
-          'grade': 'Class 10 - Section A',
-          'phone': '+977 9849556677',
-          'avatar': 'DT',
-          'subject': 'Sick Leave & Doctor Prescription',
-          'last': 'Rohan had viral fever yesterday. Doctor advised 2 days rest, medical note attached.',
-          'time': 'Yesterday',
-          'unread': 0,
-          'is_online': false,
-          'attendance': '84%',
-          'exam_score': 'GPA 3.20 (B+)',
-        },
-        {
-          'id': 5,
-          'parent_name': 'Babita Devi Yadav',
-          'relationship': 'Mother (आमा)',
-          'student_name': 'Ritesh Yadav',
-          'child': 'Ritesh Yadav (Roll 7)',
-          'grade': 'Class 9 - Section B',
-          'phone': '+977 9812345678',
-          'avatar': 'BY',
-          'subject': 'Question about homework exercises',
-          'last': 'Namaste Sir, Ritesh had a small confusion on exercise 4.2 question 8.',
-          'time': '2d ago',
-          'unread': 0,
-          'is_online': true,
-          'attendance': '94%',
-          'exam_score': 'GPA 3.70 (A)',
-        },
-      ];
+      _conversations = [];
     });
   }
 
@@ -254,10 +157,10 @@ class _ParentCommunicationScreenState extends State<ParentCommunicationScreen>
 
       if (_selectedFilter == 'Unread') {
         return (c['unread'] ?? 0) > 0;
-      } else if (_selectedFilter == 'Class 10') {
-        return (c['grade'] ?? '').toString().contains('10');
-      } else if (_selectedFilter == 'Class 9') {
-        return (c['grade'] ?? '').toString().contains('9');
+      } else if (_selectedFilter != 'All') {
+        final target = _selectedFilter.toLowerCase().replaceAll('—', '-').replaceAll(RegExp(r'\s+'), ' ').trim();
+        final grade = (c['grade'] ?? '').toString().toLowerCase().replaceAll('—', '-').replaceAll(RegExp(r'\s+'), ' ').trim();
+        return grade.contains(target) || target.contains(grade);
       }
 
       return true;
@@ -292,16 +195,20 @@ class _ParentCommunicationScreenState extends State<ParentCommunicationScreen>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Parent Connect (अभिभावक सम्पर्क)',
+              'Parent Connect',
               style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w900),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
             Text(
-              'Real-time Chat, PTM Meetings & Notice Broadcast',
+              'Chat, PTM & Broadcasts',
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
                 color: AppTheme.darkSubtext,
               ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ],
         ),
@@ -342,6 +249,8 @@ class _ParentCommunicationScreenState extends State<ParentCommunicationScreen>
         ],
         bottom: TabBar(
           controller: _tab,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
           labelColor: AppTheme.primary,
           unselectedLabelColor: AppTheme.darkSubtext,
           indicatorColor: AppTheme.primary,
@@ -421,7 +330,7 @@ class _ParentCommunicationScreenState extends State<ParentCommunicationScreen>
                 ),
                 const SizedBox(height: 10),
 
-                // Filter Chips
+                // Dynamic Filter Chips from teacher's real assigned classes
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   physics: const BouncingScrollPhysics(),
@@ -430,10 +339,14 @@ class _ParentCommunicationScreenState extends State<ParentCommunicationScreen>
                       _buildFilterChip('All', 'सबै (All)', isDark),
                       const SizedBox(width: 8),
                       _buildFilterChip('Unread', 'नपढेका (Unread)', isDark),
-                      const SizedBox(width: 8),
-                      _buildFilterChip('Class 10', 'कक्षा १० (Grade 10)', isDark),
-                      const SizedBox(width: 8),
-                      _buildFilterChip('Class 9', 'कक्षा ९ (Grade 9)', isDark),
+                      for (final sec in Provider.of<TeacherProvider>(context)
+                          .teacherClasses
+                          .map((c) => c.section.trim())
+                          .where((s) => s.isNotEmpty)
+                          .toSet()) ...[
+                        const SizedBox(width: 8),
+                        _buildFilterChip(sec, sec, isDark),
+                      ],
                     ],
                   ),
                 ),
@@ -1431,6 +1344,8 @@ class _ParentChatScreenState extends State<ParentChatScreen> {
   final ApiService _apiService = ApiService();
   final TextEditingController _ctrl = TextEditingController();
   final ScrollController _scroll = ScrollController();
+  final ReverbService _reverb = ReverbService();
+  Timer? _pollTimer;
 
   List<Map<String, dynamic>> _messages = [];
   bool _isLoading = true;
@@ -1450,27 +1365,70 @@ class _ParentChatScreenState extends State<ParentChatScreen> {
   void initState() {
     super.initState();
     _loadMessages();
+    _reverb.connect(
+      channel: 'chat-conversation-$_convId',
+      onMessage: _handleIncomingWsMessage,
+    );
+    _pollTimer = Timer.periodic(const Duration(seconds: 8), (_) {
+      _loadMessages(silent: true);
+    });
   }
 
-  Future<void> _loadMessages() async {
-    // 1. Load from cache
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final cachedJson = prefs.getString(_cacheKey);
-      if (cachedJson != null && mounted) {
-        final decoded = jsonDecode(cachedJson) as List;
-        setState(() {
-          _messages =
-              decoded.map((e) => Map<String, dynamic>.from(e as Map)).toList();
-        });
-      }
-    } catch (_) {}
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    _reverb.dispose();
+    _ctrl.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
 
-    // 2. Fetch fresh from API
+  void _handleIncomingWsMessage(Map<String, dynamic> payload) {
+    if (!mounted) return;
+    final incomingId = payload['id']?.toString();
+    final text = (payload['body'] ?? payload['text'] ?? payload['message'] ?? '').toString();
+    if (text.isEmpty) return;
+
+    final exists = _messages.any((m) =>
+        (incomingId != null && m['id']?.toString() == incomingId) ||
+        (m['optimistic'] == true && m['text']?.toString() == text));
+    if (exists) return;
+
+    setState(() {
+      _messages.add({
+        'id': payload['id'] ?? DateTime.now().millisecondsSinceEpoch,
+        'text': text,
+        'isMe': false,
+        'sender': payload['sender']?.toString() ?? (widget.conversation['parent_name'] ?? 'Parent'),
+        'attachment_url': payload['attachment_url']?.toString(),
+        'attachment_type': payload['attachment_type']?.toString(),
+        'attachment_name': payload['attachment_name']?.toString(),
+        'time': payload['time']?.toString() ?? DateFormat('hh:mm a').format(DateTime.now()),
+        'date': 'Today',
+      });
+    });
+    _scrollToBottom();
+  }
+
+  Future<void> _loadMessages({bool silent = false}) async {
+    if (!silent) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final cachedJson = prefs.getString(_cacheKey);
+        if (cachedJson != null && mounted) {
+          final decoded = jsonDecode(cachedJson) as List;
+          setState(() {
+            _messages =
+                decoded.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+          });
+        }
+      } catch (_) {}
+    }
+
     final res = await _apiService.getConversationMessages(_convId);
     if (!mounted) return;
 
-    if (res.success && res.data != null && res.data!.isNotEmpty) {
+    if (res.success && res.data != null) {
       final list = res.data!
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList();
@@ -1479,52 +1437,16 @@ class _ParentChatScreenState extends State<ParentChatScreen> {
         _isLoading = false;
       });
 
-      // Update cache
       try {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(_cacheKey, jsonEncode(list));
       } catch (_) {}
-    } else if (_messages.isEmpty) {
-      _loadFallbackMessages();
     }
 
     if (mounted) {
       setState(() => _isLoading = false);
-      _scrollToBottom();
+      if (!silent) _scrollToBottom();
     }
-  }
-
-  void _loadFallbackMessages() {
-    setState(() {
-      _messages = [
-        {
-          'id': 101,
-          'text': 'नमस्ते सर! आरभको पछिल्लो युनिट टेस्टको नतिजा कस्तो आयो होला?',
-          'isMe': false,
-          'sender': widget.conversation['parent_name'] ?? 'Parent',
-          'time': '02:00 PM',
-          'date': 'Today',
-        },
-        {
-          'id': 102,
-          'text':
-              'नमस्ते! आरभले युनिट टेस्टमा उत्कृष्ट प्रदर्शन गरेको छ (A+)। विशेष गरी समीकरण र ज्यामितिका प्रश्नहरूमा राम्रो बुझाइ देखिन्छ।',
-          'isMe': true,
-          'sender': 'You (Teacher)',
-          'time': '02:05 PM',
-          'date': 'Today',
-        },
-        {
-          'id': 103,
-          'text':
-              'Namaste Sir, Aarav has completed his algebra worksheet today. Thank you for continuous encouragement! 🙏',
-          'isMe': false,
-          'sender': widget.conversation['parent_name'] ?? 'Parent',
-          'time': '02:10 PM',
-          'date': 'Today',
-        },
-      ];
-    });
   }
 
   void _scrollToBottom() {
@@ -1548,6 +1470,7 @@ class _ParentChatScreenState extends State<ParentChatScreen> {
       'id': DateTime.now().millisecondsSinceEpoch,
       'text': text,
       'isMe': true,
+      'optimistic': true,
       'sender': 'You (Teacher)',
       'time': nowStr,
       'date': 'Today',
@@ -1560,36 +1483,23 @@ class _ParentChatScreenState extends State<ParentChatScreen> {
 
     _scrollToBottom();
 
+    // Send to backend (which saves to DB & broadcasts via Reverb)
+    final res = await _apiService.sendChatMessage(_convId, text);
+    if (res.success && res.data is Map && mounted) {
+      final serverMsg = Map<String, dynamic>.from(res.data as Map);
+      setState(() {
+        final idx = _messages.indexOf(newMsg);
+        if (idx != -1) {
+          _messages[idx] = serverMsg;
+        }
+      });
+    }
+
     // Cache updated thread
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_cacheKey, jsonEncode(_messages));
     } catch (_) {}
-
-    // Send to backend
-    await _apiService.sendChatMessage(_convId, text);
-
-    // Realistic auto-reply simulation after 2.5 seconds if demo
-    Future.delayed(const Duration(milliseconds: 2500), () {
-      if (!mounted) return;
-      final reply = {
-        'id': DateTime.now().millisecondsSinceEpoch,
-        'text': 'धन्यवाद सर! हजुरको सुझाव अनुसार म घरमा पनि हेरचाह गर्छु। 🙏',
-        'isMe': false,
-        'sender': widget.conversation['parent_name'] ?? 'Parent',
-        'time': DateFormat('hh:mm a').format(DateTime.now()),
-        'date': 'Today',
-      };
-      setState(() {
-        _messages.add(reply);
-      });
-      _scrollToBottom();
-      try {
-        SharedPreferences.getInstance().then((prefs) {
-          prefs.setString(_cacheKey, jsonEncode(_messages));
-        });
-      } catch (_) {}
-    });
   }
 
   Future<void> _makePhoneCall(String phone) async {

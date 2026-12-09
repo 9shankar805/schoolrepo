@@ -208,7 +208,7 @@ class _DisciplinePastoralScreenState extends State<DisciplinePastoralScreen>
     final pendingCount = (_kpis['pending_sign_off'] as int?) ?? 0;
 
     return Scaffold(
-      backgroundColor: AppTheme.lightBg,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

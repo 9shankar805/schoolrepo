@@ -22,21 +22,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   void _initNotifications(List<dynamic> raw) {
     if (raw.isNotEmpty) {
-      _notifications = raw.map((n) {
-        if (n is AppNotification) return n;
-        if (n is Map) {
-          return AppNotification(
-            title: n['title']?.toString() ?? 'Notification',
-            body: n['body']?.toString() ?? n['message']?.toString() ?? '',
-            time: n['time']?.toString() ?? n['created_at']?.toString() ?? 'Just now',
-            type: n['type']?.toString() ?? 'broadcast',
-            isRead: n['is_read'] == true,
-          );
-        }
-        return AppData.notifications.first;
+      _notifications = raw.whereType<Map>().map((n) {
+        return AppNotification(
+          title: n['title']?.toString() ?? 'Notification',
+          body: n['body']?.toString() ?? n['message']?.toString() ?? '',
+          time: n['time']?.toString() ?? n['created_at']?.toString() ?? 'Just now',
+          type: n['type']?.toString() ?? 'broadcast',
+          isRead: n['is_read'] == true,
+        );
       }).toList();
     } else {
-      _notifications = List.from(AppData.notifications);
+      _notifications = [];
     }
   }
 

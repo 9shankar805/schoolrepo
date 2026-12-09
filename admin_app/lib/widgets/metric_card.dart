@@ -23,6 +23,7 @@ class MetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return GlassContainer(
       onTap: onTap,
       borderRadius: BorderRadius.circular(20),
@@ -59,7 +60,7 @@ class MetricCard extends StatelessWidget {
             style: GoogleFonts.plusJakartaSans(
               fontSize: 22,
               fontWeight: FontWeight.w800,
-              color: AppTheme.dark,
+              color: isDark ? Colors.white : AppTheme.dark,
               letterSpacing: -0.5,
             ),
           ),
@@ -69,7 +70,7 @@ class MetricCard extends StatelessWidget {
             style: GoogleFonts.plusJakartaSans(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: AppTheme.grey,
+              color: isDark ? Colors.white70 : AppTheme.grey,
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,

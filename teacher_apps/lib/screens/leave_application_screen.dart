@@ -104,94 +104,11 @@ class _LeaveApplicationScreenState extends State<LeaveApplicationScreen> {
 
   void _loadFallbackData() {
     setState(() {
-      _academicYear = '2081/82 BS';
-      _balances = [
-        {'id': 1, 'code': 'CL', 'leave_type': 'Casual (आकस्मिक)', 'total_days': 12, 'used_days': 3, 'remaining_days': 9, 'color': '#0F4C81'},
-        {'id': 2, 'code': 'SL', 'leave_type': 'Sick (बिरामी)', 'total_days': 12, 'used_days': 2, 'remaining_days': 10, 'color': '#10B981'},
-        {'id': 3, 'code': 'FL', 'leave_type': 'Festival (पर्व)', 'total_days': 20, 'used_days': 0, 'remaining_days': 20, 'color': '#F59E0B'},
-        {'id': 4, 'code': 'AL', 'leave_type': 'Academic (शैक्षिक)', 'total_days': 6, 'used_days': 2, 'remaining_days': 4, 'color': '#8B5CF6'},
-        {'id': 5, 'code': 'ML', 'leave_type': 'Mourning (किरिया)', 'total_days': 15, 'used_days': 0, 'remaining_days': 15, 'color': '#64748B'},
-      ];
-
-      _myLeaves = [
-        {
-          'id': 101,
-          'leave_type': 'Casual Leave (आकस्मिक विदा)',
-          'leave_type_id': 1,
-          'start_date': '2026-11-05',
-          'end_date': '2026-11-06',
-          'nepali_start_date': '२०८१ कार्तिक २०',
-          'nepali_end_date': '२०८१ कार्तिक २१',
-          'total_days': 2,
-          'status': 'pending',
-          'status_label': 'प्रतिक्षारत (Pending Approval)',
-          'reason': 'Family religious ceremony & household obligations.',
-          'substitute_teacher': 'Mr. Ramesh Bhattarai (Mathematics)',
-          'contact_number': '9841234567',
-          'reviewer_notes': 'Forwarded to Principal for official sign-off.',
-          'reviewed_by': null,
-          'applied_on': '२०८१ कार्तिक १५',
-        },
-        {
-          'id': 102,
-          'leave_type': 'Sick Leave (बिरामी विदा)',
-          'leave_type_id': 2,
-          'start_date': '2026-09-25',
-          'end_date': '2026-09-26',
-          'nepali_start_date': '२०८१ असोज १०',
-          'nepali_end_date': '२०८१ असोज ११',
-          'total_days': 2,
-          'status': 'approved',
-          'status_label': 'स्वीकृत (Approved)',
-          'reason': 'Seasonal viral flu and prescribed medical bed rest.',
-          'substitute_teacher': 'Mrs. Gita Sharma (Science)',
-          'contact_number': '9841234567',
-          'reviewer_notes': 'Sanctioned with full medical allowance pay.',
-          'reviewed_by': 'Dr. Narayan Prasad (Principal)',
-          'applied_on': '२०८१ असोज ०९',
-        },
-        {
-          'id': 103,
-          'leave_type': 'Casual Leave (आकस्मिक विदा)',
-          'leave_type_id': 1,
-          'start_date': '2026-08-27',
-          'end_date': '2026-08-27',
-          'nepali_start_date': '२०८१ भदौ १२',
-          'nepali_end_date': '२०८१ भदौ १२',
-          'total_days': 1,
-          'status': 'approved',
-          'status_label': 'स्वीकृत (Approved)',
-          'reason': 'Urgent personal work at Land Revenue Office (मालपोत कार्यालय).',
-          'substitute_teacher': 'Mr. Bimal Adhikari (English)',
-          'contact_number': '9841234567',
-          'reviewer_notes': 'Class periods coordinated and approved.',
-          'reviewed_by': 'Dr. Narayan Prasad (Principal)',
-          'applied_on': '२०८१ भदौ ११',
-        },
-      ];
-
-      _leaveTypes = [
-        {'id': 1, 'name': 'Casual Leave (आकस्मिक विदा)', 'days_allowed': 12},
-        {'id': 2, 'name': 'Sick Leave (बिरामी विदा)', 'days_allowed': 12},
-        {'id': 3, 'name': 'Festival Leave (पर्व विदा)', 'days_allowed': 20},
-        {'id': 4, 'name': 'Special Academic Leave (अध्ययन/तालिम)', 'days_allowed': 6},
-        {'id': 5, 'name': 'Mourning / Kiriya Leave (किरिया विदा)', 'days_allowed': 15},
-      ];
-
-      _substitutes = [
-        {'id': 201, 'name': 'Mr. Ramesh Bhattarai', 'display': 'Mr. Ramesh Bhattarai (Mathematics)'},
-        {'id': 202, 'name': 'Mrs. Gita Sharma', 'display': 'Mrs. Gita Sharma (Science)'},
-        {'id': 203, 'name': 'Mr. Bimal Adhikari', 'display': 'Mr. Bimal Adhikari (English)'},
-        {'id': 204, 'name': 'Mrs. Sunita Thapa', 'display': 'Mrs. Sunita Thapa (Social Studies)'},
-      ];
-
-      _summary = {
-        'total_allowed': 36,
-        'total_used': 7,
-        'total_remaining': 29,
-        'pending_requests': 1,
-        'approved_requests': 2,
-      };
+      _balances = [];
+      _myLeaves = [];
+      _leaveTypes = [];
+      _substitutes = [];
+      _summary = {};
     });
   }
 
@@ -832,14 +749,14 @@ class _LeaveApplicationScreenState extends State<LeaveApplicationScreen> {
         : {'id': 1, 'name': 'Casual Leave (आकस्मिक विदा)', 'days_allowed': 12};
 
     String selectedSubstitute = _substitutes.isNotEmpty
-        ? (_substitutes.first['display'] ?? _substitutes.first['name'])
-        : 'Mr. Ramesh Bhattarai (Mathematics)';
+        ? (_substitutes.first['display'] ?? _substitutes.first['name'] ?? '')
+        : '';
 
     DateTime startDate = DateTime.now().add(const Duration(days: 1));
     DateTime endDate = DateTime.now().add(const Duration(days: 2));
 
     final reasonCtrl = TextEditingController();
-    final contactCtrl = TextEditingController(text: '9841234567');
+    final contactCtrl = TextEditingController();
     bool isSubmitting = false;
 
     showModalBottomSheet(

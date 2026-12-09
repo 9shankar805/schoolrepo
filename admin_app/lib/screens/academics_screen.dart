@@ -140,7 +140,7 @@ class _AcademicsScreenState extends State<AcademicsScreen> with SingleTickerProv
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text(
           'Academics & Timetables',
@@ -361,13 +361,15 @@ class _AcademicsScreenState extends State<AcademicsScreen> with SingleTickerProv
                     child: (() {
                       final uniqueClasses = <int, Map<String, dynamic>>{};
                       for (final c in _classes) {
-                        if (c is Map && c['id'] != null) {
-                          uniqueClasses[c['id'] as int] = Map<String, dynamic>.from(c);
+                        final cid = (c is Map ? c['id'] as num? : null)?.toInt();
+                        if (c is Map && cid != null) {
+                          uniqueClasses[cid] = Map<String, dynamic>.from(c);
                         }
                       }
-                      final items = uniqueClasses.values.map<DropdownMenuItem<int>>((c) {
+                      final items = uniqueClasses.entries.map<DropdownMenuItem<int>>((e) {
+                        final c = e.value;
                         return DropdownMenuItem<int>(
-                          value: c['id'] as int,
+                          value: e.key,
                           child: Text(
                             c['class_name'] ?? 'Class',
                             style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w600),
@@ -387,9 +389,9 @@ class _AcademicsScreenState extends State<AcademicsScreen> with SingleTickerProv
                           if (val == null) return;
                           setState(() {
                             _selectedRoutineClassId = val;
-                            final cls = _classes.firstWhere((c) => c['id'] == val, orElse: () => null);
+                            final cls = _classes.firstWhere((c) => (c['id'] as num?)?.toInt() == val, orElse: () => null);
                             final secs = (cls?['sections'] as List<dynamic>?) ?? [];
-                            _selectedRoutineSectionId = secs.isNotEmpty ? secs.first['id'] as int? : null;
+                            _selectedRoutineSectionId = secs.isNotEmpty ? (secs.first['id'] as num?)?.toInt() : null;
                           });
                           _fetchFilteredRoutines();
                         },
@@ -414,13 +416,15 @@ class _AcademicsScreenState extends State<AcademicsScreen> with SingleTickerProv
                       final rawSections = (currentClass?['sections'] as List<dynamic>?) ?? [];
                       final uniqueSections = <int, Map<String, dynamic>>{};
                       for (final s in rawSections) {
-                        if (s is Map && s['id'] != null) {
-                          uniqueSections[s['id'] as int] = Map<String, dynamic>.from(s);
+                        final sid = (s is Map ? s['id'] as num? : null)?.toInt();
+                        if (s is Map && sid != null) {
+                          uniqueSections[sid] = Map<String, dynamic>.from(s);
                         }
                       }
-                      final items = uniqueSections.values.map<DropdownMenuItem<int>>((s) {
+                      final items = uniqueSections.entries.map<DropdownMenuItem<int>>((e) {
+                        final s = e.value;
                         return DropdownMenuItem<int>(
-                          value: s['id'] as int,
+                          value: e.key,
                           child: Text(
                             s['section_name'] ?? 'Sec',
                             style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w600),
@@ -459,7 +463,7 @@ class _AcademicsScreenState extends State<AcademicsScreen> with SingleTickerProv
             itemCount: _weekdays.length,
             itemBuilder: (ctx, idx) {
               final w = _weekdays[idx];
-              final id = w['id'] as int;
+              final id = (w['id'] as num?)?.toInt() ?? 0;
               final isSelected = _selectedRoutineWeekday == id;
 
               return Padding(

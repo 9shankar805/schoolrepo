@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
+import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import '../data/app_data.dart';
 import '../widgets/common_widgets.dart';
@@ -15,8 +16,11 @@ class BehaviorScreen extends StatefulWidget {
 class _BehaviorScreenState extends State<BehaviorScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tab;
+  final ApiService _apiService = ApiService();
   final Map<String, int> _points = {};
-  int _selectedClass = 0;
+  final Map<int, int> _pointsById = {};
+  List<Map<String, dynamic>> _records = [];
+  bool _loading = true;
 
   final List<Map<String, dynamic>> _positives = [
     {'label': 'Participation', 'icon': Icons.record_voice_over_rounded, 'color': AppTheme.green, 'pts': 1},
@@ -39,16 +43,74 @@ class _BehaviorScreenState extends State<BehaviorScreen>
   @override
   void initState() {
     super.initState();
-    _tab = TabController(length: 2, vsync: this);
+    _tab = TabController(length: 3, vsync: this);
+    _loadBehavior();
+  }
+
+  Future<void> _loadBehavior() async {
+    setState(() => _loading = true);
+    final res = await _apiService.getBehaviorRecords();
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      if (res.success && res.data != null) {
+        final ptsMap = res.data!['points_by_student'];
+        if (ptsMap is Map) {
+          _pointsById.clear();
+          ptsMap.forEach((k, v) {
+            final sid = int.tryParse(k.toString());
+            final pts = v is int ? v : int.tryParse(v.toString()) ?? 0;
+            if (sid != null) _pointsById[sid] = pts;
+          });
+        }
+        final rawRecs = res.data!['records'] ?? res.data!['data'] ?? [];
+        if (rawRecs is List) {
+          _records = rawRecs.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        }
+      }
+    });
   }
 
   @override
   void dispose() { _tab.dispose(); super.dispose(); }
 
-  void _award(String student, int pts) {
-    setState(() => _points[student] = (_points[student] ?? 0) + pts);
+  Future<void> _award(String studentName, String label, int pts, List<Student> studentsList) async {
+    final match = studentsList.where((s) => s.name == studentName).toList();
+    final sid = match.isNotEmpty ? match.first.id : null;
+    if (sid == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(backgroundColor: AppTheme.red, content: Text('Student ID not found.')),
+      );
+      return;
+    }
+
+    setState(() {
+      _points[studentName] = (_points[studentName] ?? 0) + pts;
+      _pointsById[sid] = (_pointsById[sid] ?? 0) + pts;
+    });
+
+    final res = await _apiService.saveBehaviorRecord({
+      'student_id': sid,
+      'incident_type': label,
+      'points': pts,
+    });
+
+    if (!mounted) return;
+    if (!res.success) {
+      setState(() {
+        _points[studentName] = (_points[studentName] ?? 0) - pts;
+        _pointsById[sid] = (_pointsById[sid] ?? 0) - pts;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(res.message.isNotEmpty ? res.message : 'Failed to save behavior record.'),
+        backgroundColor: AppTheme.red,
+      ));
+      return;
+    }
+
+    _loadBehavior();
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text('${pts > 0 ? '+$pts' : '$pts'} points for ${student.split(' ').first}'),
+      content: Text('${pts > 0 ? '+$pts' : '$pts'} points saved for ${studentName.split(' ').first}'),
       backgroundColor: pts > 0 ? AppTheme.green : AppTheme.red,
       duration: const Duration(seconds: 1),
       behavior: SnackBarBehavior.floating,
@@ -61,7 +123,11 @@ class _BehaviorScreenState extends State<BehaviorScreen>
     final teacherProvider = Provider.of<TeacherProvider>(context);
     final studentsList = teacherProvider.studentList;
     for (final s in studentsList) {
-      _points.putIfAbsent(s.name, () => 0);
+      if (s.id != null && _pointsById.containsKey(s.id)) {
+        _points[s.name] = _pointsById[s.id]!;
+      } else {
+        _points.putIfAbsent(s.name, () => 0);
+      }
     }
 
     final sorted = studentsList.toList()
@@ -73,13 +139,23 @@ class _BehaviorScreenState extends State<BehaviorScreen>
         leading: CircleIconButton(icon: Icons.arrow_back_ios_new,
             onTap: () => Navigator.pop(context), size: 38),
         leadingWidth: 60,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: _loadBehavior,
+          ),
+        ],
         bottom: TabBar(
           controller: _tab,
           labelColor: AppTheme.primary,
           unselectedLabelColor: AppTheme.grey,
           indicatorColor: AppTheme.primary,
           indicatorSize: TabBarIndicatorSize.label,
-          tabs: const [Tab(text: 'Award Points'), Tab(text: 'Leaderboard')],
+          tabs: const [
+            Tab(text: 'Award Points'),
+            Tab(text: 'Leaderboard'),
+            Tab(text: 'History'),
+          ],
         ),
       ),
       body: TabBarView(
@@ -144,7 +220,9 @@ class _BehaviorScreenState extends State<BehaviorScreen>
                 childAspectRatio: 1.1,
                 children: _positives.map((b) => _BehaviorBtn(
                   behavior: b,
-                  onTap: _selectedStudent == null ? null : () => _award(_selectedStudent!, b['pts'] as int),
+                  onTap: _selectedStudent == null
+                      ? null
+                      : () => _award(_selectedStudent!, b['label'] as String, b['pts'] as int, studentsList),
                 )).toList(),
               ),
               const SizedBox(height: 20),
@@ -159,7 +237,9 @@ class _BehaviorScreenState extends State<BehaviorScreen>
                 childAspectRatio: 2.2,
                 children: _negatives.map((b) => _BehaviorBtn(
                   behavior: b,
-                  onTap: _selectedStudent == null ? null : () => _award(_selectedStudent!, b['pts'] as int),
+                  onTap: _selectedStudent == null
+                      ? null
+                      : () => _award(_selectedStudent!, b['label'] as String, b['pts'] as int, studentsList),
                 )).toList(),
               ),
               if (_selectedStudent == null)
@@ -187,6 +267,7 @@ class _BehaviorScreenState extends State<BehaviorScreen>
             itemBuilder: (_, i) {
               final s = sorted[i];
               final pts = _points[s.name] ?? 0;
+              final isDark = Theme.of(context).brightness == Brightness.dark;
               final color = pts > 5 ? AppTheme.green
                   : pts > 0 ? AppTheme.blue
                   : pts < 0 ? AppTheme.red : AppTheme.grey;
@@ -194,7 +275,9 @@ class _BehaviorScreenState extends State<BehaviorScreen>
                 margin: const EdgeInsets.only(bottom: 10),
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: i == 0 ? AppTheme.primary.withOpacity(0.08) : Colors.white,
+                  color: i == 0
+                      ? AppTheme.primary.withOpacity(0.08)
+                      : (isDark ? AppTheme.darkCard : Colors.white),
                   borderRadius: BorderRadius.circular(16),
                   border: i == 0 ? Border.all(color: AppTheme.primary.withOpacity(0.2)) : null,
                   boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04),
@@ -229,6 +312,85 @@ class _BehaviorScreenState extends State<BehaviorScreen>
               ).animate().fadeIn(delay: (i * 50).ms);
             },
           ),
+          // History tab
+          _loading && _records.isEmpty
+              ? const Center(child: CircularProgressIndicator())
+              : _records.isEmpty
+                  ? const Center(
+                      child: Text(
+                        'No behavior records logged yet.',
+                        style: TextStyle(fontSize: 13, color: AppTheme.grey),
+                      ),
+                    )
+                  : RefreshIndicator(
+                      onRefresh: _loadBehavior,
+                      child: ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+                        itemCount: _records.length,
+                        itemBuilder: (_, i) {
+                          final rec = _records[i];
+                          final isDark = Theme.of(context).brightness == Brightness.dark;
+                          final pts = rec['points'] is int
+                              ? rec['points'] as int
+                              : int.tryParse(rec['points']?.toString() ?? '') ?? 0;
+                          final isPos = pts >= 0;
+                          final accent = isPos ? AppTheme.green : AppTheme.red;
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: isDark ? AppTheme.darkCard : Colors.white,
+                              borderRadius: BorderRadius.circular(14),
+                              boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 6, offset: const Offset(0, 2))],
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 38,
+                                  height: 38,
+                                  decoration: BoxDecoration(
+                                    color: accent.withOpacity(0.12),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      '${isPos ? '+' : ''}$pts',
+                                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: accent),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        rec['student_name']?.toString() ?? 'Student',
+                                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+                                      ),
+                                      Text(
+                                        '${rec['incident_type'] ?? ''} • ${rec['date'] ?? ''}',
+                                        style: const TextStyle(fontSize: 11.5, color: AppTheme.grey),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (rec['id'] is int)
+                                  IconButton(
+                                    icon: const Icon(Icons.delete_outline_rounded, size: 18, color: AppTheme.grey),
+                                    onPressed: () async {
+                                      final del = await _apiService.deleteBehaviorRecord(rec['id'] as int);
+                                      if (del.success) {
+                                        _loadBehavior();
+                                      }
+                                    },
+                                  ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
         ],
       ),
     );

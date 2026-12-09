@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
+import '../services/fcm_service.dart';
 
 class AuthProvider extends ChangeNotifier {
   final ApiService _api = ApiService();
@@ -22,7 +23,8 @@ class AuthProvider extends ChangeNotifier {
   String get primaryRole => adminRole;
   List<dynamic> get allRoles => _user?['all_roles'] ?? [];
   String get schoolName => _school?['name'] ?? 'Nepal School Hub';
-  String? get userPhoto => _user?['photo'];
+  String? get userPhoto => _user?['photo_url']?.toString() ?? _user?['photo']?.toString();
+  String? get schoolLogo => _school?['logo_url']?.toString() ?? _school?['logo']?.toString();
 
   // Role & Permission Checks
   bool hasRole(String role) {
@@ -54,6 +56,7 @@ class AuthProvider extends ChangeNotifier {
       if (_user?['permissions'] != null) {
         _permissions = List<String>.from(_user!['permissions']);
       }
+      FcmService.syncToken();
       notifyListeners();
     }
   }
@@ -72,6 +75,7 @@ class AuthProvider extends ChangeNotifier {
       if (_user?['permissions'] != null) {
         _permissions = List<String>.from(_user!['permissions']);
       }
+      FcmService.syncToken();
       notifyListeners();
       return true;
     } else {
@@ -91,5 +95,26 @@ class AuthProvider extends ChangeNotifier {
   void setActiveSchool(Map<String, dynamic> school) {
     _school = school;
     notifyListeners();
+  }
+
+  Future<ApiResponse<Map<String, dynamic>>> updateProfile(Map<String, dynamic> data) async {
+    final res = await _api.updateAdminProfile(data);
+    if (res.success && res.data != null) {
+      _user = res.data;
+      notifyListeners();
+    }
+    return res;
+  }
+
+  Future<ApiResponse<dynamic>> changePassword({
+    required String currentPassword,
+    required String newPassword,
+    required String confirmPassword,
+  }) async {
+    return _api.changeAdminPassword(
+      currentPassword: currentPassword,
+      newPassword: newPassword,
+      confirmPassword: confirmPassword,
+    );
   }
 }

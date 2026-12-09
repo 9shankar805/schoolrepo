@@ -28,36 +28,29 @@ class _GradebookScreenState extends State<GradebookScreen> {
   Map<String, dynamic>? _gradebookData;
   List<Map<String, dynamic>> _students = [];
   Map<String, dynamic> _summary = {
-    'total_students': 32,
-    'class_avg_gpa': 3.52,
-    'top_gpa': 3.98,
-    'topper_name': 'Diya Maharjan',
-    'pass_rate': 96.8,
-    'distinction_count': 17,
+    'total_students': 0,
+    'class_avg_gpa': 0.0,
+    'top_gpa': 0.0,
+    'topper_name': 'N/A',
+    'pass_rate': 0.0,
+    'distinction_count': 0,
   };
   Map<String, dynamic> _distribution = {
-    'A+': 6,
-    'A': 11,
-    'B+': 8,
-    'B': 4,
-    'C+': 2,
-    'C': 1,
+    'A+': 0,
+    'A': 0,
+    'B+': 0,
+    'B': 0,
+    'C+': 0,
+    'C': 0,
     'D': 0,
     'NG': 0,
   };
 
-  final List<Map<String, String>> _examTerms = [
-    {'id': '1', 'name': 'First Term (प्रथम त्रैमासिक)'},
-    {'id': '2', 'name': 'Second Term (दोस्रो त्रैमासिक)'},
-    {'id': '3', 'name': 'Pre-Board (पूर्व-बोर्ड परीक्षा)'},
-    {'id': '4', 'name': 'Final Annual (वार्षिक परीक्षा)'},
-    {'id': '5', 'name': 'CAS Internal (निरन्तर मूल्याङ्कन)'},
-  ];
+  List<Map<String, String>> _examTerms = [];
 
   @override
   void initState() {
     super.initState();
-    _loadCachedGradebook();
     _fetchGradebook();
   }
 
@@ -103,11 +96,11 @@ class _GradebookScreenState extends State<GradebookScreen> {
         _parseGradebookResponse(res.data!);
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('cached_gradebook_data', jsonEncode(res.data));
-      } else if (_students.isEmpty) {
+      } else {
         _buildFallbackGradebook();
       }
     } catch (_) {
-      if (_students.isEmpty) _buildFallbackGradebook();
+      _buildFallbackGradebook();
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -116,6 +109,25 @@ class _GradebookScreenState extends State<GradebookScreen> {
   void _parseGradebookResponse(Map<String, dynamic> data) {
     setState(() {
       _gradebookData = data;
+      if (data['exam_options'] is List) {
+        final opts = (data['exam_options'] as List)
+            .whereType<Map>()
+            .map((e) => <String, String>{
+                  'id': e['id']?.toString() ?? '',
+                  'name': e['title']?.toString() ?? 'Examination',
+                })
+            .where((e) => e['id']!.isNotEmpty)
+            .toList();
+        if (opts.isNotEmpty) {
+          _examTerms = opts;
+        }
+      }
+      if (data['active_exam_id'] != null) {
+        _selectedExamId = data['active_exam_id'].toString();
+      }
+      if (data['active_exam_title'] != null) {
+        _selectedExamTitle = data['active_exam_title'].toString();
+      }
       if (data['summary'] is Map) {
         _summary = Map<String, dynamic>.from(data['summary'] as Map);
       }
@@ -131,6 +143,23 @@ class _GradebookScreenState extends State<GradebookScreen> {
   }
 
   void _buildFallbackGradebook() {
+    setState(() {
+      _students = [];
+      _summary = {
+        'total_students': 0,
+        'class_avg_gpa': 0.0,
+        'top_gpa': 0.0,
+        'topper_name': 'N/A',
+        'pass_rate': 0.0,
+        'distinction_count': 0,
+      };
+      _distribution = {
+        'A+': 0, 'A': 0, 'B+': 0, 'B': 0, 'C+': 0, 'C': 0, 'D': 0, 'NG': 0,
+      };
+    });
+  }
+
+  void _unusedLegacyGradebookSeed() {
     setState(() {
       _students = [
         {
@@ -739,8 +768,8 @@ class _GradebookScreenState extends State<GradebookScreen> {
 
               await _apiService.updateStudentGrade(
                 student['student_id'].toString(),
-                '1',
-                (student['percentage'] ?? 85).toDouble(),
+                _selectedExamId,
+                (student['percentage'] ?? 0).toDouble(),
                 remark: newRemark,
               );
 
@@ -897,10 +926,10 @@ class _GradebookScreenState extends State<GradebookScreen> {
     final classesList = teacherProvider.teacherClasses;
     final processedStudents = _getProcessedStudents();
 
-    final classAvgGPA = (_summary['class_avg_gpa'] ?? 3.52) as num;
-    final topGPA = (_summary['top_gpa'] ?? 3.98) as num;
-    final topperName = (_summary['topper_name'] ?? 'Diya Maharjan') as String;
-    final passRate = (_summary['pass_rate'] ?? 96.8) as num;
+    final classAvgGPA = (_summary['class_avg_gpa'] ?? 0.0) as num;
+    final topGPA = (_summary['top_gpa'] ?? 0.0) as num;
+    final topperName = (_summary['topper_name'] ?? 'N/A').toString();
+    final passRate = (_summary['pass_rate'] ?? 0.0) as num;
 
     return Scaffold(
       backgroundColor: isDark ? AppTheme.darkBg : AppTheme.lightBg,

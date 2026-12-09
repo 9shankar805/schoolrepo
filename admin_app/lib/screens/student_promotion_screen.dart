@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/user_avatar.dart';
 import '../widgets/glass_container.dart';
 import '../widgets/common_widgets.dart';
 
@@ -671,16 +672,12 @@ class _StudentPromotionScreenState extends State<StudentPromotionScreen> {
           Row(
             children: [
               // Avatar
-              CircleAvatar(
+              UserAvatar(
+                photoUrl: photoUrl,
+                fallbackPhoto: s['photo'],
+                name: s['name']?.toString() ?? s['first_name']?.toString() ?? 'S',
                 radius: 20,
-                backgroundColor: AppTheme.royalBlue.withOpacity(0.12),
-                backgroundImage: photoUrl != null ? NetworkImage(photoUrl) : null,
-                child: photoUrl == null
-                    ? Text(
-                        s['first_name'] != null ? s['first_name'][0].toUpperCase() : 'S',
-                        style: const TextStyle(fontWeight: FontWeight.w900, color: AppTheme.royalBlue, fontSize: 16),
-                      )
-                    : null,
+                fontSize: 16,
               ),
               const SizedBox(width: 12),
 

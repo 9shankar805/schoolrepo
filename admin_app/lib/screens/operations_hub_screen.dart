@@ -115,7 +115,7 @@ class _OperationsHubScreenState extends State<OperationsHubScreen> with SingleTi
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text(
           'Operations & Logistics',

@@ -113,6 +113,12 @@ class _AssignmentsScreenState extends State<AssignmentsScreen>
   }
 
   void _buildFallbackAssignments() {
+    setState(() {
+      _assignments = [];
+    });
+  }
+
+  void _unusedLegacyFallback() {
     final teacherProvider = Provider.of<TeacherProvider>(context, listen: false);
     final classesList = teacherProvider.teacherClasses;
 

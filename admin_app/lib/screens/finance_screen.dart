@@ -18,12 +18,15 @@ class _FinanceScreenState extends State<FinanceScreen>
   // Overview
   bool _isLoadingOverview = true;
   Map<String, dynamic>? _overviewData;
+  String? _overviewError;
   bool _isSendingReminder = false;
 
   // Fee Structures
   bool _isLoadingStructures = false;
   Map<String, dynamic>? _structuresData;
+  String? _structuresError;
   List<dynamic> _classes = [];
+  int? _selectedStructureClassId;
 
   // Payroll
   bool _isLoadingPayroll = false;
@@ -58,24 +61,42 @@ class _FinanceScreenState extends State<FinanceScreen>
   // ── Data fetching ────────────────────────────────────────────────────────────
 
   Future<void> _fetchOverview() async {
-    setState(() => _isLoadingOverview = true);
+    setState(() {
+      _isLoadingOverview = true;
+      _overviewError = null;
+    });
     final res = await _api.getFinanceOverview();
+    if (!mounted) return;
     setState(() {
       _isLoadingOverview = false;
-      if (res.success) _overviewData = res.data;
+      if (res.success && res.data != null) {
+        _overviewData = res.data;
+      } else {
+        _overviewError = res.message;
+      }
     });
   }
 
   Future<void> _fetchFeeStructures() async {
-    setState(() => _isLoadingStructures = true);
+    setState(() {
+      _isLoadingStructures = true;
+      _structuresError = null;
+    });
     final results = await Future.wait([
       _api.getFeeStructures(),
       _api.getStudentClasses(),
     ]);
+    if (!mounted) return;
     setState(() {
       _isLoadingStructures = false;
-      if (results[0].success) _structuresData = results[0].data as Map<String, dynamic>?;
-      if (results[1].success) _classes = results[1].data as List<dynamic>;
+      if (results[0].success) {
+        _structuresData = results[0].data as Map<String, dynamic>?;
+      } else {
+        _structuresError = results[0].message;
+      }
+      if (results[1].success && results[1].data != null) {
+        _classes = results[1].data as List<dynamic>;
+      }
     });
   }
 
@@ -115,7 +136,7 @@ class _FinanceScreenState extends State<FinanceScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text('Finance & Cash Counter',
             style: GoogleFonts.plusJakartaSans(
@@ -160,15 +181,38 @@ class _FinanceScreenState extends State<FinanceScreen>
     if (_isLoadingOverview && _overviewData == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    final summary = _overviewData?['summary'] ?? {};
-    final recent =
-        (_overviewData?['recent_payments'] as List<dynamic>?) ?? [];
+    if (_overviewError != null && _overviewData == null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.cloud_off_rounded, size: 48, color: AppTheme.textMuted),
+              const SizedBox(height: 12),
+              Text(_overviewError!, textAlign: TextAlign.center, style: const TextStyle(color: AppTheme.textMuted)),
+              const SizedBox(height: 12),
+              ElevatedButton.icon(
+                onPressed: _fetchOverview,
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('Retry'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final summary = (_overviewData?['summary'] as Map<String, dynamic>?) ?? {};
+    final recent = (_overviewData?['recent_payments'] as List<dynamic>?) ?? [];
+    final paymentMethods = (_overviewData?['payment_methods'] as List<dynamic>?) ?? [];
+    final classDues = (_overviewData?['class_dues'] as List<dynamic>?) ?? [];
 
     return RefreshIndicator(
       onRefresh: _fetchOverview,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -180,7 +224,7 @@ class _FinanceScreenState extends State<FinanceScreen>
                 borderRadius: BorderRadius.circular(22),
                 boxShadow: [
                   BoxShadow(
-                    color: AppTheme.primary.withOpacity(0.35),
+                    color: AppTheme.primary.withValues(alpha: 0.35),
                     blurRadius: 18,
                     offset: const Offset(0, 8),
                   ),
@@ -193,7 +237,7 @@ class _FinanceScreenState extends State<FinanceScreen>
                       style: TextStyle(color: Colors.white70, fontSize: 13)),
                   const SizedBox(height: 6),
                   Text(
-                    'NPR ${(summary['month_total'] ?? 0).toInt()}',
+                    'NPR ${(summary['month_total'] as num?)?.toInt() ?? 0}',
                     style: GoogleFonts.plusJakartaSans(
                         color: Colors.white,
                         fontSize: 28,
@@ -211,7 +255,7 @@ class _FinanceScreenState extends State<FinanceScreen>
                                   color: Colors.white60, fontSize: 11)),
                           const SizedBox(height: 2),
                           Text(
-                            'NPR ${(summary['today_total'] ?? 0).toInt()}',
+                            'NPR ${(summary['today_total'] as num?)?.toInt() ?? 0}',
                             style: const TextStyle(
                                 color: AppTheme.gold,
                                 fontWeight: FontWeight.bold,
@@ -227,7 +271,7 @@ class _FinanceScreenState extends State<FinanceScreen>
                                   color: Colors.white60, fontSize: 11)),
                           const SizedBox(height: 2),
                           Text(
-                            'NPR ${(summary['total_dues'] ?? 0).toInt()}',
+                            'NPR ${(summary['total_dues'] as num?)?.toInt() ?? 0}',
                             style: const TextStyle(
                                 color: Color(0xFFF87171),
                                 fontWeight: FontWeight.bold,
@@ -261,7 +305,92 @@ class _FinanceScreenState extends State<FinanceScreen>
                     padding: const EdgeInsets.symmetric(vertical: 14)),
               ),
             ),
-            const SizedBox(height: 24),
+
+            // Today's Payment Method Breakdown
+            if (paymentMethods.isNotEmpty) ...[
+              const SizedBox(height: 22),
+              Text("Today's Collection Channels",
+                  style: GoogleFonts.plusJakartaSans(
+                      fontSize: 15, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: paymentMethods.map((m) {
+                  final method = (m['method'] ?? 'Cash').toString();
+                  final amount = (m['amount'] as num?)?.toInt() ?? 0;
+                  final count = (m['count'] as num?)?.toInt() ?? 0;
+                  return Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppTheme.borderLight),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(method,
+                            style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.textMuted)),
+                        const SizedBox(height: 2),
+                        Text('NPR $amount',
+                            style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                color: AppTheme.emerald)),
+                        Text('$count receipt${count == 1 ? '' : 's'}',
+                            style: const TextStyle(fontSize: 10, color: AppTheme.textMuted)),
+                      ],
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
+
+            // Class-wise Outstanding Dues
+            if (classDues.isNotEmpty) ...[
+              const SizedBox(height: 22),
+              Text('Class-Wise Outstanding Dues',
+                  style: GoogleFonts.plusJakartaSans(
+                      fontSize: 15, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 10),
+              ...classDues.map((cd) {
+                final dues = (cd['dues'] as num?)?.toInt() ?? 0;
+                final students = (cd['students'] as num?)?.toInt() ?? 0;
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    dense: true,
+                    leading: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: AppTheme.roseLight,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(Icons.school_rounded, color: AppTheme.crimson, size: 18),
+                    ),
+                    title: Text(cd['class_name']?.toString() ?? 'Class',
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                    subtitle: Text('$students students enrolled',
+                        style: const TextStyle(fontSize: 11.5, color: AppTheme.textMuted)),
+                    trailing: Text(
+                      'NPR $dues',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13.5,
+                        color: AppTheme.crimson,
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ],
+
+            const SizedBox(height: 22),
 
             // Recent transactions
             Text('Recent Fee Transactions',
@@ -269,7 +398,17 @@ class _FinanceScreenState extends State<FinanceScreen>
                     fontSize: 16, fontWeight: FontWeight.w700)),
             const SizedBox(height: 12),
             if (recent.isEmpty)
-              const Text('No recent receipts recorded.')
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppTheme.borderLight),
+                ),
+                child: const Text('No recent receipts recorded.',
+                    style: TextStyle(color: AppTheme.textMuted, fontSize: 13)),
+              )
             else
               ...recent.map((p) => Card(
                     margin: const EdgeInsets.only(bottom: 8),
@@ -287,11 +426,11 @@ class _FinanceScreenState extends State<FinanceScreen>
                           style: const TextStyle(
                               fontWeight: FontWeight.bold, fontSize: 14)),
                       subtitle: Text(
-                          '${p['payment_method']} • ${p['created_at']}',
+                          '${p['payment_method'] ?? 'Cash'} • ${p['created_at'] ?? ''}',
                           style: const TextStyle(
                               fontSize: 12, color: AppTheme.textMuted)),
                       trailing: Text(
-                        '+ NPR ${(p['amount'] as num).toInt()}',
+                        '+ NPR ${(p['amount'] as num?)?.toInt() ?? 0}',
                         style: const TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 15,
@@ -299,7 +438,6 @@ class _FinanceScreenState extends State<FinanceScreen>
                       ),
                     ),
                   )),
-            const SizedBox(height: 30),
           ],
         ),
       ),
@@ -313,105 +451,356 @@ class _FinanceScreenState extends State<FinanceScreen>
       return const Center(child: CircularProgressIndicator());
     }
 
-    final structures =
+    if (_structuresError != null && _structuresData == null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.cloud_off_rounded, size: 48, color: AppTheme.textMuted),
+              const SizedBox(height: 12),
+              Text(_structuresError!, textAlign: TextAlign.center, style: const TextStyle(color: AppTheme.textMuted)),
+              const SizedBox(height: 12),
+              ElevatedButton.icon(
+                onPressed: _fetchFeeStructures,
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('Retry'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final allStructures =
         ((_structuresData?['data'] ?? _structuresData?['structures'])
                 as List<dynamic>?) ??
             [];
 
+    final filteredStructures = _selectedStructureClassId == null
+        ? allStructures
+        : allStructures.where((s) {
+            final cid = (s['class_id'] as num?)?.toInt();
+            return cid == null || cid == _selectedStructureClassId;
+          }).toList();
+
+    final totalAmount = filteredStructures.fold<int>(
+      0,
+      (sum, s) => sum + ((s['amount'] as num?)?.toInt() ?? 0),
+    );
+
     return Scaffold(
-      backgroundColor: AppTheme.background,
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: null,
-        backgroundColor: AppTheme.royalBlue,
-        icon: const Icon(Icons.add_rounded, color: Colors.white),
-        label: const Text('New Structure',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-        onPressed: _showCreateStructureSheet,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      floatingActionButton: Padding(
+        padding: const EdgeInsets.only(bottom: 74),
+        child: FloatingActionButton.extended(
+          heroTag: null,
+          backgroundColor: AppTheme.royalBlue,
+          icon: const Icon(Icons.add_rounded, color: Colors.white),
+          label: const Text('New Structure',
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          onPressed: () => _showStructureSheet(),
+        ),
       ),
       body: RefreshIndicator(
         onRefresh: _fetchFeeStructures,
-        child: structures.isEmpty
-            ? ListView(
-                children: [
-                  const SizedBox(height: 80),
-                  Center(
-                    child: Column(
+        child: Column(
+          children: [
+            // Class Filter Bar
+            if (_classes.isNotEmpty)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _buildClassFilterChip(null, 'All Classes (${allStructures.length})'),
+                      const SizedBox(width: 8),
+                      ..._classes.map((c) {
+                        final cid = (c['id'] as num?)?.toInt();
+                        if (cid == null) return const SizedBox.shrink();
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: _buildClassFilterChip(cid, c['class_name']?.toString() ?? 'Class'),
+                        );
+                      }),
+                    ],
+                  ),
+                ),
+              ),
+
+            // Summary Strip
+            if (filteredStructures.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: AppTheme.primaryLight,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        '${filteredStructures.length} Fee Plan${filteredStructures.length == 1 ? '' : 's'}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.royalBlue,
+                        ),
+                      ),
+                      Text(
+                        'Combined: NPR $totalAmount',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.royalBlue,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+            Expanded(
+              child: filteredStructures.isEmpty
+                  ? ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
                       children: [
-                        const Icon(Icons.request_quote_outlined,
-                            size: 56, color: AppTheme.textMuted),
-                        const SizedBox(height: 12),
-                        Text('No fee structures defined yet.',
-                            style: GoogleFonts.plusJakartaSans(
-                                color: AppTheme.textMuted, fontSize: 15)),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Tap + New Structure to create tuition, transport, or hostel fee plans.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                              fontSize: 12, color: AppTheme.textMuted),
+                        const SizedBox(height: 60),
+                        Center(
+                          child: Column(
+                            children: [
+                              const Icon(Icons.request_quote_outlined,
+                                  size: 56, color: AppTheme.textMuted),
+                              const SizedBox(height: 12),
+                              Text('No fee structures found.',
+                                  style: GoogleFonts.plusJakartaSans(
+                                      color: AppTheme.textMuted, fontSize: 15)),
+                              const SizedBox(height: 8),
+                              const Text(
+                                'Tap + New Structure to create tuition, transport, or hostel fee plans.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                    fontSize: 12, color: AppTheme.textMuted),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
-                    ),
-                  ),
-                ],
-              )
-            : ListView.builder(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
-                itemCount: structures.length,
-                itemBuilder: (ctx, idx) {
-                  final s = structures[idx];
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    child: ListTile(
-                      leading: Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: AppTheme.royalBlue.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(Icons.receipt_long_rounded,
-                            color: AppTheme.royalBlue, size: 20),
-                      ),
-                      title: Text(s['name'] ?? 'Fee Structure',
-                          style: const TextStyle(
-                              fontWeight: FontWeight.bold, fontSize: 14)),
-                      subtitle: Text(
-                        '${s['fee_type'] ?? s['type'] ?? 'General'} • ${s['class_name'] ?? 'All Classes'}',
-                        style: const TextStyle(
-                            fontSize: 12, color: AppTheme.textMuted),
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'NPR ${(s['amount'] as num?)?.toInt() ?? 0}',
-                            style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 14,
-                                color: AppTheme.emerald),
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 150),
+                      itemCount: filteredStructures.length,
+                      itemBuilder: (ctx, idx) {
+                        final s = Map<String, dynamic>.from(filteredStructures[idx] as Map);
+                        final feeType = (s['fee_type'] ?? s['category_name'] ?? s['type'] ?? 'Tuition').toString();
+                        final freq = (s['frequency_label'] ?? s['frequency'] ?? 'Monthly').toString();
+                        final className = (s['class_name'] ?? 'All Classes').toString();
+                        final appliesTo = (s['applies_to'] ?? 'all').toString();
+                        final isActive = s['is_active'] != false;
+                        final desc = s['description']?.toString();
+                        final typeColor = _feeTypeColor(feeType);
+
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(10),
+                                      decoration: BoxDecoration(
+                                        color: typeColor.withValues(alpha: 0.12),
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: Icon(_feeTypeIcon(feeType), color: typeColor, size: 20),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            s['name']?.toString() ?? 'Fee Structure',
+                                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Wrap(
+                                            spacing: 6,
+                                            runSpacing: 4,
+                                            children: [
+                                              _buildFeeBadge(feeType, typeColor),
+                                              _buildFeeBadge(className, AppTheme.royalBlue),
+                                              _buildFeeBadge(freq, AppTheme.purple),
+                                              if (appliesTo != 'all')
+                                                _buildFeeBadge(appliesTo.replaceAll('_', ' ').toUpperCase(), AppTheme.amber),
+                                              if (!isActive)
+                                                _buildFeeBadge('INACTIVE', AppTheme.crimson),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    Text(
+                                      'NPR ${(s['amount'] as num?)?.toInt() ?? 0}',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 15,
+                                        color: AppTheme.emerald,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                if (desc != null && desc.trim().isNotEmpty) ...[
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    desc,
+                                    style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                                  ),
+                                ],
+                                const Divider(height: 16),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    TextButton.icon(
+                                      style: TextButton.styleFrom(
+                                        foregroundColor: AppTheme.royalBlue,
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                        minimumSize: Size.zero,
+                                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                      icon: const Icon(Icons.edit_outlined, size: 15),
+                                      label: const Text('Edit', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                                      onPressed: () => _showStructureSheet(existing: s),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    TextButton.icon(
+                                      style: TextButton.styleFrom(
+                                        foregroundColor: AppTheme.crimson,
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                        minimumSize: Size.zero,
+                                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                      icon: const Icon(Icons.delete_outline_rounded, size: 15),
+                                      label: const Text('Delete', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                                      onPressed: () => _confirmDeleteStructure(s['id']),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
-                          const SizedBox(width: 8),
-                          IconButton(
-                            icon: const Icon(Icons.delete_rounded,
-                                size: 18, color: AppTheme.crimson),
-                            onPressed: () =>
-                                _confirmDeleteStructure(s['id']),
-                          ),
-                        ],
-                      ),
+                        );
+                      },
                     ),
-                  );
-                },
-              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  void _showCreateStructureSheet() {
-    final nameCtrl = TextEditingController();
-    final amountCtrl = TextEditingController();
-    String feeType = 'Tuition';
-    int? selectedClassId;
+  Widget _buildClassFilterChip(int? classId, String label) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isSelected = _selectedStructureClassId == classId;
+    return GestureDetector(
+      onTap: () => setState(() => _selectedStructureClassId = classId),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: isSelected ? AppTheme.royalBlue : (isDark ? AppTheme.darkCard : Colors.white),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isSelected ? AppTheme.royalBlue : (isDark ? AppTheme.darkBorder : AppTheme.borderLight),
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+            color: isSelected ? Colors.white : (isDark ? Colors.white : AppTheme.textMain),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFeeBadge(String text, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: color),
+      ),
+    );
+  }
+
+  Color _feeTypeColor(String type) {
+    switch (type.toLowerCase()) {
+      case 'transport':
+        return const Color(0xFFD97706);
+      case 'hostel':
+        return AppTheme.purple;
+      case 'exam':
+        return AppTheme.crimson;
+      case 'tuition':
+        return AppTheme.royalBlue;
+      default:
+        return AppTheme.emerald;
+    }
+  }
+
+  IconData _feeTypeIcon(String type) {
+    switch (type.toLowerCase()) {
+      case 'transport':
+        return Icons.directions_bus_rounded;
+      case 'hostel':
+        return Icons.bed_rounded;
+      case 'exam':
+        return Icons.assignment_turned_in_rounded;
+      case 'tuition':
+        return Icons.school_rounded;
+      default:
+        return Icons.receipt_long_rounded;
+    }
+  }
+
+  void _showStructureSheet({Map<String, dynamic>? existing}) {
+    final isEdit = existing != null;
+    final nameCtrl = TextEditingController(text: existing?['name']?.toString() ?? '');
+    final amountCtrl = TextEditingController(
+      text: existing?['amount'] != null ? (existing!['amount'] as num).toInt().toString() : '',
+    );
+    final descCtrl = TextEditingController(text: existing?['description']?.toString() ?? '');
+
+    final allowedTypes = ['Tuition', 'Transport', 'Hostel', 'Exam', 'Other'];
+    final existingType = existing?['fee_type']?.toString() ?? existing?['category_name']?.toString() ?? 'Tuition';
+    String feeType = allowedTypes.contains(existingType) ? existingType : 'Tuition';
+
+    const allowedFreq = ['monthly', 'once', 'quarterly', 'half_yearly', 'yearly'];
+    final existingFreq = existing?['frequency']?.toString() ?? 'monthly';
+    String frequency = allowedFreq.contains(existingFreq) ? existingFreq : 'monthly';
+
+    const allowedApplies = ['all', 'hostel', 'day_hostel'];
+    final existingApplies = existing?['applies_to']?.toString() ?? 'all';
+    String appliesTo = allowedApplies.contains(existingApplies) ? existingApplies : 'all';
+
+    int? selectedClassId = (existing?['class_id'] as num?)?.toInt();
+    bool isActive = existing?['is_active'] != false;
 
     showModalBottomSheet(
       context: context,
@@ -422,99 +811,167 @@ class _FinanceScreenState extends State<FinanceScreen>
         builder: (ctx, setS) => Padding(
           padding: EdgeInsets.fromLTRB(
               24, 16, 24, MediaQuery.of(ctx).viewInsets.bottom + 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(child: AppTheme.iosHandle()),
-              const SizedBox(height: 16),
-              Text('Create Fee Structure',
-                  style: GoogleFonts.plusJakartaSans(
-                      fontSize: 18, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 20),
-              TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(
-                    labelText: 'Structure Name',
-                    hintText: 'e.g. Annual Tuition Fee Grade 10'),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: amountCtrl,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                    labelText: 'Amount (NPR)',
-                    hintText: 'e.g. 45000'),
-              ),
-              const SizedBox(height: 14),
-              DropdownButtonFormField<String>(
-                value: feeType,
-                decoration: const InputDecoration(labelText: 'Fee Type'),
-                items: ['Tuition', 'Transport', 'Hostel', 'Exam', 'Other']
-                    .map((t) =>
-                        DropdownMenuItem(value: t, child: Text(t)))
-                    .toList(),
-                onChanged: (val) => setS(() => feeType = val!),
-              ),
-              const SizedBox(height: 14),
-              if (_classes.isNotEmpty)
-                (() {
-                  final uniqueClasses = <int, Map<String, dynamic>>{};
-                  for (final c in _classes) {
-                    if (c is Map && c['id'] != null) {
-                      uniqueClasses[c['id'] as int] = Map<String, dynamic>.from(c);
-                    }
-                  }
-                  final items = [
-                    const DropdownMenuItem<int?>(
-                        value: null, child: Text('All Classes')),
-                    ...uniqueClasses.values.map((c) => DropdownMenuItem<int?>(
-                          value: c['id'] as int?,
-                          child: Text(c['class_name'] ?? 'Class'),
-                        )),
-                  ];
-                  final safeVal = uniqueClasses.containsKey(selectedClassId) ? selectedClassId : null;
-
-                  return DropdownButtonFormField<int?>(
-                    value: safeVal,
-                    decoration: const InputDecoration(
-                        labelText: 'Applicable Class (optional)'),
-                    items: items,
-                    onChanged: (val) => setS(() => selectedClassId = val),
-                  );
-                })(),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: ElevatedButton(
-                  onPressed: () async {
-                    final name = nameCtrl.text.trim();
-                    final amount =
-                        double.tryParse(amountCtrl.text.trim()) ?? 0;
-                    if (name.isEmpty || amount <= 0) return;
-                    Navigator.pop(ctx);
-                    final res = await _api.createFeeStructure({
-                      'name': name,
-                      'amount': amount,
-                      'fee_type': feeType,
-                      if (selectedClassId != null)
-                        'class_id': selectedClassId,
-                    });
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                        content: Text(res.message),
-                        backgroundColor: res.success
-                            ? AppTheme.emerald
-                            : AppTheme.crimson,
-                      ));
-                      if (res.success) _fetchFeeStructures();
-                    }
-                  },
-                  child: const Text('Create Fee Structure'),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(child: AppTheme.iosHandle()),
+                const SizedBox(height: 16),
+                Text(isEdit ? 'Edit Fee Structure' : 'Create Fee Structure',
+                    style: GoogleFonts.plusJakartaSans(
+                        fontSize: 18, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(
+                      labelText: 'Structure Name *',
+                      hintText: 'e.g. Monthly Tuition Fee Grade 10',
+                      isDense: true),
                 ),
-              ),
-            ],
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: amountCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                            labelText: 'Amount (NPR) *',
+                            hintText: 'e.g. 4500',
+                            isDense: true),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        value: frequency,
+                        decoration: const InputDecoration(labelText: 'Frequency', isDense: true),
+                        items: const [
+                          DropdownMenuItem(value: 'monthly', child: Text('Monthly')),
+                          DropdownMenuItem(value: 'once', child: Text('One-time')),
+                          DropdownMenuItem(value: 'quarterly', child: Text('Quarterly')),
+                          DropdownMenuItem(value: 'half_yearly', child: Text('Half-Yearly')),
+                          DropdownMenuItem(value: 'yearly', child: Text('Yearly')),
+                        ],
+                        onChanged: (val) => setS(() => frequency = val ?? 'monthly'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        value: feeType,
+                        decoration: const InputDecoration(labelText: 'Fee Type', isDense: true),
+                        items: allowedTypes
+                            .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                            .toList(),
+                        onChanged: (val) => setS(() => feeType = val ?? 'Tuition'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        value: appliesTo,
+                        decoration: const InputDecoration(labelText: 'Applies To', isDense: true),
+                        items: const [
+                          DropdownMenuItem(value: 'all', child: Text('All Students')),
+                          DropdownMenuItem(value: 'hostel', child: Text('Hostel Boarders')),
+                          DropdownMenuItem(value: 'day_hostel', child: Text('Day Hostel')),
+                        ],
+                        onChanged: (val) => setS(() => appliesTo = val ?? 'all'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (_classes.isNotEmpty)
+                  (() {
+                    final uniqueClasses = <int, Map<String, dynamic>>{};
+                    for (final c in _classes) {
+                      if (c is Map && c['id'] != null) {
+                        uniqueClasses[(c['id'] as num).toInt()] = Map<String, dynamic>.from(c);
+                      }
+                    }
+                    final items = [
+                      const DropdownMenuItem<int?>(
+                          value: null, child: Text('All Classes')),
+                      ...uniqueClasses.values.map((c) => DropdownMenuItem<int?>(
+                            value: (c['id'] as num?)?.toInt(),
+                            child: Text(c['class_name']?.toString() ?? 'Class'),
+                          )),
+                    ];
+                    final safeVal = uniqueClasses.containsKey(selectedClassId) ? selectedClassId : null;
+
+                    return DropdownButtonFormField<int?>(
+                      value: safeVal,
+                      decoration: const InputDecoration(
+                          labelText: 'Applicable Class (optional)', isDense: true),
+                      items: items,
+                      onChanged: (val) => setS(() => selectedClassId = val),
+                    );
+                  })(),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: descCtrl,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                      labelText: 'Description / Notes (optional)',
+                      isDense: true),
+                ),
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Active Fee Structure', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                  value: isActive,
+                  onChanged: (v) => setS(() => isActive = v),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  height: 50,
+                  child: ElevatedButton(
+                    onPressed: () async {
+                      final name = nameCtrl.text.trim();
+                      final amount = double.tryParse(amountCtrl.text.trim()) ?? 0;
+                      if (name.isEmpty || amount <= 0) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Please enter a valid name and amount.')),
+                        );
+                        return;
+                      }
+                      Navigator.pop(ctx);
+                      final payload = <String, dynamic>{
+                        'name': name,
+                        'amount': amount,
+                        'fee_type': feeType,
+                        'frequency': frequency,
+                        'applies_to': appliesTo,
+                        'class_id': selectedClassId,
+                        'description': descCtrl.text.trim(),
+                        'is_active': isActive,
+                      };
+                      final res = isEdit
+                          ? await _api.updateFeeStructure((existing['id'] as num).toInt(), payload)
+                          : await _api.createFeeStructure(payload);
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                          content: Text(res.message),
+                          backgroundColor: res.success
+                              ? AppTheme.emerald
+                              : AppTheme.crimson,
+                        ));
+                        if (res.success) _fetchFeeStructures();
+                      }
+                    },
+                    child: Text(isEdit ? 'Save Changes' : 'Create Fee Structure'),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -567,7 +1024,7 @@ class _FinanceScreenState extends State<FinanceScreen>
     return RefreshIndicator(
       onRefresh: _fetchPayroll,
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
         children: [
           // Month / Year selector
           Row(
@@ -748,10 +1205,10 @@ class _FinanceScreenState extends State<FinanceScreen>
                         children: [
                           Text(
                             'NPR ${(slip['net_salary'] ?? slip['amount'] ?? 0).toInt()}',
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 14,
-                                color: AppTheme.textMain),
+                                color: context.textMainColor),
                           ),
                           const SizedBox(height: 4),
                           if (isPaid)

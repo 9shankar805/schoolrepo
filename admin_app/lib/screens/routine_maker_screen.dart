@@ -24,6 +24,7 @@ class _RoutineMakerScreenState extends State<RoutineMakerScreen> {
 
   bool _isLoading = true;
   bool _isSaving = false;
+  bool _isMatrixView = true;
 
   TimetableViewMode _viewMode = TimetableViewMode.classRoutine;
 
@@ -42,6 +43,8 @@ class _RoutineMakerScreenState extends State<RoutineMakerScreen> {
   // Routines data
   List<dynamic> _routines = [];
   Map<String, dynamic>? _teacherTimetableData;
+  final List<Map<String, dynamic>> _customMatrixPeriods = [];
+  bool _hasCustomMatrixColumns = false;
 
   static const List<Map<String, dynamic>> _weekdays = [
     {'id': 1, 'name': 'Monday', 'short': 'Mon'},
@@ -108,6 +111,17 @@ class _RoutineMakerScreenState extends State<RoutineMakerScreen> {
 
   Future<void> _fetchRoutines() async {
     if (_viewMode == TimetableViewMode.classRoutine) {
+      if (_isMatrixView) {
+        final activeDay = _selectedWeekday ?? 7; // Default Sunday in Master Matrix
+        final res = await _api.getRoutines(weekday: activeDay);
+        if (res.success && res.data != null) {
+          setState(() => _routines = res.data!);
+        } else {
+          setState(() => _routines = []);
+        }
+        return;
+      }
+
       if (_selectedClassId == null || _selectedSectionId == null) {
         setState(() => _routines = []);
         return;
@@ -179,10 +193,11 @@ class _RoutineMakerScreenState extends State<RoutineMakerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: isDark ? AppTheme.darkCard : Colors.white,
         elevation: 0,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -192,12 +207,12 @@ class _RoutineMakerScreenState extends State<RoutineMakerScreen> {
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 17,
                 fontWeight: FontWeight.w800,
-                color: AppTheme.dark,
+                color: isDark ? Colors.white : AppTheme.dark,
               ),
             ),
             Text(
               _viewMode == TimetableViewMode.classRoutine
-                  ? 'Manage bell schedules & period allocations'
+                  ? 'Master timetable matrix & period allocations'
                   : 'Faculty workload & weekly teaching schedules',
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 11,
@@ -209,7 +224,18 @@ class _RoutineMakerScreenState extends State<RoutineMakerScreen> {
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh_rounded, color: AppTheme.dark),
+            icon: Icon(
+              _isMatrixView ? Icons.view_agenda_rounded : Icons.grid_on_rounded,
+              color: AppTheme.primary,
+            ),
+            tooltip: _isMatrixView ? 'Switch to Timeline List' : 'Switch to Master Matrix',
+            onPressed: () {
+              setState(() => _isMatrixView = !_isMatrixView);
+              _fetchRoutines();
+            },
+          ),
+          IconButton(
+            icon: Icon(Icons.refresh_rounded, color: isDark ? Colors.white : AppTheme.dark),
             tooltip: 'Refresh',
             onPressed: () async {
               setState(() => _isLoading = true);
@@ -218,7 +244,7 @@ class _RoutineMakerScreenState extends State<RoutineMakerScreen> {
             },
           ),
           PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert_rounded, color: AppTheme.dark),
+            icon: Icon(Icons.more_vert_rounded, color: isDark ? Colors.white : AppTheme.dark),
             onSelected: (val) {
               if (val == 'generator') {
                 _showBellScheduleGeneratorModal();
@@ -261,9 +287,13 @@ class _RoutineMakerScreenState extends State<RoutineMakerScreen> {
                 // 2. Weekday Pill Filter
                 _buildWeekdayFilterBar(),
 
-                // 3. Main Routine Slots List / Timeline
+                // 3. Master Timetable Matrix or Timeline List
                 Expanded(
-                  child: _routines.isEmpty ? _buildEmptyState() : _buildRoutineTimeline(),
+                  child: (_isMatrixView && _viewMode == TimetableViewMode.classRoutine && _classes.isNotEmpty)
+                      ? _buildMasterMatrixView()
+                      : (_routines.isEmpty
+                          ? _buildEmptyState()
+                          : (_isMatrixView ? _buildMasterMatrixView() : _buildRoutineTimeline())),
                 ),
               ],
             ),
@@ -290,11 +320,12 @@ class _RoutineMakerScreenState extends State<RoutineMakerScreen> {
   // 1. Header & Controls
   // ---------------------------------------------------------------------------
   Widget _buildControlHeader() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: AppTheme.borderLight)),
+        color: isDark ? AppTheme.darkCard : Colors.white,
+        border: Border(bottom: BorderSide(color: isDark ? AppTheme.darkBorder : AppTheme.borderLight)),
       ),
       child: Column(
         children: [
@@ -416,10 +447,9 @@ class _RoutineMakerScreenState extends State<RoutineMakerScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 12),
-
-          // Dropdowns depending on Mode
-          if (_viewMode == TimetableViewMode.classRoutine)
+          // Dropdowns depending on Mode (hidden in Master Matrix view since all classes & sections are shown as rows)
+          if (_viewMode == TimetableViewMode.classRoutine && !_isMatrixView) ...[
+            const SizedBox(height: 12),
             Row(
               children: [
                 // Class Selector
@@ -530,8 +560,9 @@ class _RoutineMakerScreenState extends State<RoutineMakerScreen> {
                   ),
                 ),
               ],
-            )
-          else
+            ),
+          ] else if (_viewMode == TimetableViewMode.teacherRoutine) ...[
+            const SizedBox(height: 12),
             // Teacher Selector
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -584,6 +615,7 @@ class _RoutineMakerScreenState extends State<RoutineMakerScreen> {
                 );
               })(),
             ),
+          ],
         ],
       ),
     );
@@ -655,7 +687,830 @@ class _RoutineMakerScreenState extends State<RoutineMakerScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // 3. Main Routine Timeline
+  // 3A. Master Timetable Matrix View (Class & Section x Period Columns)
+  // ---------------------------------------------------------------------------
+  Widget _buildMasterMatrixView() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    const double headerHeight = 54;
+    const double rowHeight = 76;
+    const double leftColWidth = 148;
+    const double periodColWidth = 132;
+    const Color navyHeader = Color(0xFF0F172A);
+    const Color breakHeader = Color(0xFFD97706);
+
+    final activeDay = _selectedWeekday ?? 7;
+
+    // Collect distinct sorted time slots across loaded routines, or fallback standard schedule
+    final Map<String, Map<String, dynamic>> slotMap = {};
+    for (final r in _routines) {
+      final st = (r['start_time'] ?? '00:00').toString();
+      final et = (r['end_time'] ?? '00:00').toString();
+      final subj = (r['subject_name'] ?? '').toString().toLowerCase();
+      final isBreak = r['is_break'] == true || subj.contains('tiffin') || subj.contains('break');
+      final key = '$st|$et';
+      slotMap.putIfAbsent(key, () => {'start': st, 'end': et, 'is_break': isBreak});
+    }
+
+    if (_hasCustomMatrixColumns && _customMatrixPeriods.isNotEmpty) {
+      for (final cp in _customMatrixPeriods) {
+        final key = '${cp['start']}|${cp['end']}';
+        slotMap[key] = Map<String, dynamic>.from(cp);
+      }
+    } else {
+      if (slotMap.isEmpty) {
+        for (final def in [
+          {'start': '09:00', 'end': '09:45', 'is_break': false},
+          {'start': '09:45', 'end': '10:30', 'is_break': false},
+          {'start': '10:30', 'end': '11:15', 'is_break': false},
+          {'start': '11:15', 'end': '11:45', 'is_break': true},
+          {'start': '11:45', 'end': '12:30', 'is_break': false},
+          {'start': '12:30', 'end': '13:15', 'is_break': false},
+        ]) {
+          slotMap['${def['start']}|${def['end']}'] = Map<String, dynamic>.from(def);
+        }
+      }
+
+      for (final cp in _customMatrixPeriods) {
+        final key = '${cp['start']}|${cp['end']}';
+        slotMap.putIfAbsent(key, () => Map<String, dynamic>.from(cp));
+      }
+    }
+
+    final List<Map<String, dynamic>> periods = slotMap.values.toList()
+      ..sort((a, b) => (a['start'] as String).compareTo(b['start'] as String));
+
+    // Build Class & Section rows (in Class Routine mode) or Day rows (in Teacher mode)
+    final bool isClassMode = _viewMode == TimetableViewMode.classRoutine;
+    final List<Map<String, dynamic>> rows = [];
+
+    if (isClassMode) {
+      for (final c in _classes) {
+        final classId = (c['id'] as num?)?.toInt();
+        final className = (c['class_name'] ?? c['name'] ?? 'Class').toString();
+        final sections = (c['sections'] as List<dynamic>?) ?? [];
+        if (sections.isEmpty) {
+          rows.add({
+            'class_id': classId,
+            'section_id': null,
+            'class_name': className,
+            'section_name': '',
+            'key': '$classId|0',
+          });
+        } else {
+          for (final s in sections) {
+            final secId = (s['id'] as num?)?.toInt();
+            final secName = (s['section_name'] ?? s['name'] ?? '').toString();
+            rows.add({
+              'class_id': classId,
+              'section_id': secId,
+              'class_name': className,
+              'section_name': secName,
+              'key': '$classId|$secId',
+            });
+          }
+        }
+      }
+    } else {
+      final hasSat = _routines.any((r) => (r['weekday'] as int?) == 6);
+      for (final dayNum in [7, 1, 2, 3, 4, 5, if (hasSat) 6]) {
+        final dayMeta = _weekdays.firstWhere(
+          (w) => w['id'] == dayNum,
+          orElse: () => {'short': 'D$dayNum', 'name': 'Day $dayNum'},
+        );
+        rows.add({
+          'weekday': dayNum,
+          'class_name': dayMeta['name'],
+          'section_name': '',
+          'key': '$dayNum',
+        });
+      }
+    }
+
+    // Lookup cell -> routine slot
+    final Map<String, dynamic> cellLookup = {};
+    for (final r in _routines) {
+      final st = (r['start_time'] ?? '00:00').toString();
+      final et = (r['end_time'] ?? '00:00').toString();
+      if (isClassMode) {
+        final cid = (r['class_id'] as num?)?.toInt() ?? 0;
+        final sid = (r['section_id'] as num?)?.toInt() ?? 0;
+        cellLookup['$cid|$sid|$st|$et'] = r;
+      } else {
+        final w = (r['weekday'] as int?) ?? 1;
+        cellLookup['$w|$st|$et'] = r;
+      }
+    }
+
+    // Label period numbers (excluding breaks or sequential)
+    int periodCounter = 0;
+    final List<String> periodLabels = periods.map((p) {
+      if (p['is_break'] == true) return 'TIFFIN';
+      periodCounter++;
+      return 'PERIOD $periodCounter';
+    }).toList();
+
+    return RefreshIndicator(
+      onRefresh: _fetchRoutines,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
+        child: Container(
+          decoration: BoxDecoration(
+            color: isDark ? AppTheme.darkCard : Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: isDark ? AppTheme.darkBorder : const Color(0xFFE2E8F0)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
+                blurRadius: 14,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Pinned Left Column: CLASS & SECTION
+              SizedBox(
+                width: leftColWidth,
+                child: Column(
+                  children: [
+                    Container(
+                      height: headerHeight,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      alignment: Alignment.centerLeft,
+                      decoration: BoxDecoration(
+                        color: navyHeader,
+                        border: Border(
+                          right: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+                          bottom: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+                        ),
+                      ),
+                      child: Text(
+                        isClassMode ? 'CLASS & SECTION' : 'WEEKDAY',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                    ),
+                    ...rows.map((row) {
+                      final clsName = row['class_name'].toString();
+                      final secName = row['section_name'].toString();
+                      return Container(
+                        height: rowHeight,
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        alignment: Alignment.centerLeft,
+                        decoration: BoxDecoration(
+                          color: isDark ? AppTheme.darkCard : Colors.white,
+                          border: Border(
+                            right: BorderSide(color: isDark ? AppTheme.darkBorder : const Color(0xFFE2E8F0)),
+                            bottom: BorderSide(color: isDark ? AppTheme.darkBorder : const Color(0xFFE2E8F0)),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                clsName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: isDark ? Colors.white : const Color(0xFF1E293B),
+                                ),
+                              ),
+                            ),
+                            if (secName.isNotEmpty) ...[
+                              const SizedBox(width: 4),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: isDark
+                                      ? AppTheme.primary.withValues(alpha: 0.22)
+                                      : const Color(0xFFEEF2FF),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  'Sec $secName',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: isDark ? const Color(0xFFA5B4FC) : const Color(0xFF4F46E5),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+              ),
+
+              // Horizontally Scrollable Period Columns
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Period Header Row
+                      Row(
+                        children: [
+                          ...List.generate(periods.length, (pIdx) {
+                            final p = periods[pIdx];
+                            final isBreak = p['is_break'] == true;
+                            return InkWell(
+                              onTap: isClassMode ? () => _showMatrixColumnOptions(periods, pIdx) : null,
+                              child: Container(
+                                width: periodColWidth,
+                                height: headerHeight,
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: isBreak ? breakHeader : navyHeader,
+                                  border: Border(
+                                    right: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+                                    bottom: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+                                  ),
+                                ),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        if (isBreak) ...[
+                                          const Icon(Icons.free_breakfast_rounded, size: 12, color: Colors.white),
+                                          const SizedBox(width: 4),
+                                        ],
+                                        Text(
+                                          periodLabels[pIdx],
+                                          style: GoogleFonts.plusJakartaSans(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w800,
+                                            color: Colors.white,
+                                            letterSpacing: 0.4,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${p['start']}–${p['end']}',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color: Colors.white.withValues(alpha: 0.8),
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          }),
+                          if (isClassMode)
+                            InkWell(
+                              onTap: () => _showAddMatrixPeriodModal(periods, periodCounter + 1),
+                              child: Container(
+                                width: 110,
+                                height: headerHeight,
+                                decoration: BoxDecoration(
+                                  color: navyHeader,
+                                  border: Border(
+                                    bottom: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+                                  ),
+                                ),
+                                child: const Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(Icons.add_circle_outline_rounded, size: 15, color: Colors.white),
+                                    SizedBox(width: 5),
+                                    Text(
+                                      'Period',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+
+                      // Matrix Body Rows
+                      ...rows.map((row) {
+                        return Row(
+                          children: periods.map((p) {
+                            final st = p['start'] as String;
+                            final et = p['end'] as String;
+                            final isBreak = p['is_break'] == true;
+                            final slot = cellLookup['${row['key']}|$st|$et'];
+
+                            if (isBreak && slot == null) {
+                              return Container(
+                                width: periodColWidth,
+                                height: rowHeight,
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                                decoration: BoxDecoration(
+                                  color: isDark
+                                      ? breakHeader.withValues(alpha: 0.08)
+                                      : const Color(0xFFFFFBEB),
+                                  border: Border(
+                                    right: BorderSide(color: isDark ? AppTheme.darkBorder : const Color(0xFFE2E8F0)),
+                                    bottom: BorderSide(color: isDark ? AppTheme.darkBorder : const Color(0xFFE2E8F0)),
+                                  ),
+                                ),
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: isDark ? AppTheme.darkCard : Colors.white,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: breakHeader.withValues(alpha: 0.35),
+                                    ),
+                                  ),
+                                  child: const Center(
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(Icons.free_breakfast_rounded, size: 13, color: breakHeader),
+                                        SizedBox(width: 4),
+                                        Text(
+                                          'Tiffin Break',
+                                          style: TextStyle(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: breakHeader,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }
+
+                            if (slot == null) {
+                              return Container(
+                                width: periodColWidth,
+                                height: rowHeight,
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                                decoration: BoxDecoration(
+                                  color: isDark ? AppTheme.darkCard : Colors.white,
+                                  border: Border(
+                                    right: BorderSide(color: isDark ? AppTheme.darkBorder : const Color(0xFFE2E8F0)),
+                                    bottom: BorderSide(color: isDark ? AppTheme.darkBorder : const Color(0xFFE2E8F0)),
+                                  ),
+                                ),
+                                child: isClassMode
+                                    ? InkWell(
+                                        onTap: () {
+                                          setState(() {
+                                            _selectedClassId = row['class_id'] as int?;
+                                            _selectedSectionId = row['section_id'] as int?;
+                                          });
+                                          _showAddEditSlotModal(
+                                            prefillWeekday: activeDay,
+                                            prefillStartTime: st,
+                                            prefillEndTime: et,
+                                            isMatrixCell: true,
+                                          );
+                                        },
+                                        borderRadius: BorderRadius.circular(10),
+                                        child: Container(
+                                          decoration: BoxDecoration(
+                                            color: isDark ? AppTheme.darkSurface : Colors.white,
+                                            borderRadius: BorderRadius.circular(10),
+                                            border: Border.all(
+                                              color: isDark ? AppTheme.darkBorder : const Color(0xFFE2E8F0),
+                                            ),
+                                          ),
+                                          child: const Center(
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(Icons.add_rounded, size: 13, color: AppTheme.textMuted),
+                                                SizedBox(width: 3),
+                                                Text(
+                                                  'Assign',
+                                                  style: TextStyle(
+                                                    fontSize: 11,
+                                                    color: AppTheme.textMuted,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      )
+                                    : const Center(
+                                        child: Text('Free', style: TextStyle(fontSize: 11, color: AppTheme.textMuted)),
+                                      ),
+                              );
+                            }
+
+                            final subject = (slot['subject_name'] ?? 'Subject').toString();
+                            final subLabel = isClassMode
+                                ? (slot['teacher_name'] ?? 'TBA').toString()
+                                : '${slot['class_name'] ?? ''} ${slot['section_name'] ?? ''}'.trim();
+                            final room = (slot['room'] ?? '').toString();
+
+                            return Container(
+                              width: periodColWidth,
+                              height: rowHeight,
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                              decoration: BoxDecoration(
+                                color: isDark ? AppTheme.darkCard : Colors.white,
+                                border: Border(
+                                  right: BorderSide(color: isDark ? AppTheme.darkBorder : const Color(0xFFE2E8F0)),
+                                  bottom: BorderSide(color: isDark ? AppTheme.darkBorder : const Color(0xFFE2E8F0)),
+                                ),
+                              ),
+                              child: InkWell(
+                                onTap: isClassMode
+                                    ? () {
+                                        setState(() {
+                                          _selectedClassId = row['class_id'] as int?;
+                                          _selectedSectionId = row['section_id'] as int?;
+                                        });
+                                        _showAddEditSlotModal(slot: slot, isMatrixCell: true);
+                                      }
+                                    : null,
+                                borderRadius: BorderRadius.circular(8),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      subject,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Row(
+                                      children: [
+                                        Icon(Icons.person_outline_rounded, size: 12, color: AppTheme.primary),
+                                        const SizedBox(width: 4),
+                                        Expanded(
+                                          child: Text(
+                                            subLabel.isEmpty ? 'TBA' : subLabel,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w500,
+                                              color: isDark ? Colors.white70 : const Color(0xFF64748B),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    if (room.isNotEmpty) ...[
+                                      const SizedBox(height: 2),
+                                      Row(
+                                        children: [
+                                          Icon(
+                                            Icons.meeting_room_outlined,
+                                            size: 11.5,
+                                            color: isDark ? Colors.white54 : const Color(0xFF94A3B8),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Expanded(
+                                            child: Text(
+                                              room,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.w500,
+                                                color: isDark ? Colors.white54 : const Color(0xFF94A3B8),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        );
+                      }),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _addMinutes(String hhmm, int mins) {
+    final parts = hhmm.split(':');
+    final h = int.tryParse(parts.isNotEmpty ? parts[0] : '9') ?? 9;
+    final m = int.tryParse(parts.length > 1 ? parts[1] : '0') ?? 0;
+    final total = h * 60 + m + mins;
+    final nh = (total ~/ 60) % 24;
+    final nm = total % 60;
+    return '${nh.toString().padLeft(2, '0')}:${nm.toString().padLeft(2, '0')}';
+  }
+
+  void _insertMatrixPeriodAt(List<Map<String, dynamic>> currentPeriods, int insertIndex, {bool isBreak = false, int durationMins = 45}) {
+    final base = currentPeriods.map((e) => Map<String, dynamic>.from(e)).toList();
+    String newStart;
+    if (insertIndex <= 0) {
+      newStart = base.isNotEmpty ? _addMinutes(base.first['start'].toString(), -durationMins) : '08:15';
+    } else if (insertIndex >= base.length) {
+      newStart = base.isNotEmpty ? base.last['end'].toString() : '13:15';
+    } else {
+      newStart = base[insertIndex - 1]['end'].toString();
+      // Shift subsequent columns forward so there is no overlap
+      for (int i = insertIndex; i < base.length; i++) {
+        base[i]['start'] = _addMinutes(base[i]['start'].toString(), durationMins);
+        base[i]['end'] = _addMinutes(base[i]['end'].toString(), durationMins);
+      }
+    }
+    base.insert(insertIndex.clamp(0, base.length), {
+      'start': newStart,
+      'end': _addMinutes(newStart, durationMins),
+      'is_break': isBreak,
+    });
+    setState(() {
+      _hasCustomMatrixColumns = true;
+      _customMatrixPeriods
+        ..clear()
+        ..addAll(base);
+    });
+  }
+
+  void _showMatrixColumnOptions(List<Map<String, dynamic>> currentPeriods, int pIdx) {
+    final col = currentPeriods[pIdx];
+    final stCtrl = TextEditingController(text: col['start'].toString());
+    final etCtrl = TextEditingController(text: col['end'].toString());
+    bool isBreak = col['is_break'] == true;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => SafeArea(
+          top: false,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(18, 16, 18, MediaQuery.viewInsetsOf(ctx).bottom + 18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Column ${pIdx + 1} (${col['start']}–${col['end']})',
+                  style: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.arrow_back_rounded, size: 15),
+                        label: const Text('Insert Before', style: TextStyle(fontSize: 12)),
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _insertMatrixPeriodAt(currentPeriods, pIdx);
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.arrow_forward_rounded, size: 15),
+                        label: const Text('Insert After', style: TextStyle(fontSize: 12)),
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _insertMatrixPeriodAt(currentPeriods, pIdx + 1);
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: stCtrl,
+                        decoration: const InputDecoration(labelText: 'Start (HH:MM)'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: etCtrl,
+                        decoration: const InputDecoration(labelText: 'End (HH:MM)'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Tiffin / Break Column', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                  value: isBreak,
+                  activeColor: const Color(0xFFD97706),
+                  onChanged: (v) => setS(() => isBreak = v),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    if (currentPeriods.length > 1)
+                      TextButton.icon(
+                        style: TextButton.styleFrom(foregroundColor: AppTheme.crimson),
+                        icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                        label: const Text('Remove'),
+                        onPressed: () {
+                          final updated = currentPeriods.map((e) => Map<String, dynamic>.from(e)).toList()
+                            ..removeAt(pIdx);
+                          setState(() {
+                            _hasCustomMatrixColumns = true;
+                            _customMatrixPeriods
+                              ..clear()
+                              ..addAll(updated);
+                          });
+                          Navigator.pop(ctx);
+                        },
+                      ),
+                    const Spacer(),
+                    ElevatedButton(
+                      onPressed: () {
+                        final updated = currentPeriods.map((e) => Map<String, dynamic>.from(e)).toList();
+                        updated[pIdx]['start'] = stCtrl.text.trim();
+                        updated[pIdx]['end'] = etCtrl.text.trim();
+                        updated[pIdx]['is_break'] = isBreak;
+                        setState(() {
+                          _hasCustomMatrixColumns = true;
+                          _customMatrixPeriods
+                            ..clear()
+                            ..addAll(updated);
+                        });
+                        Navigator.pop(ctx);
+                      },
+                      child: const Text('Update Column'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showAddMatrixPeriodModal(List<Map<String, dynamic>> currentPeriods, int nextPeriodNum) {
+    final breakIdx = currentPeriods.indexWhere((p) => p['is_break'] == true);
+    String placement = 'after_last'; // 'before_tiffin' | 'after_last'
+
+    final lastEnd = currentPeriods.isNotEmpty
+        ? (currentPeriods.last['end']?.toString() ?? '13:15')
+        : '13:15';
+    final startCtrl = TextEditingController(text: lastEnd);
+    final endCtrl = TextEditingController(text: _addMinutes(lastEnd, 45));
+    bool isBreak = false;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => AlertDialog(
+          title: Text('Add Period $nextPeriodNum Column'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (breakIdx >= 0) ...[
+                const Text('Placement', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.textMuted)),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ChoiceChip(
+                        label: const Text('Before Tiffin', style: TextStyle(fontSize: 11.5)),
+                        selected: placement == 'before_tiffin',
+                        onSelected: (_) {
+                          final prevEnd = breakIdx > 0
+                              ? currentPeriods[breakIdx - 1]['end'].toString()
+                              : _addMinutes(currentPeriods[breakIdx]['start'].toString(), -45);
+                          setS(() {
+                            placement = 'before_tiffin';
+                            startCtrl.text = prevEnd;
+                            endCtrl.text = _addMinutes(prevEnd, 45);
+                          });
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: ChoiceChip(
+                        label: const Text('After Last', style: TextStyle(fontSize: 11.5)),
+                        selected: placement == 'after_last',
+                        onSelected: (_) {
+                          setS(() {
+                            placement = 'after_last';
+                            startCtrl.text = lastEnd;
+                            endCtrl.text = _addMinutes(lastEnd, 45);
+                          });
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+              ],
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: startCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Start (HH:MM)',
+                        hintText: '13:15',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      controller: endCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'End (HH:MM)',
+                        hintText: '14:00',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Tiffin / Break Column', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                value: isBreak,
+                activeColor: const Color(0xFFD97706),
+                onChanged: (v) => setS(() => isBreak = v),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            ElevatedButton.icon(
+              icon: const Icon(Icons.add_rounded, size: 16),
+              label: Text('Add Period $nextPeriodNum'),
+              onPressed: () {
+                if (placement == 'before_tiffin' && breakIdx >= 0) {
+                  Navigator.pop(ctx);
+                  _insertMatrixPeriodAt(currentPeriods, breakIdx, isBreak: isBreak);
+                  return;
+                }
+                final st = startCtrl.text.trim();
+                final et = endCtrl.text.trim();
+                if (st.isEmpty || et.isEmpty) return;
+                final updated = currentPeriods.map((e) => Map<String, dynamic>.from(e)).toList()
+                  ..add({
+                    'start': st,
+                    'end': et,
+                    'is_break': isBreak,
+                  });
+                setState(() {
+                  _hasCustomMatrixColumns = true;
+                  _customMatrixPeriods
+                    ..clear()
+                    ..addAll(updated);
+                });
+                Navigator.pop(ctx);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 3B. Main Routine Timeline
   // ---------------------------------------------------------------------------
   Widget _buildRoutineTimeline() {
     // Group routines by weekday for clean presentation
@@ -1031,7 +1886,7 @@ class _RoutineMakerScreenState extends State<RoutineMakerScreen> {
   // ---------------------------------------------------------------------------
   // 5. Add / Edit Slot Bottom Sheet Modal
   // ---------------------------------------------------------------------------
-  void _showAddEditSlotModal({dynamic slot, int? prefillWeekday}) {
+  void _showAddEditSlotModal({dynamic slot, int? prefillWeekday, String? prefillStartTime, String? prefillEndTime, bool isMatrixCell = false}) {
     final isEdit = slot != null;
     final slotId = isEdit ? (slot['id'] as int) : null;
 
@@ -1039,8 +1894,8 @@ class _RoutineMakerScreenState extends State<RoutineMakerScreen> {
         ? (slot['weekday'] as int? ?? 1)
         : (prefillWeekday ?? (_selectedWeekday ?? 1));
 
-    String startTimeStr = slot != null ? (slot['start_time'] ?? '09:00') : '09:00';
-    String endTimeStr = slot != null ? (slot['end_time'] ?? '09:45') : '09:45';
+    String startTimeStr = slot != null ? (slot['start_time'] ?? '09:00') : (prefillStartTime ?? '09:00');
+    String endTimeStr = slot != null ? (slot['end_time'] ?? '09:45') : (prefillEndTime ?? '09:45');
 
     final courses = _getCoursesForSelectedClass();
     int? currentCourseId = slot != null
@@ -1062,7 +1917,7 @@ class _RoutineMakerScreenState extends State<RoutineMakerScreen> {
       }
     }
 
-    final roomController = TextEditingController(text: slot != null ? (slot['room'] ?? '') : 'Room 101');
+    final roomController = TextEditingController(text: slot != null ? (slot['room'] ?? '') : '');
     String selectedHexColor = slot != null ? (slot['color'] ?? '#4F46E5') : '#4F46E5';
 
     showModalBottomSheet(
@@ -1072,54 +1927,241 @@ class _RoutineMakerScreenState extends State<RoutineMakerScreen> {
       builder: (modalCtx) {
         return StatefulBuilder(
           builder: (sheetCtx, setModalState) {
+            final isDark = Theme.of(sheetCtx).brightness == Brightness.dark;
+            final fieldBg = isDark ? AppTheme.darkSurface : AppTheme.lightBg;
+            final fieldBorder = isDark ? AppTheme.darkBorder : AppTheme.borderLight;
+            final clsName = (_getSelectedClass()?['class_name'] ?? _getSelectedClass()?['name'] ?? 'Class').toString();
+            final secName = (_getSelectedSection()?['section_name'] ?? _getSelectedSection()?['name'] ?? '').toString();
+            final dayName = _weekdays.firstWhere((w) => w['id'] == currentWeekday, orElse: () => {'name': 'Day'})['name'].toString();
+
             return Container(
               padding: EdgeInsets.only(
-                top: 20,
-                left: 20,
-                right: 20,
-                bottom: MediaQuery.of(sheetCtx).viewInsets.bottom + 20,
+                bottom: MediaQuery.of(sheetCtx).viewInsets.bottom,
               ),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.only(
+              decoration: BoxDecoration(
+                color: isDark ? AppTheme.darkCard : Colors.white,
+                borderRadius: const BorderRadius.only(
                   topLeft: Radius.circular(24),
                   topRight: Radius.circular(24),
                 ),
               ),
+              clipBehavior: Clip.antiAlias,
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Header
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          isEdit ? 'Edit Routine Period Slot' : 'Add New Period Slot',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                            color: AppTheme.dark,
+                    // Dark Navy Header matching Master Timetable Matrix
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(20, 18, 14, 16),
+                      color: const Color(0xFF0F172A),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    const Icon(Icons.edit_note_rounded, color: Color(0xFFFBBF24), size: 20),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'Assign Subject & Teacher',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 16.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '${secName.isNotEmpty ? '$clsName Section $secName' : clsName} • $dayName ($startTimeStr–$endTimeStr)',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.white.withValues(alpha: 0.78),
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.close_rounded),
-                          onPressed: () => Navigator.pop(modalCtx),
-                        ),
-                      ],
+                          IconButton(
+                            icon: const Icon(Icons.close_rounded, color: Colors.white70),
+                            onPressed: () => Navigator.pop(modalCtx),
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 16),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
 
+                    // Subject / Course *
+                    RichText(
+                      text: TextSpan(
+                        text: 'Subject / Course ',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: isDark ? Colors.white : AppTheme.dark,
+                        ),
+                        children: const [
+                          TextSpan(text: '*', style: TextStyle(color: AppTheme.crimson)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      decoration: BoxDecoration(
+                        color: fieldBg,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: fieldBorder),
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: (() {
+                          final uniqueCourses = <int, Map<String, dynamic>>{};
+                          for (final co in courses) {
+                            if (co is Map && co['id'] != null) {
+                              uniqueCourses[co['id'] as int] = Map<String, dynamic>.from(co);
+                            }
+                          }
+                          final items = uniqueCourses.values.map<DropdownMenuItem<int>>((co) {
+                            return DropdownMenuItem<int>(
+                              value: co['id'] as int,
+                              child: Text(co['course_name'] ?? 'Subject', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                            );
+                          }).toList();
+                          final safeVal = uniqueCourses.containsKey(currentCourseId) ? currentCourseId : null;
+
+                          return DropdownButton<int>(
+                            value: safeVal,
+                            isExpanded: true,
+                            hint: const Text('Choose Subject'),
+                            items: items,
+                            onChanged: (val) {
+                              setModalState(() {
+                                currentCourseId = val;
+                                final map = _teacherMappings.firstWhere(
+                                  (m) =>
+                                      m['class_id'] == _selectedClassId &&
+                                      m['section_id'] == _selectedSectionId &&
+                                      m['course_id'] == val,
+                                  orElse: () => null,
+                                );
+                                if (map != null && map['teacher_id'] != null) {
+                                  currentTeacherId = map['teacher_id'] as int?;
+                                }
+                              });
+                            },
+                          );
+                        })(),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Faculty / Teacher (Second for fast assignment)
+                    Text('Assigned Teacher / Faculty', style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      decoration: BoxDecoration(
+                        color: fieldBg,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: fieldBorder),
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: (() {
+                          final uniqueTeachers = <int, Map<String, dynamic>>{};
+                          for (final t in _teachers) {
+                            if (t is Map && t['id'] != null) {
+                              uniqueTeachers[t['id'] as int] = Map<String, dynamic>.from(t);
+                            }
+                          }
+                          final items = [
+                            const DropdownMenuItem<int?>(
+                              value: null,
+                              child: Text('To Be Announced (TBA)', style: TextStyle(color: AppTheme.textMuted)),
+                            ),
+                            ...uniqueTeachers.values.map<DropdownMenuItem<int?>>((t) {
+                              return DropdownMenuItem<int?>(
+                                value: t['id'] as int?,
+                                child: Text(t['name'] ?? 'Teacher', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                              );
+                            }),
+                          ];
+                          final safeVal = (currentTeacherId != null && uniqueTeachers.containsKey(currentTeacherId))
+                              ? currentTeacherId
+                              : null;
+
+                          return DropdownButton<int?>(
+                            value: safeVal,
+                            isExpanded: true,
+                            hint: const Text('Select Teacher (Optional)'),
+                            items: items,
+                            onChanged: (val) => setModalState(() => currentTeacherId = val),
+                          );
+                        })(),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    if (currentTeacherId != null)
+                      (() {
+                        final clash = _routines.firstWhere(
+                          (r) =>
+                              (r['teacher_id'] as num?)?.toInt() == currentTeacherId &&
+                              (r['weekday'] as num?)?.toInt() == currentWeekday &&
+                              (r['start_time'] ?? '').toString() == startTimeStr &&
+                              ((r['class_id'] as num?)?.toInt() != _selectedClassId ||
+                                  (r['section_id'] as num?)?.toInt() != _selectedSectionId),
+                          orElse: () => null,
+                        );
+                        if (clash == null) return const SizedBox.shrink();
+                        final tName = (_teachers.firstWhere(
+                              (t) => (t['id'] as num?)?.toInt() == currentTeacherId,
+                              orElse: () => {'name': 'Selected teacher'},
+                            )['name'] ??
+                            'Selected teacher')
+                            .toString();
+                        final otherClass = '${clash['class_name'] ?? 'Another class'} ${clash['section_name'] ?? ''}'.trim();
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: AppTheme.crimson.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: AppTheme.crimson.withValues(alpha: 0.3)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.warning_amber_rounded, size: 18, color: AppTheme.crimson),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Warning: $tName is already assigned to $otherClass in this period!',
+                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppTheme.crimson),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      })(),
+                    const SizedBox(height: 4),
+
+                    if (!isMatrixCell) ...[
                     // Day of the Week Picker
                     Text('Day of Week', style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 6),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       decoration: BoxDecoration(
-                        color: AppTheme.lightBg,
+                        color: fieldBg,
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: AppTheme.borderLight),
+                        border: Border.all(color: fieldBorder),
                       ),
                       child: DropdownButtonHideUnderline(
                         child: DropdownButton<int>(
@@ -1168,9 +2210,9 @@ class _RoutineMakerScreenState extends State<RoutineMakerScreen> {
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                                   decoration: BoxDecoration(
-                                    color: AppTheme.lightBg,
+                                    color: fieldBg,
                                     borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(color: AppTheme.borderLight),
+                                    border: Border.all(color: fieldBorder),
                                   ),
                                   child: Row(
                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1211,9 +2253,9 @@ class _RoutineMakerScreenState extends State<RoutineMakerScreen> {
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                                   decoration: BoxDecoration(
-                                    color: AppTheme.lightBg,
+                                    color: fieldBg,
                                     borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(color: AppTheme.borderLight),
+                                    border: Border.all(color: fieldBorder),
                                   ),
                                   child: Row(
                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1230,122 +2272,25 @@ class _RoutineMakerScreenState extends State<RoutineMakerScreen> {
                       ],
                     ),
                     const SizedBox(height: 14),
+                    ],
 
-                    // Subject / Course
-                    Text('Subject / Course', style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(
-                        color: AppTheme.lightBg,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: AppTheme.borderLight),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: (() {
-                          final uniqueCourses = <int, Map<String, dynamic>>{};
-                          for (final co in courses) {
-                            if (co is Map && co['id'] != null) {
-                              uniqueCourses[co['id'] as int] = Map<String, dynamic>.from(co);
-                            }
-                          }
-                          final items = uniqueCourses.values.map<DropdownMenuItem<int>>((co) {
-                            return DropdownMenuItem<int>(
-                              value: co['id'] as int,
-                              child: Text(co['course_name'] ?? 'Subject', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                            );
-                          }).toList();
-                          final safeVal = uniqueCourses.containsKey(currentCourseId) ? currentCourseId : null;
-
-                          return DropdownButton<int>(
-                            value: safeVal,
-                            isExpanded: true,
-                            hint: const Text('Choose Subject'),
-                            items: items,
-                            onChanged: (val) {
-                              setModalState(() {
-                                currentCourseId = val;
-                                // Auto lookup assigned teacher mapping
-                                final map = _teacherMappings.firstWhere(
-                                  (m) =>
-                                      m['class_id'] == _selectedClassId &&
-                                      m['section_id'] == _selectedSectionId &&
-                                      m['course_id'] == val,
-                                  orElse: () => null,
-                                );
-                                if (map != null && map['teacher_id'] != null) {
-                                  currentTeacherId = map['teacher_id'] as int?;
-                                }
-                              });
-                            },
-                          );
-                        })(),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-
-                    // Faculty / Teacher
-                    Text('Assigned Teacher / Faculty', style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(
-                        color: AppTheme.lightBg,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: AppTheme.borderLight),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: (() {
-                          final uniqueTeachers = <int, Map<String, dynamic>>{};
-                          for (final t in _teachers) {
-                            if (t is Map && t['id'] != null) {
-                              uniqueTeachers[t['id'] as int] = Map<String, dynamic>.from(t);
-                            }
-                          }
-                          final items = [
-                            const DropdownMenuItem<int?>(
-                              value: null,
-                              child: Text('To Be Announced (TBA)', style: TextStyle(color: AppTheme.textMuted)),
-                            ),
-                            ...uniqueTeachers.values.map<DropdownMenuItem<int?>>((t) {
-                              return DropdownMenuItem<int?>(
-                                value: t['id'] as int?,
-                                child: Text(t['name'] ?? 'Teacher', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                              );
-                            }),
-                          ];
-                          final safeVal = (currentTeacherId != null && uniqueTeachers.containsKey(currentTeacherId))
-                              ? currentTeacherId
-                              : null;
-
-                          return DropdownButton<int?>(
-                            value: safeVal,
-                            isExpanded: true,
-                            hint: const Text('Select Teacher (Optional)'),
-                            items: items,
-                            onChanged: (val) => setModalState(() => currentTeacherId = val),
-                          );
-                        })(),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-
-                    // Room No.
-                    Text('Room / Venue', style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w700)),
+                    // Room (Optional)
+                    Text('Room (Optional)', style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 6),
                     TextField(
                       controller: roomController,
                       decoration: InputDecoration(
-                        hintText: 'e.g. Room 101, Science Lab, Aud A',
+                        hintText: 'e.g. Room 101, Lab A',
                         filled: true,
-                        fillColor: AppTheme.lightBg,
+                        fillColor: fieldBg,
                         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppTheme.borderLight)),
-                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: AppTheme.borderLight)),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: fieldBorder)),
+                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: fieldBorder)),
                       ),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 16),
 
+                    if (!isMatrixCell) ...[
                     // Color Palette Selector
                     Text('Subject Color Tag', style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 8),
@@ -1371,52 +2316,91 @@ class _RoutineMakerScreenState extends State<RoutineMakerScreen> {
                         );
                       }).toList(),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 20),
+                    ],
 
-                    // Submit Button
-                    SizedBox(
-                      width: double.infinity,
-                      height: 48,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.primary,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
-                        onPressed: _isSaving
-                            ? null
-                            : () async {
-                                if (currentCourseId == null) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('Please select a subject.')),
-                                  );
-                                  return;
-                                }
-
-                                final payload = {
-                                  'class_id': _selectedClassId,
-                                  'section_id': _selectedSectionId,
-                                  'course_id': currentCourseId,
-                                  'teacher_id': currentTeacherId,
-                                  'weekday': currentWeekday,
-                                  'start': startTimeStr,
-                                  'end': endTimeStr,
-                                  'room': roomController.text.trim().isEmpty ? 'Room 101' : roomController.text.trim(),
-                                  'color': selectedHexColor,
-                                };
-
-                                Navigator.pop(modalCtx);
-                                await _executeSaveRoutine(isEdit: isEdit, slotId: slotId, payload: payload);
-                              },
-                        child: _isSaving
-                            ? const CircularProgressIndicator(color: Colors.white)
-                            : Text(
-                                isEdit ? 'Update Period Slot' : 'Save Period Slot',
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 14,
-                                  color: Colors.white,
-                                ),
+                    // Action Row: Clear Slot (if edit) + Cancel + Apply to Routine
+                    SafeArea(
+                      top: false,
+                      child: Row(
+                        children: [
+                          if (isEdit && slotId != null) ...[
+                            TextButton.icon(
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppTheme.crimson,
+                                backgroundColor: AppTheme.crimson.withValues(alpha: 0.08),
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                               ),
+                              icon: const Icon(Icons.delete_outline_rounded, size: 16),
+                              label: const Text('Clear Slot', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                              onPressed: () async {
+                                Navigator.pop(modalCtx);
+                                await _api.deleteRoutine(slotId);
+                                await _fetchRoutines();
+                              },
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                          OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
+                            onPressed: () => Navigator.pop(modalCtx),
+                            child: const Text('Cancel', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppTheme.primary,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(vertical: 11),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              ),
+                              icon: _isSaving
+                                  ? const SizedBox(
+                                      width: 15,
+                                      height: 15,
+                                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                    )
+                                  : const Icon(Icons.check_rounded, size: 16),
+                              label: Text(
+                                isEdit ? 'Apply to Routine' : 'Apply to Routine',
+                                style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, fontSize: 12.5),
+                              ),
+                              onPressed: _isSaving
+                                  ? null
+                                  : () async {
+                                      if (currentCourseId == null) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(content: Text('Please select a subject.')),
+                                        );
+                                        return;
+                                      }
+
+                                      final payload = {
+                                        'class_id': _selectedClassId,
+                                        'section_id': _selectedSectionId,
+                                        'course_id': currentCourseId,
+                                        'teacher_id': currentTeacherId,
+                                        'weekday': currentWeekday,
+                                        'start': startTimeStr,
+                                        'end': endTimeStr,
+                                        'room': roomController.text.trim(),
+                                        'color': selectedHexColor,
+                                      };
+
+                                      Navigator.pop(modalCtx);
+                                      await _executeSaveRoutine(isEdit: isEdit, slotId: slotId, payload: payload);
+                                    },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                        ],
                       ),
                     ),
                   ],

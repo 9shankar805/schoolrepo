@@ -78,7 +78,7 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> with SingleTickerProv
     final approvals = Provider.of<ApprovalsProvider>(context);
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text(
           'Executive Approvals',
@@ -117,7 +117,7 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> with SingleTickerProv
 
   Widget _buildLeavesList(ApprovalsProvider approvals) {
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
       children: [
         InkWell(
           onTap: () {
@@ -257,7 +257,7 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> with SingleTickerProv
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
       itemCount: approvals.expenses.length,
       itemBuilder: (ctx, idx) {
         final item = approvals.expenses[idx];
@@ -326,7 +326,7 @@ class _ApprovalsScreenState extends State<ApprovalsScreen> with SingleTickerProv
 
   Widget _buildAdmissionsList(ApprovalsProvider approvals) {
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
       children: [
         // Banner to Open Full Pipeline
         Container(

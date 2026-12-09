@@ -149,7 +149,7 @@ class _VisitorManagerScreenState extends State<VisitorManagerScreen> with Single
     final int activeCount = (_stats['active_now'] as int?) ?? 0;
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
@@ -311,13 +311,17 @@ class _VisitorManagerScreenState extends State<VisitorManagerScreen> with Single
                         ),
                       ),
                       const SizedBox(width: 6),
-                      Text(
-                        'INSIDE CAMPUS',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white.withOpacity(0.9),
-                          letterSpacing: 0.5,
+                      Flexible(
+                        child: Text(
+                          'INSIDE CAMPUS',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white.withValues(alpha: 0.9),
+                            letterSpacing: 0.3,
+                          ),
                         ),
                       ),
                     ],
@@ -333,9 +337,11 @@ class _VisitorManagerScreenState extends State<VisitorManagerScreen> with Single
                   ),
                   Text(
                     'Active Visitors',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 11,
-                      color: Colors.white.withOpacity(0.85),
+                      color: Colors.white.withValues(alpha: 0.85),
                       fontWeight: FontWeight.w600,
                     ),
                   ),

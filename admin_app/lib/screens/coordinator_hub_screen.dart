@@ -232,7 +232,7 @@ class _CoordinatorHubScreenState extends State<CoordinatorHubScreen> with Single
     final summary = _subData?['summary'] ?? {};
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text(
           'Academic Coordinator Control',

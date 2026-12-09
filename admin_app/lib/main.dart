@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
 import 'providers/dashboard_provider.dart';
 import 'providers/approvals_provider.dart';
@@ -11,10 +13,19 @@ import 'providers/theme_provider.dart';
 import 'screens/splash_screen.dart';
 import 'screens/app_lock_screen.dart';
 import 'services/app_security_service.dart';
+import 'services/fcm_service.dart';
 import 'theme/app_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+    await FcmService.init();
+  } catch (e) {
+    debugPrint('Firebase init skipped/failed: $e');
+  }
   await AppSecurityService().initialize();
   runApp(const AdminCommandCenterApp());
 }

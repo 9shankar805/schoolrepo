@@ -86,7 +86,7 @@ class _BroadcastScreenState extends State<BroadcastScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text('Broadcast & Notice Board',
             style: GoogleFonts.plusJakartaSans(
@@ -256,7 +256,7 @@ class _BroadcastScreenState extends State<BroadcastScreen>
 
   Widget _buildNoticeBoardTab() {
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       floatingActionButton: FloatingActionButton.extended(
         heroTag: null,
         backgroundColor: AppTheme.royalBlue,

@@ -16,6 +16,7 @@ class GlassContainer extends StatelessWidget {
   final double? height;
   final VoidCallback? onTap;
   final List<BoxShadow>? boxShadow;
+  final bool enableBlur;
 
   const GlassContainer({
     Key? key,
@@ -32,10 +33,12 @@ class GlassContainer extends StatelessWidget {
     this.height,
     this.onTap,
     this.boxShadow,
+    this.enableBlur = false,
   }) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final effectiveRadius = borderRadius ?? BorderRadius.circular(20);
 
     Widget innerContent = Container(
@@ -43,20 +46,30 @@ class GlassContainer extends StatelessWidget {
       height: height,
       padding: padding,
       decoration: BoxDecoration(
-        color: color ?? Colors.white.withOpacity(opacity),
+        color: color ??
+            (isDark
+                ? AppTheme.darkCard.withOpacity(0.92)
+                : Colors.white.withOpacity(opacity)),
         gradient: gradient ??
-            LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Colors.white.withOpacity(opacity + 0.12),
-                Colors.white.withOpacity(opacity - 0.05),
-              ],
-            ),
+            (color == null
+                ? LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: isDark
+                        ? [
+                            AppTheme.darkSurface.withOpacity(0.85),
+                            AppTheme.darkCard.withOpacity(0.95),
+                          ]
+                        : [
+                            Colors.white.withOpacity((opacity + 0.12).clamp(0.0, 1.0)),
+                            Colors.white.withOpacity((opacity - 0.05).clamp(0.0, 1.0)),
+                          ],
+                  )
+                : null),
         borderRadius: effectiveRadius,
         border: border ??
             Border.all(
-              color: const Color(0xFFEFF2F7),
+              color: isDark ? AppTheme.darkBorder : const Color(0xFFEFF2F7),
               width: 1.2,
             ),
       ),
@@ -81,26 +94,39 @@ class GlassContainer extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: effectiveRadius,
         boxShadow: boxShadow ??
-            [
-              BoxShadow(
-                color: AppTheme.primary.withOpacity(0.04),
-                blurRadius: 16,
-                offset: const Offset(0, 4),
-              ),
-              BoxShadow(
-                color: Colors.white.withOpacity(0.8),
-                blurRadius: 1,
-                offset: const Offset(0, -1),
-              ),
-            ],
+            (isDark
+                ? [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.32),
+                      blurRadius: 16,
+                      offset: const Offset(0, 4),
+                    ),
+                  ]
+                : [
+                    BoxShadow(
+                      color: AppTheme.primary.withOpacity(0.04),
+                      blurRadius: 16,
+                      offset: const Offset(0, 4),
+                    ),
+                    BoxShadow(
+                      color: Colors.white.withOpacity(0.8),
+                      blurRadius: 1,
+                      offset: const Offset(0, -1),
+                    ),
+                  ]),
       ),
-      child: ClipRRect(
-        borderRadius: effectiveRadius,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-          child: innerContent,
-        ),
-      ),
+      child: enableBlur && blur > 0
+          ? ClipRRect(
+              borderRadius: effectiveRadius,
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+                child: innerContent,
+              ),
+            )
+          : ClipRRect(
+              borderRadius: effectiveRadius,
+              child: innerContent,
+            ),
     );
   }
 }
@@ -113,10 +139,11 @@ class IosAmbientBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Stack(
       children: [
         // Base canvas
-        Container(color: AppTheme.lightBg),
+        Container(color: isDark ? AppTheme.darkBg : AppTheme.lightBg),
         // Ambient soft bubble 1 (Top right Modern Royal Purple glow)
         Positioned(
           top: -90,
@@ -126,7 +153,7 @@ class IosAmbientBackground extends StatelessWidget {
             height: 330,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: AppTheme.primary.withOpacity(0.08),
+              color: AppTheme.primary.withOpacity(isDark ? 0.14 : 0.08),
             ),
           ),
         ),
@@ -139,7 +166,7 @@ class IosAmbientBackground extends StatelessWidget {
             height: 290,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: AppTheme.secondary.withOpacity(0.06),
+              color: AppTheme.secondary.withOpacity(isDark ? 0.10 : 0.06),
             ),
           ),
         ),
@@ -152,7 +179,7 @@ class IosAmbientBackground extends StatelessWidget {
             height: 270,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: AppTheme.accent.withOpacity(0.07),
+              color: AppTheme.accent.withOpacity(isDark ? 0.09 : 0.07),
             ),
           ),
         ),

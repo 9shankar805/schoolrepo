@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/user_avatar.dart';
 
 class HostelManagerScreen extends StatefulWidget {
   const HostelManagerScreen({Key? key}) : super(key: key);
@@ -18,6 +20,7 @@ class _HostelManagerScreenState extends State<HostelManagerScreen> with SingleTi
   Map<String, dynamic>? _summary;
   List<dynamic> _boarders = [];
   List<dynamic> _rooms = [];
+  List<dynamic> _hostels = [];
   List<dynamic> _availableSlots = [];
   List<dynamic> _rollCallList = [];
   List<dynamic> _visitors = [];
@@ -51,6 +54,7 @@ class _HostelManagerScreenState extends State<HostelManagerScreen> with SingleTi
         _summary = d['summary'];
         _boarders = d['boarders'] ?? [];
         _rooms = d['rooms'] ?? [];
+        _hostels = d['hostels'] ?? [];
       }
       if (results[1].success && results[1].data != null) {
         _availableSlots = results[1].data as List<dynamic>;
@@ -89,7 +93,6 @@ class _HostelManagerScreenState extends State<HostelManagerScreen> with SingleTi
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -167,10 +170,19 @@ class _HostelManagerScreenState extends State<HostelManagerScreen> with SingleTi
                           itemCount: studentSearchResults.length,
                           itemBuilder: (c, i) {
                             final s = studentSearchResults[i];
+                            final classSec = (s['class_section'] ?? s['class_name'] ?? 'Class').toString();
+                            final rollNo = (s['roll_no'] ?? s['roll_number'] ?? '-').toString();
                             return ListTile(
                               dense: true,
-                              title: Text(s['name'] ?? 'Student'),
-                              subtitle: Text('${s['class_name'] ?? 'Class'} • Roll #${s['roll_number'] ?? 'N/A'}'),
+                              leading: UserAvatar(
+                                photoUrl: s['photo_url'],
+                                fallbackPhoto: s['photo'],
+                                name: s['name']?.toString() ?? 'S',
+                                radius: 18,
+                                fontSize: 13,
+                              ),
+                              title: Text(s['name'] ?? 'Student', style: const TextStyle(fontWeight: FontWeight.w700)),
+                              subtitle: Text('$classSec • Roll #$rollNo', style: const TextStyle(fontSize: 12)),
                               onTap: () {
                                 setModalState(() {
                                   selectedStudentId = s['id'];
@@ -330,19 +342,122 @@ class _HostelManagerScreenState extends State<HostelManagerScreen> with SingleTi
   }
 
   // ---------------------------------------------------------------------------
+  // Action: Create New Hostel Modal
+  // ---------------------------------------------------------------------------
+  void _showCreateHostelModal() {
+    final nameCtrl = TextEditingController();
+    final capCtrl = TextEditingController(text: '100');
+    final addrCtrl = TextEditingController();
+    String type = 'Mixed';
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Padding(
+          padding: EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 20,
+            bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Add New Hostel', style: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.bold)),
+                    IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(labelText: 'Hostel Name * (e.g. Boys Hostel Block A)', prefixIcon: Icon(Icons.apartment_rounded)),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        value: type,
+                        isExpanded: true,
+                        decoration: const InputDecoration(labelText: 'Hostel Type'),
+                        items: const [
+                          DropdownMenuItem(value: 'Boys', child: Text('Boys Hostel')),
+                          DropdownMenuItem(value: 'Girls', child: Text('Girls Hostel')),
+                          DropdownMenuItem(value: 'Mixed', child: Text('Mixed / Separate Wings')),
+                        ],
+                        onChanged: (v) => setModalState(() => type = v ?? 'Mixed'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextField(
+                        controller: capCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Total Capacity'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: addrCtrl,
+                  decoration: const InputDecoration(labelText: 'Location / Block (Optional)', prefixIcon: Icon(Icons.location_on_outlined)),
+                ),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    icon: const Icon(Icons.add_business_rounded),
+                    label: const Text('Create Hostel'),
+                    style: ElevatedButton.styleFrom(backgroundColor: AppTheme.royalBlue, padding: const EdgeInsets.symmetric(vertical: 14)),
+                    onPressed: () async {
+                      if (nameCtrl.text.trim().isEmpty) return;
+                      Navigator.pop(ctx);
+                      final res = await _api.createHostel(
+                        name: nameCtrl.text.trim(),
+                        type: type,
+                        intakeCapacity: int.tryParse(capCtrl.text.trim()) ?? 100,
+                        address: addrCtrl.text.trim(),
+                      );
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(res.message), backgroundColor: res.success ? AppTheme.emerald : AppTheme.crimson),
+                        );
+                        if (res.success) _loadAllHostelData();
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
   // Action: Create New Room Modal
   // ---------------------------------------------------------------------------
   void _showCreateRoomModal() {
     final roomNumCtrl = TextEditingController();
     final capacityCtrl = TextEditingController(text: '4');
+    final bedNamesCtrl = TextEditingController();
     final costCtrl = TextEditingController(text: '4000');
     final descCtrl = TextEditingController();
     String roomType = 'Non-AC';
+    int? selectedHostelId = _hostels.isNotEmpty ? (_hostels.first['id'] as num?)?.toInt() : null;
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) {
         return StatefulBuilder(
@@ -362,14 +477,29 @@ class _HostelManagerScreenState extends State<HostelManagerScreen> with SingleTi
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('Add Hostel Room', style: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.bold)),
+                        Text('Add Hostel Room & Beds', style: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.bold)),
                         IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
                       ],
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
+                    if (_hostels.isNotEmpty) ...[
+                      DropdownButtonFormField<int>(
+                        value: selectedHostelId,
+                        isExpanded: true,
+                        decoration: const InputDecoration(labelText: 'Select Hostel *', prefixIcon: Icon(Icons.apartment_rounded)),
+                        items: _hostels.map<DropdownMenuItem<int>>((h) {
+                          return DropdownMenuItem<int>(
+                            value: (h['id'] as num?)?.toInt() ?? 0,
+                            child: Text('${h['name']} (${h['type'] ?? 'Hostel'})', overflow: TextOverflow.ellipsis),
+                          );
+                        }).toList(),
+                        onChanged: (val) => setModalState(() => selectedHostelId = val),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     TextField(
                       controller: roomNumCtrl,
-                      decoration: const InputDecoration(labelText: 'Room Number (e.g. 101, 202-A)', prefixIcon: Icon(Icons.meeting_room)),
+                      decoration: const InputDecoration(labelText: 'Room Number * (e.g. 101, 202-A)', prefixIcon: Icon(Icons.meeting_room)),
                     ),
                     const SizedBox(height: 12),
                     Row(
@@ -378,13 +508,14 @@ class _HostelManagerScreenState extends State<HostelManagerScreen> with SingleTi
                           child: TextField(
                             controller: capacityCtrl,
                             keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(labelText: 'Bed Capacity (1-10)', prefixIcon: Icon(Icons.people)),
+                            decoration: const InputDecoration(labelText: 'Bed Count (1-20)', prefixIcon: Icon(Icons.bed)),
                           ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: DropdownButtonFormField<String>(
                             value: roomType,
+                            isExpanded: true,
                             decoration: const InputDecoration(labelText: 'Type'),
                             items: const [
                               DropdownMenuItem(value: 'Non-AC', child: Text('Non-AC')),
@@ -396,6 +527,15 @@ class _HostelManagerScreenState extends State<HostelManagerScreen> with SingleTi
                           ),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: bedNamesCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Custom Bed Nos (Optional, comma-separated)',
+                        hintText: 'e.g. 101-A, 101-B, 101-C (auto Bed-1..N if blank)',
+                        prefixIcon: Icon(Icons.format_list_numbered_rounded),
+                      ),
                     ),
                     const SizedBox(height: 12),
                     TextField(
@@ -413,21 +553,28 @@ class _HostelManagerScreenState extends State<HostelManagerScreen> with SingleTi
                       width: double.infinity,
                       child: ElevatedButton.icon(
                         icon: const Icon(Icons.add),
-                        label: const Text('Create Room & Auto-Generate Beds'),
+                        label: const Text('Create Room & Beds'),
                         style: ElevatedButton.styleFrom(backgroundColor: AppTheme.royalBlue, padding: const EdgeInsets.symmetric(vertical: 14)),
                         onPressed: () async {
                           final rNum = roomNumCtrl.text.trim();
                           final cap = int.tryParse(capacityCtrl.text.trim()) ?? 4;
                           final cost = double.tryParse(costCtrl.text.trim()) ?? 0;
+                          final customBeds = bedNamesCtrl.text
+                              .split(',')
+                              .map((e) => e.trim())
+                              .where((e) => e.isNotEmpty)
+                              .toList();
                           if (rNum.isEmpty) return;
 
                           Navigator.pop(ctx);
                           final res = await _api.createHostelRoom(
+                            hostelId: selectedHostelId,
                             roomNumber: rNum,
-                            capacity: cap,
+                            capacity: customBeds.isNotEmpty ? customBeds.length : cap,
                             roomType: roomType,
                             costPerBed: cost,
                             description: descCtrl.text.trim(),
+                            bedNames: customBeds.isNotEmpty ? customBeds : null,
                           );
                           if (mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
@@ -451,159 +598,224 @@ class _HostelManagerScreenState extends State<HostelManagerScreen> with SingleTi
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Action: Add Visitor Modal
-  // ---------------------------------------------------------------------------
-  void _showAddVisitorModal() {
-    int? selectedStudentId;
-    String? selectedStudentName;
-    final nameCtrl = TextEditingController();
-    final relCtrl = TextEditingController(text: 'Parent');
-    final purpCtrl = TextEditingController();
+  void _showAddBedDialog(int roomId, String roomNumber) {
+    final bedCtrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Add Bed to Room $roomNumber'),
+        content: TextField(
+          controller: bedCtrl,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'Bed No / Name *',
+            hintText: 'e.g. Bed-5 or 101-E',
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () async {
+              final name = bedCtrl.text.trim();
+              if (name.isEmpty) return;
+              Navigator.pop(ctx);
+              final res = await _api.addHostelBed(roomId: roomId, bedName: name);
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(res.message), backgroundColor: res.success ? AppTheme.emerald : AppTheme.crimson),
+                );
+                if (res.success) _loadAllHostelData();
+              }
+            },
+            child: const Text('Add Bed'),
+          ),
+        ],
+      ),
+    );
+  }
 
-    // Student search
+  void _showAssignStudentToBedModal({
+    required int roomId,
+    required String roomNumber,
+    required int bedId,
+    required String bedName,
+  }) {
     final searchCtrl = TextEditingController();
-    List<dynamic> studentSearchResults = [];
-    bool isSearching = false;
+    List<dynamic> results = [];
+    bool searching = false;
+    Map<String, dynamic>? selected;
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            return Padding(
-              padding: EdgeInsets.only(
-                left: 20,
-                right: 20,
-                top: 20,
-                bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Padding(
+          padding: EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 20,
+            bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    Expanded(
+                      child: Text(
+                        'Assign Student • Room $roomNumber ($bedName)',
+                        style: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                    IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (selected != null)
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppTheme.emeraldLight,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
                       children: [
-                        Text('Log Hostel Visitor', style: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.bold)),
-                        IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+                        UserAvatar(
+                          photoUrl: selected!['photo_url'],
+                          fallbackPhoto: selected!['photo'],
+                          name: selected!['name']?.toString() ?? 'S',
+                          radius: 18,
+                          fontSize: 13,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(selected!['name']?.toString() ?? 'Student', style: const TextStyle(fontWeight: FontWeight.bold)),
+                              Text(
+                                '${selected!['class_section'] ?? selected!['class_name'] ?? 'Class'} • Roll #${selected!['roll_no'] ?? '-'}',
+                                style: const TextStyle(fontSize: 11.5, color: AppTheme.emerald, fontWeight: FontWeight.w600),
+                              ),
+                            ],
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => setModalState(() => selected = null),
+                          child: const Text('Change'),
+                        ),
                       ],
                     ),
-                    const SizedBox(height: 12),
-                    Text('1. Student Being Visited', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600, fontSize: 13, color: AppTheme.textMuted)),
-                    const SizedBox(height: 6),
-                    TextField(
-                      controller: searchCtrl,
-                      decoration: InputDecoration(
-                        hintText: 'Search boarder student...',
-                        prefixIcon: const Icon(Icons.search),
-                        suffixIcon: isSearching ? const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))) : null,
-                      ),
-                      onChanged: (val) async {
-                        if (val.trim().length >= 2) {
-                          setModalState(() => isSearching = true);
-                          final res = await _api.searchStudents(val.trim());
-                          setModalState(() {
-                            isSearching = false;
-                            if (res.success && res.data != null) {
-                              studentSearchResults = res.data ?? [];
-                            }
-                          });
-                        }
-                      },
+                  )
+                else ...[
+                  TextField(
+                    controller: searchCtrl,
+                    decoration: InputDecoration(
+                      hintText: 'Search student name or roll...',
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: searching
+                          ? const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)))
+                          : null,
                     ),
-                    if (selectedStudentName != null) ...[
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        decoration: BoxDecoration(color: AppTheme.emerald.withOpacity(0.1), borderRadius: BorderRadius.circular(8)),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.check_circle, color: AppTheme.emerald, size: 18),
-                            const SizedBox(width: 8),
-                            Expanded(child: Text('Boarder: $selectedStudentName', style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.emerald))),
-                          ],
-                        ),
-                      ),
-                    ] else if (studentSearchResults.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Container(
-                        constraints: const BoxConstraints(maxHeight: 120),
-                        decoration: BoxDecoration(border: Border.all(color: AppTheme.borderLight), borderRadius: BorderRadius.circular(8)),
-                        child: ListView.builder(
-                          shrinkWrap: true,
-                          itemCount: studentSearchResults.length,
-                          itemBuilder: (c, i) {
-                            final s = studentSearchResults[i];
-                            return ListTile(
-                              dense: true,
-                              title: Text(s['name'] ?? 'Student'),
-                              onTap: () {
-                                setModalState(() {
-                                  selectedStudentId = s['id'];
-                                  selectedStudentName = s['name'];
-                                  studentSearchResults = [];
-                                  searchCtrl.clear();
-                                });
-                              },
-                            );
-                          },
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 14),
-                    TextField(
-                      controller: nameCtrl,
-                      decoration: const InputDecoration(labelText: 'Visitor Full Name', prefixIcon: Icon(Icons.person_pin)),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: relCtrl,
-                      decoration: const InputDecoration(labelText: 'Relationship (Father, Mother, Brother)', prefixIcon: Icon(Icons.family_restroom)),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: purpCtrl,
-                      decoration: const InputDecoration(labelText: 'Purpose of Visit', prefixIcon: Icon(Icons.assignment)),
-                    ),
-                    const SizedBox(height: 20),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        icon: const Icon(Icons.how_to_reg),
-                        label: const Text('Record Visitor'),
-                        style: ElevatedButton.styleFrom(backgroundColor: AppTheme.royalBlue, padding: const EdgeInsets.symmetric(vertical: 14)),
-                        onPressed: (selectedStudentId != null && nameCtrl.text.trim().isNotEmpty)
-                            ? () async {
-                                Navigator.pop(ctx);
-                                final res = await _api.recordHostelVisitor(
-                                  studentId: selectedStudentId!,
-                                  visitorName: nameCtrl.text.trim(),
-                                  relation: relCtrl.text.trim(),
-                                  purpose: purpCtrl.text.trim(),
-                                );
-                                if (mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text(res.message), backgroundColor: res.success ? AppTheme.emerald : AppTheme.crimson),
-                                  );
-                                  if (res.success) _loadAllHostelData();
-                                }
-                              }
-                            : null,
+                    onChanged: (val) async {
+                      if (val.trim().length < 2) {
+                        setModalState(() => results = []);
+                        return;
+                      }
+                      setModalState(() => searching = true);
+                      final res = await _api.getStudentsDirectory(query: val.trim(), perPage: 20);
+                      if (ctx.mounted) {
+                        setModalState(() {
+                          searching = false;
+                          if (res.success && res.data != null) {
+                            results = (res.data!['data'] as List<dynamic>?) ?? [];
+                          }
+                        });
+                      }
+                    },
+                  ),
+                  if (results.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      constraints: const BoxConstraints(maxHeight: 200),
+                      decoration: BoxDecoration(border: Border.all(color: AppTheme.borderLight), borderRadius: BorderRadius.circular(10)),
+                      child: ListView.builder(
+                        shrinkWrap: true,
+                        itemCount: results.length,
+                        itemBuilder: (c, i) {
+                          final st = Map<String, dynamic>.from(results[i] as Map);
+                          return ListTile(
+                            dense: true,
+                            leading: UserAvatar(
+                              photoUrl: st['photo_url'],
+                              fallbackPhoto: st['photo'],
+                              name: st['name']?.toString() ?? 'S',
+                              radius: 16,
+                              fontSize: 12,
+                            ),
+                            title: Text(st['name']?.toString() ?? 'Student', style: const TextStyle(fontWeight: FontWeight.w700)),
+                            subtitle: Text('${st['class_section'] ?? st['class_name'] ?? 'Class'} • Roll #${st['roll_no'] ?? '-'}'),
+                            onTap: () => setModalState(() {
+                              selected = st;
+                              results = [];
+                            }),
+                          );
+                        },
                       ),
                     ),
                   ],
+                ],
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton.icon(
+                    icon: const Icon(Icons.check_rounded),
+                    label: const Text('Assign Student to Bed', style: TextStyle(fontWeight: FontWeight.bold)),
+                    style: ElevatedButton.styleFrom(backgroundColor: AppTheme.royalBlue, foregroundColor: Colors.white),
+                    onPressed: selected == null
+                        ? null
+                        : () async {
+                            final studentId = (selected!['id'] as num?)?.toInt();
+                            if (studentId == null) return;
+                            Navigator.pop(ctx);
+                            final res = await _api.allocateHostelBed(
+                              studentId: studentId,
+                              hostelRoomId: roomId,
+                              hostelBedId: bedId,
+                            );
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(res.message), backgroundColor: res.success ? AppTheme.emerald : AppTheme.crimson),
+                              );
+                              if (res.success) _loadAllHostelData();
+                            }
+                          },
+                  ),
                 ),
-              ),
-            );
-          },
-        );
-      },
+              ],
+            ),
+          ),
+        ),
+      ),
     );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Action: Open Full-Screen Log Hostel Visitor Page
+  // ---------------------------------------------------------------------------
+  Future<void> _showAddVisitorModal() async {
+    final recorded = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => const _LogHostelVisitorPage()),
+    );
+    if (recorded == true && mounted) {
+      _loadAllHostelData();
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -636,7 +848,7 @@ class _HostelManagerScreenState extends State<HostelManagerScreen> with SingleTi
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text(
           'Hostel Operations Hub',
@@ -881,131 +1093,195 @@ class _HostelManagerScreenState extends State<HostelManagerScreen> with SingleTi
   // Tab 2: Rooms & Beds Visual Grid
   // ---------------------------------------------------------------------------
   Widget _buildRoomsGridTab() {
-    if (_rooms.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.meeting_room_outlined, size: 48, color: AppTheme.textMuted),
-            const SizedBox(height: 12),
-            const Text('No hostel rooms created yet.'),
-            const SizedBox(height: 8),
-            ElevatedButton.icon(
-              icon: const Icon(Icons.add),
-              label: const Text('Create First Room'),
-              onPressed: _showCreateRoomModal,
-            ),
-          ],
+    return Column(
+      children: [
+        Container(
+          color: Colors.white,
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.apartment_rounded, size: 17),
+                  label: const Text('Add Hostel', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                  onPressed: _showCreateHostelModal,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(backgroundColor: AppTheme.royalBlue, foregroundColor: Colors.white),
+                  icon: const Icon(Icons.add_home_rounded, size: 17),
+                  label: const Text('Add Room & Beds', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                  onPressed: _showCreateRoomModal,
+                ),
+              ),
+            ],
+          ),
         ),
-      );
-    }
-
-    return ListView.builder(
-      padding: const EdgeInsets.all(12),
-      itemCount: _rooms.length,
-      itemBuilder: (ctx, idx) {
-        final r = _rooms[idx];
-        final beds = (r['beds'] as List<dynamic>?) ?? [];
-        final occupiedCount = r['occupied_beds'] ?? 0;
-        final totalBeds = r['total_beds'] ?? beds.length;
-
-        return Card(
-          margin: const EdgeInsets.only(bottom: 12),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.meeting_room, color: AppTheme.royalBlue, size: 20),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Room ${r['room_number']}',
-                          style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold, fontSize: 16),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(color: Colors.blueGrey.withOpacity(0.12), borderRadius: BorderRadius.circular(4)),
-                          child: Text(
-                            r['room_type'] ?? 'Standard',
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.blueGrey),
-                          ),
-                        ),
-                      ],
-                    ),
-                    Text(
-                      '$occupiedCount / $totalBeds Occupied',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: occupiedCount == totalBeds ? AppTheme.crimson : AppTheme.emerald,
+        Expanded(
+          child: _rooms.isEmpty
+              ? Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.meeting_room_outlined, size: 48, color: AppTheme.textMuted),
+                      const SizedBox(height: 12),
+                      const Text('No hostel rooms created yet.'),
+                      const SizedBox(height: 8),
+                      ElevatedButton.icon(
+                        icon: const Icon(Icons.add),
+                        label: const Text('Create First Room'),
+                        onPressed: _showCreateRoomModal,
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Cost: NPR ${r['cost_per_bed']} / bed / month',
-                  style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
-                ),
-                const Divider(height: 18),
-                Text('Bed Status:', style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.textMuted)),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: beds.map<Widget>((b) {
-                    final status = (b['status'] ?? 'Available').toString().toLowerCase();
-                    final isOccupied = status == 'occupied';
+                    ],
+                  ),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 90),
+                  itemCount: _rooms.length,
+                  itemBuilder: (ctx, idx) {
+                    final r = _rooms[idx];
+                    final roomId = (r['id'] as num?)?.toInt() ?? 0;
+                    final roomNum = r['room_number']?.toString() ?? '';
+                    final hostelName = r['hostel_name']?.toString() ?? 'Hostel';
+                    final beds = (r['beds'] as List<dynamic>?) ?? [];
+                    final occupiedCount = r['occupied_beds'] ?? 0;
+                    final totalBeds = r['total_beds'] ?? beds.length;
 
-                    return Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: isOccupied ? AppTheme.crimson.withOpacity(0.1) : AppTheme.emerald.withOpacity(0.1),
-                        border: Border.all(color: isOccupied ? AppTheme.crimson : AppTheme.emerald),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            isOccupied ? Icons.person : Icons.bed,
-                            size: 14,
-                            color: isOccupied ? AppTheme.crimson : AppTheme.emerald,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            b['name'] ?? 'Bed',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: isOccupied ? AppTheme.crimson : AppTheme.emerald,
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Row(
+                                    children: [
+                                      const Icon(Icons.meeting_room, color: AppTheme.royalBlue, size: 20),
+                                      const SizedBox(width: 8),
+                                      Flexible(
+                                        child: Text(
+                                          'Room $roomNum',
+                                          overflow: TextOverflow.ellipsis,
+                                          style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold, fontSize: 16),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                        decoration: BoxDecoration(color: Colors.blueGrey.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(4)),
+                                        child: Text(
+                                          r['room_type'] ?? 'Standard',
+                                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.blueGrey),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Text(
+                                  '$occupiedCount / $totalBeds Occupied',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: occupiedCount == totalBeds ? AppTheme.crimson : AppTheme.emerald,
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            isOccupied ? '(Occ)' : '(Vacant)',
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: isOccupied ? AppTheme.crimson : AppTheme.emerald,
+                            const SizedBox(height: 4),
+                            Text(
+                              '$hostelName • NPR ${r['cost_per_bed']} / bed / month',
+                              style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
                             ),
-                          ),
-                        ],
+                            const Divider(height: 18),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text('Beds (Tap vacant bed to assign):', style: GoogleFonts.plusJakartaSans(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppTheme.textMuted)),
+                                TextButton.icon(
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                  icon: const Icon(Icons.add_rounded, size: 15),
+                                  label: const Text('Add Bed', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                                  onPressed: () => _showAddBedDialog(roomId, roomNum),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: beds.map<Widget>((b) {
+                                final bedId = (b['id'] as num?)?.toInt() ?? 0;
+                                final bedName = b['name']?.toString() ?? 'Bed';
+                                final status = (b['status'] ?? 'Available').toString().toLowerCase();
+                                final isOccupied = status == 'occupied';
+
+                                return InkWell(
+                                  borderRadius: BorderRadius.circular(8),
+                                  onTap: isOccupied
+                                      ? null
+                                      : () => _showAssignStudentToBedModal(
+                                            roomId: roomId,
+                                            roomNumber: roomNum,
+                                            bedId: bedId,
+                                            bedName: bedName,
+                                          ),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                    decoration: BoxDecoration(
+                                      color: isOccupied ? AppTheme.crimson.withValues(alpha: 0.1) : AppTheme.emerald.withValues(alpha: 0.1),
+                                      border: Border.all(color: isOccupied ? AppTheme.crimson : AppTheme.emerald),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          isOccupied ? Icons.person : Icons.bed,
+                                          size: 14,
+                                          color: isOccupied ? AppTheme.crimson : AppTheme.emerald,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          bedName,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.bold,
+                                            color: isOccupied ? AppTheme.crimson : AppTheme.emerald,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          isOccupied ? '(Occ)' : '(Assign)',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            color: isOccupied ? AppTheme.crimson : AppTheme.emerald,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ],
+                        ),
                       ),
                     );
-                  }).toList(),
+                  },
                 ),
-              ],
-            ),
-          ),
-        );
-      },
+        ),
+      ],
     );
   }
 
@@ -1165,6 +1441,288 @@ class _HostelManagerScreenState extends State<HostelManagerScreen> with SingleTi
           ),
         );
       },
+    );
+  }
+}
+
+class _LogHostelVisitorPage extends StatefulWidget {
+  const _LogHostelVisitorPage();
+
+  @override
+  State<_LogHostelVisitorPage> createState() => _LogHostelVisitorPageState();
+}
+
+class _LogHostelVisitorPageState extends State<_LogHostelVisitorPage> {
+  final ApiService _api = ApiService();
+  final TextEditingController _searchCtrl = TextEditingController();
+  final TextEditingController _nameCtrl = TextEditingController();
+  final TextEditingController _relCtrl = TextEditingController(text: 'Parent');
+  final TextEditingController _purpCtrl = TextEditingController();
+
+  Timer? _debounce;
+  bool _isSearching = false;
+  bool _isSubmitting = false;
+  List<dynamic> _results = [];
+  Map<String, dynamic>? _selectedStudent;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameCtrl.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _searchCtrl.dispose();
+    _nameCtrl.dispose();
+    _relCtrl.dispose();
+    _purpCtrl.dispose();
+    super.dispose();
+  }
+
+  void _onSearchChanged(String val) {
+    _debounce?.cancel();
+    final trimmed = val.trim();
+    if (trimmed.length < 2) {
+      setState(() {
+        _isSearching = false;
+        _results = [];
+      });
+      return;
+    }
+    _debounce = Timer(const Duration(milliseconds: 350), () async {
+      if (!mounted) return;
+      setState(() => _isSearching = true);
+      final res = await _api.getStudentsDirectory(query: trimmed, perPage: 25);
+      if (!mounted) return;
+      setState(() {
+        _isSearching = false;
+        if (res.success && res.data != null) {
+          _results = (res.data!['data'] as List<dynamic>?) ?? [];
+        }
+      });
+    });
+  }
+
+  Future<void> _submit() async {
+    final studentId = (_selectedStudent?['id'] as num?)?.toInt();
+    if (studentId == null || _nameCtrl.text.trim().isEmpty || _isSubmitting) return;
+
+    setState(() => _isSubmitting = true);
+    final res = await _api.recordHostelVisitor(
+      studentId: studentId,
+      visitorName: _nameCtrl.text.trim(),
+      relation: _relCtrl.text.trim(),
+      purpose: _purpCtrl.text.trim(),
+    );
+    if (!mounted) return;
+    setState(() => _isSubmitting = false);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(res.message),
+        backgroundColor: res.success ? AppTheme.emerald : AppTheme.crimson,
+      ),
+    );
+    if (res.success) {
+      Navigator.pop(context, true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final canSubmit = _selectedStudent != null && _nameCtrl.text.trim().isNotEmpty && !_isSubmitting;
+
+    return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      appBar: AppBar(
+        title: Text(
+          'Log Hostel Visitor',
+          style: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.w800),
+        ),
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '1. Student Being Visited',
+                style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, fontSize: 13, color: AppTheme.textMuted),
+              ),
+              const SizedBox(height: 8),
+              if (_selectedStudent != null)
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppTheme.emeraldLight,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppTheme.emerald.withValues(alpha: 0.4)),
+                  ),
+                  child: Row(
+                    children: [
+                      UserAvatar(
+                        photoUrl: _selectedStudent!['photo_url'],
+                        fallbackPhoto: _selectedStudent!['photo'],
+                        name: _selectedStudent!['name']?.toString() ?? 'S',
+                        radius: 22,
+                        fontSize: 16,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _selectedStudent!['name']?.toString() ?? 'Student',
+                              style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w800, fontSize: 14, color: AppTheme.dark),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${_selectedStudent!['class_section'] ?? _selectedStudent!['class_name'] ?? 'Class'} • Roll #${_selectedStudent!['roll_no'] ?? '-'}',
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.emerald),
+                            ),
+                          ],
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => setState(() {
+                          _selectedStudent = null;
+                          _searchCtrl.clear();
+                          _results = [];
+                        }),
+                        child: const Text('Change', style: TextStyle(fontWeight: FontWeight.w700)),
+                      ),
+                    ],
+                  ),
+                )
+              else ...[
+                TextField(
+                  controller: _searchCtrl,
+                  onChanged: _onSearchChanged,
+                  decoration: InputDecoration(
+                    hintText: 'Search student name, roll, or admission no...',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    suffixIcon: _isSearching
+                        ? const Padding(
+                            padding: EdgeInsets.all(12),
+                            child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                          )
+                        : (_searchCtrl.text.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(Icons.clear_rounded, size: 18),
+                                onPressed: () {
+                                  _searchCtrl.clear();
+                                  _onSearchChanged('');
+                                },
+                              )
+                            : null),
+                  ),
+                ),
+                if (_results.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    constraints: const BoxConstraints(maxHeight: 280),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      border: Border.all(color: AppTheme.borderLight),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: _results.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (c, i) {
+                        final s = Map<String, dynamic>.from(_results[i] as Map);
+                        final classSec = (s['class_section'] ?? s['class_name'] ?? 'Class').toString();
+                        final rollNo = (s['roll_no'] ?? s['roll_number'] ?? '-').toString();
+                        final admNo = (s['admission_no'] ?? '').toString();
+                        return ListTile(
+                          leading: UserAvatar(
+                            photoUrl: s['photo_url'],
+                            fallbackPhoto: s['photo'],
+                            name: s['name']?.toString() ?? 'S',
+                            radius: 20,
+                            fontSize: 14,
+                          ),
+                          title: Text(
+                            s['name']?.toString() ?? 'Student',
+                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                          ),
+                          subtitle: Text(
+                            '$classSec • Roll #$rollNo${admNo.isNotEmpty && admNo != '-' ? ' • Adm: $admNo' : ''}',
+                            style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                          ),
+                          trailing: const Icon(Icons.chevron_right_rounded, size: 18, color: AppTheme.royalBlue),
+                          onTap: () {
+                            setState(() {
+                              _selectedStudent = s;
+                              _results = [];
+                              _searchCtrl.clear();
+                            });
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ],
+              const SizedBox(height: 20),
+              Text(
+                '2. Visitor Details',
+                style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700, fontSize: 13, color: AppTheme.textMuted),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _nameCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Visitor Full Name *',
+                  prefixIcon: Icon(Icons.person_pin_rounded),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _relCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Relationship (Father, Mother, Brother)',
+                  prefixIcon: Icon(Icons.family_restroom_rounded),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _purpCtrl,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Purpose of Visit',
+                  prefixIcon: Icon(Icons.assignment_rounded),
+                ),
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton.icon(
+                  icon: _isSubmitting
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : const Icon(Icons.how_to_reg_rounded),
+                  label: Text(
+                    _isSubmitting ? 'Recording...' : 'Record Visitor',
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.royalBlue,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  onPressed: canSubmit ? _submit : null,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

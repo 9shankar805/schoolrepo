@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "505670317874",
+    "project_id": "nepalschoolhub",
+    "storage_bucket": "nepalschoolhub.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:505670317874:android:ca093dfb3702987834492b",
+        "android_client_info": {
+          "package_name": "com.nshlms.guru"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAfv9K9MT7FjwsqW7AfxbSTLpYYPE_jD_k"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

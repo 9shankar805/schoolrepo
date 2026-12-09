@@ -34,87 +34,9 @@ class _ClassInchargeHubScreenState extends State<ClassInchargeHubScreen>
   final Set<int> _expandedStudentIds = {};
   int? _lastLoadedInchargeClassId;
 
-  final List<Map<String, dynamic>> _studentLeaves = [
-    {
-      'id': 1,
-      'name': 'Aarav Sharma',
-      'roll': '04',
-      'avatar': 'AS',
-      'dates': '2081-06-18 to 2081-06-20 (3 Days)',
-      'reason': 'Suffering from typhoid fever, doctor advised 3 days bed rest.',
-      'parent': 'Ramesh Sharma (+977 9841234567)',
-      'status': 'Pending',
-    },
-    {
-      'id': 2,
-      'name': 'Suman Shrestha',
-      'roll': '12',
-      'avatar': 'SS',
-      'dates': '2081-06-19 (1 Day)',
-      'reason': 'Family religious ceremony at ancestral home (Kul Puja).',
-      'parent': 'Gita Shrestha (+977 9851098765)',
-      'status': 'Pending',
-    },
-    {
-      'id': 3,
-      'name': 'Pooja Thapa',
-      'roll': '21',
-      'avatar': 'PT',
-      'dates': '2081-06-10 to 2081-06-11 (2 Days)',
-      'reason': 'Participating in District Level Taekwondo Championship.',
-      'parent': 'Bikram Thapa (+977 9860112233)',
-      'status': 'Approved',
-    },
-  ];
+  final List<Map<String, dynamic>> _studentLeaves = [];
 
-  final List<Map<String, dynamic>> _mySectionStudents = [
-    {
-      'roll': '01',
-      'name': 'Aayush Adhikari',
-      'attendance': '96%',
-      'gpa': '3.92',
-      'parent': 'Kishor Adhikari',
-      'phone': '9841001122',
-      'feeStatus': 'Paid',
-    },
-    {
-      'roll': '02',
-      'name': 'Ananya Joshi',
-      'attendance': '92%',
-      'gpa': '3.85',
-      'parent': 'Deepak Joshi',
-      'phone': '9841334455',
-      'feeStatus': 'Paid',
-    },
-    {
-      'roll': '03',
-      'name': 'Bibek KC',
-      'attendance': '74%',
-      'gpa': '3.10',
-      'parent': 'Mohan KC',
-      'phone': '9851778899',
-      'feeStatus': 'Due 1 Month',
-      'isLowAttendance': true,
-    },
-    {
-      'roll': '04',
-      'name': 'Aarav Sharma',
-      'attendance': '88%',
-      'gpa': '3.65',
-      'parent': 'Ramesh Sharma',
-      'phone': '9841234567',
-      'feeStatus': 'Paid',
-    },
-    {
-      'roll': '05',
-      'name': 'Diya Maharjan',
-      'attendance': '98%',
-      'gpa': '4.00',
-      'parent': 'Sanjay Maharjan',
-      'phone': '9860998877',
-      'feeStatus': 'Paid',
-    },
-  ];
+  final List<Map<String, dynamic>> _mySectionStudents = [];
 
   @override
   void initState() {
@@ -260,6 +182,15 @@ class _ClassInchargeHubScreenState extends State<ClassInchargeHubScreen>
     final String initialAddress = student is Student
         ? (student.address ?? '')
         : (student['address']?.toString() ?? student['current_address']?.toString() ?? '');
+    final String initialMother = student is Student
+        ? (student.motherName ?? '')
+        : (student['mother_name']?.toString() ?? '');
+    final String initialMotherPhone = student is Student
+        ? (student.motherPhone ?? '')
+        : (student['mother_phone']?.toString() ?? '');
+    final String initialDob = student is Student
+        ? (student.birthday ?? '')
+        : (student['birthday']?.toString() ?? student['date_of_birth']?.toString() ?? '');
     final String? initialPhoto = student is Student
         ? student.photoUrl
         : (student['photo_url']?.toString() ?? student['photo']?.toString());
@@ -287,6 +218,9 @@ class _ClassInchargeHubScreenState extends State<ClassInchargeHubScreen>
     final addressCtrl = TextEditingController(text: initialAddress);
     final parentCtrl = TextEditingController(text: initialParent);
     final parentPhoneCtrl = TextEditingController(text: initialParentPhone);
+    final motherCtrl = TextEditingController(text: initialMother);
+    final motherPhoneCtrl = TextEditingController(text: initialMotherPhone);
+    final dobCtrl = TextEditingController(text: initialDob);
 
     Uint8List? pickedImageBytes;
     String? pickedBase64Data;
@@ -859,6 +793,61 @@ class _ClassInchargeHubScreenState extends State<ClassInchargeHubScreen>
                       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                     ),
                   ),
+                  const SizedBox(height: 12),
+
+                  // Mother Name
+                  TextField(
+                    controller: motherCtrl,
+                    decoration: InputDecoration(
+                      labelText: 'Mother Name',
+                      labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                      prefixIcon: const Icon(Icons.person_outline_rounded, size: 16),
+                      filled: true,
+                      fillColor: isDark ? AppTheme.darkBg : AppTheme.lightBg,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Mother Phone
+                  TextField(
+                    controller: motherPhoneCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: InputDecoration(
+                      labelText: 'Mother Mobile Phone',
+                      labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                      prefixIcon: const Icon(Icons.phone_rounded, size: 16),
+                      filled: true,
+                      fillColor: isDark ? AppTheme.darkBg : AppTheme.lightBg,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Date of Birth
+                  TextField(
+                    controller: dobCtrl,
+                    decoration: InputDecoration(
+                      labelText: 'Date of Birth (YYYY-MM-DD)',
+                      labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                      prefixIcon: const Icon(Icons.cake_rounded, size: 16),
+                      filled: true,
+                      fillColor: isDark ? AppTheme.darkBg : AppTheme.lightBg,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                    ),
+                  ),
                   const SizedBox(height: 20),
 
                   // Save Button
@@ -882,6 +871,9 @@ class _ClassInchargeHubScreenState extends State<ClassInchargeHubScreen>
                               final newAddress = addressCtrl.text.trim();
                               final newParent = parentCtrl.text.trim();
                               final newParentPhone = parentPhoneCtrl.text.trim();
+                              final newMother = motherCtrl.text.trim();
+                              final newMotherPhone = motherPhoneCtrl.text.trim();
+                              final newDob = dobCtrl.text.trim();
 
                               if (newName.isEmpty) {
                                 ScaffoldMessenger.of(context).showSnackBar(
@@ -905,6 +897,9 @@ class _ClassInchargeHubScreenState extends State<ClassInchargeHubScreen>
                                     'parent_phone': newParentPhone,
                                     'father_name': newParent,
                                     'father_phone': newParentPhone,
+                                    'mother_name': newMother,
+                                    'mother_phone': newMotherPhone,
+                                    'birthday': newDob,
                                   };
 
                                   if (pickedBase64Data != null) {

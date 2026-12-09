@@ -10,12 +10,15 @@ class StudentProvider extends ChangeNotifier {
   List<dynamic> _students = [];
   Map<String, dynamic>? _selectedStudent;
   bool _isLoadingDetails = false;
+  String? _detailsError;
 
   int _currentPage = 1;
   int _totalPages = 1;
   int _totalEnrolled = 0;
   int _totalFiltered = 0;
   bool _hasMore = false;
+  int _requestSequence = 0;
+  static const int perPage = 30;
 
   String _currentQuery = '';
   int? _selectedClassId;
@@ -27,6 +30,7 @@ class StudentProvider extends ChangeNotifier {
   bool get isSearching => _isSearching;
   bool get isLoadingMore => _isLoadingMore;
   bool get isLoadingDetails => _isLoadingDetails;
+  String? get detailsError => _detailsError;
   String? get errorMessage => _errorMessage;
   List<dynamic> get students => _students;
   Map<String, dynamic>? get selectedStudent => _selectedStudent;
@@ -50,29 +54,38 @@ class StudentProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> search(String query, {int? classId, int? sectionId, bool reset = true}) async {
+  Future<void> search(
+    String query, {
+    int? classId,
+    int? sectionId,
+    int page = 1,
+    bool reset = true,
+  }) async {
+    final targetPage = reset ? 1 : page.clamp(1, _totalPages > 0 ? _totalPages : 1);
+    final seq = ++_requestSequence;
+
+    _isSearching = true;
+    _isLoadingMore = false;
+    _errorMessage = null;
+    _currentQuery = query;
+    _selectedClassId = classId;
+    _selectedSectionId = sectionId;
     if (reset) {
       _currentPage = 1;
       _students = [];
-      _isSearching = true;
-      _errorMessage = null;
-      _currentQuery = query;
-      _selectedClassId = classId;
-      _selectedSectionId = sectionId;
-      notifyListeners();
-    } else {
-      if (!_hasMore || _isLoadingMore) return;
-      _isLoadingMore = true;
-      notifyListeners();
     }
+    notifyListeners();
 
     final res = await _api.getStudentsDirectory(
       query: _currentQuery,
       classId: _selectedClassId,
       sectionId: _selectedSectionId,
-      page: _currentPage,
-      perPage: 30,
+      page: targetPage,
+      perPage: perPage,
     );
+
+    // Ignore stale responses if a newer search or page request was triggered
+    if (seq != _requestSequence) return;
 
     _isSearching = false;
     _isLoadingMore = false;
@@ -82,16 +95,15 @@ class StudentProvider extends ChangeNotifier {
       final newStudents = (data['data'] as List<dynamic>?) ?? [];
       final pagination = (data['pagination'] as Map<String, dynamic>?) ?? {};
 
-      _totalEnrolled = data['total_enrolled'] ?? 0;
-      _totalFiltered = data['total'] ?? 0;
-      _totalPages = pagination['total_pages'] ?? 1;
-      _hasMore = pagination['has_more'] ?? false;
+      _totalEnrolled = (data['total_enrolled'] as num?)?.toInt() ?? 0;
+      _totalFiltered = (pagination['total'] as num?)?.toInt() ??
+          (data['total'] as num?)?.toInt() ??
+          newStudents.length;
+      _totalPages = ((pagination['total_pages'] as num?)?.toInt() ?? 1).clamp(1, 999999);
+      _currentPage = ((pagination['current_page'] as num?)?.toInt() ?? targetPage).clamp(1, _totalPages);
+      _hasMore = (pagination['has_more'] as bool?) ?? (_currentPage < _totalPages);
 
-      if (reset) {
-        _students = newStudents;
-      } else {
-        _students.addAll(newStudents);
-      }
+      _students = newStudents;
       _errorMessage = null;
     } else {
       _errorMessage = res.message;
@@ -101,15 +113,26 @@ class StudentProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> loadNextPage() async {
-    if (_hasMore && !_isLoadingMore && !_isSearching) {
-      _currentPage++;
-      await search(_currentQuery, classId: _selectedClassId, sectionId: _selectedSectionId, reset: false);
-    }
+  Future<void> goToPage(int page) async {
+    if (_isSearching || page < 1 || page > _totalPages || page == _currentPage) return;
+    await search(
+      _currentQuery,
+      classId: _selectedClassId,
+      sectionId: _selectedSectionId,
+      page: page,
+      reset: false,
+    );
   }
+
+  Future<void> nextPage() => goToPage(_currentPage + 1);
+
+  Future<void> previousPage() => goToPage(_currentPage - 1);
+
+  Future<void> loadNextPage() => nextPage();
 
   Future<void> loadStudentDetails(int id) async {
     _isLoadingDetails = true;
+    _detailsError = null;
     _selectedStudent = null;
     notifyListeners();
 
@@ -118,6 +141,8 @@ class StudentProvider extends ChangeNotifier {
 
     if (res.success && res.data != null) {
       _selectedStudent = res.data!;
+    } else {
+      _detailsError = res.message.isNotEmpty ? res.message : 'Unable to load student profile.';
     }
     notifyListeners();
   }
@@ -140,6 +165,7 @@ class StudentProvider extends ChangeNotifier {
     String? motherName,
     String? motherPhone,
     String? password,
+    String? photo,
   }) async {
     final res = await _api.createStudent(
       firstName: firstName,
@@ -159,6 +185,7 @@ class StudentProvider extends ChangeNotifier {
       motherName: motherName,
       motherPhone: motherPhone,
       password: password,
+      photo: photo,
     );
 
     if (res.success) {
@@ -166,6 +193,21 @@ class StudentProvider extends ChangeNotifier {
       await search(_currentQuery, classId: _selectedClassId, sectionId: _selectedSectionId, reset: true);
     }
 
+    return res;
+  }
+
+  Future<ApiResponse<dynamic>> updateStudentDetails(int id, Map<String, dynamic> data) async {
+    final res = await _api.updateStudent(id, data);
+    if (res.success) {
+      await loadStudentDetails(id);
+      await search(
+        _currentQuery,
+        classId: _selectedClassId,
+        sectionId: _selectedSectionId,
+        page: _currentPage,
+        reset: false,
+      );
+    }
     return res;
   }
 }

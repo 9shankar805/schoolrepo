@@ -27,7 +27,6 @@ class _LessonPlannerScreenState extends State<LessonPlannerScreen> {
   void initState() {
     super.initState();
     _initDaysMeta();
-    _loadCachedPlans();
     _fetchLessonPlans();
   }
 
@@ -95,17 +94,23 @@ class _LessonPlannerScreenState extends State<LessonPlannerScreen> {
         });
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('cached_lesson_plans', jsonEncode(_plans));
-      } else if (_plans.isEmpty) {
+      } else {
         _buildFallbackPlans();
       }
     } catch (_) {
-      if (_plans.isEmpty) _buildFallbackPlans();
+      _buildFallbackPlans();
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
   }
 
   void _buildFallbackPlans() {
+    setState(() {
+      _plans = [];
+    });
+  }
+
+  void _unusedLegacyLessonPlans() {
     setState(() {
       _plans = [
         {

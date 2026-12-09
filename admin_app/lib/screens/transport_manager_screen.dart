@@ -89,8 +89,10 @@ class _TransportManagerScreenState extends State<TransportManagerScreen> with Si
       if (res.success && res.data != null) {
         _attendanceList = res.data!;
         for (var item in _attendanceList) {
-          final sId = item['student_id'] as int;
-          _attendanceStatus[sId] = item['status'] ?? 'present';
+          final sId = (item['student_id'] as num?)?.toInt();
+          if (sId != null) {
+            _attendanceStatus[sId] = item['status'] ?? 'present';
+          }
         }
       }
     });
@@ -125,7 +127,6 @@ class _TransportManagerScreenState extends State<TransportManagerScreen> with Si
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) {
         return StatefulBuilder(
@@ -268,7 +269,6 @@ class _TransportManagerScreenState extends State<TransportManagerScreen> with Si
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) {
         return StatefulBuilder(
@@ -411,7 +411,6 @@ class _TransportManagerScreenState extends State<TransportManagerScreen> with Si
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) {
         return StatefulBuilder(
@@ -588,7 +587,7 @@ class _TransportManagerScreenState extends State<TransportManagerScreen> with Si
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text(
           'Transport & Fleet Hub',

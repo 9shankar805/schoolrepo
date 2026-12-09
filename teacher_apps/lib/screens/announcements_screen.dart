@@ -626,7 +626,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
             Row(
               children: [
                 Image.asset(
-                  'assets/icons/3d/student_info.png',
+                  'assets/icons/3d/student-3d-icon-png-download-3369778.webp',
                   width: 16,
                   height: 16,
                   fit: BoxFit.contain,
@@ -982,7 +982,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
               child: Row(
                 children: [
                   Image.asset(
-                    'assets/icons/3d/student_info.png',
+                    'assets/icons/3d/student-3d-icon-png-download-3369778.webp',
                     width: 15,
                     height: 15,
                     fit: BoxFit.contain,

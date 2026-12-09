@@ -73,7 +73,6 @@ class _VouchersScreenState extends State<VouchersScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) {
         return StatefulBuilder(
@@ -212,7 +211,7 @@ class _VouchersScreenState extends State<VouchersScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text(
           'Expense Vouchers & Claims',
@@ -259,7 +258,7 @@ class _VouchersScreenState extends State<VouchersScreen> {
                         ),
                       )
                     : ListView.builder(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.fromLTRB(12, 12, 12, 120),
                         itemCount: _vouchers.length,
                         itemBuilder: (ctx, idx) {
                           final v = _vouchers[idx];

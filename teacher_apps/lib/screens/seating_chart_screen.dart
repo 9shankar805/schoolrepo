@@ -474,6 +474,11 @@ class _SeatingChartScreenState extends State<SeatingChartScreen> {
     final classStudents = allStudents.where((s) {
       if (cls.classId != null && s.classId != null && s.classId != cls.classId) return false;
       if (cls.sectionId != null && s.sectionId != null && s.sectionId != cls.sectionId) return false;
+      if (cls.classId == null || cls.sectionId == null) {
+        final normTarget = cls.section.replaceAll('—', '-').replaceAll('–', '-').trim().toLowerCase();
+        final normSec = s.displayClassSection.replaceAll('—', '-').replaceAll('–', '-').trim().toLowerCase();
+        if (normSec != normTarget) return false;
+      }
       return true;
     }).toList();
     final activeStudents = classStudents.isNotEmpty ? classStudents : allStudents;

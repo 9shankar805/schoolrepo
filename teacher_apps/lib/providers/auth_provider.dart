@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/api_service.dart';
+import '../services/fcm_service.dart';
 
 class AuthProvider extends ChangeNotifier {
   final ApiService _apiService = ApiService();
@@ -86,6 +87,7 @@ class AuthProvider extends ChangeNotifier {
   String get teacherPhone => _teacherProfile?['phone']?.toString() ?? '';
   String get teacherAddress => _teacherProfile?['address']?.toString() ?? '';
   String get teacherCity => _teacherProfile?['city']?.toString() ?? '';
+  String get teacherBirthday => _teacherProfile?['birthday']?.toString() ?? _teacherProfile?['date_of_birth']?.toString() ?? '';
   String get teacherId => _teacherProfile?['id']?.toString() ?? '2081-01';
   String get teacherGender => _teacherProfile?['gender']?.toString() ?? 'Female';
   String get teacherBloodType => _teacherProfile?['blood_type']?.toString() ?? 'O+ve';
@@ -161,6 +163,7 @@ class AuthProvider extends ChangeNotifier {
         _teacherProfile = jsonDecode(cached);
       } catch (_) {}
     }
+    FcmService.syncToken();
     notifyListeners();
   }
 
@@ -234,6 +237,7 @@ class AuthProvider extends ChangeNotifier {
 
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('teacher_profile_data', jsonEncode(_teacherProfile));
+      FcmService.syncToken();
       _isLoading = false;
       notifyListeners();
       return true;

@@ -129,7 +129,7 @@ class _SyllabusHomeworkScreenState extends State<SyllabusHomeworkScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text(
           'Academic Radar & Syllabus',
@@ -154,6 +154,8 @@ class _SyllabusHomeworkScreenState extends State<SyllabusHomeworkScreen>
         ],
         bottom: TabBar(
           controller: _tabController,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
           labelColor: AppTheme.royalBlue,
           unselectedLabelColor: AppTheme.textMuted,
           indicatorColor: AppTheme.royalBlue,
@@ -265,15 +267,19 @@ class _SyllabusHomeworkScreenState extends State<SyllabusHomeworkScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'Curriculum Coverage Velocity',
-                      style: GoogleFonts.plusJakartaSans(fontSize: 15, fontWeight: FontWeight.w800, color: Colors.white),
+                    Expanded(
+                      child: Text(
+                        'Curriculum Coverage Velocity',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(fontSize: 14.5, fontWeight: FontWeight.w800, color: Colors.white),
+                      ),
                     ),
+                    const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(color: Colors.white.withOpacity(0.2), borderRadius: BorderRadius.circular(10)),
+                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(10)),
                       child: Text(
                         'Expected Pace: ${_syllabusSummary['expected_pace'] ?? 75}%',
                         style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
@@ -283,12 +289,11 @@ class _SyllabusHomeworkScreenState extends State<SyllabusHomeworkScreen>
                 ),
                 const SizedBox(height: 14),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    _buildPaceStat('On Track', '${_syllabusSummary['on_track'] ?? 0}', Colors.lightBlueAccent),
-                    _buildPaceStat('Ahead', '${_syllabusSummary['ahead'] ?? 0}', Colors.greenAccent),
-                    _buildPaceStat('Behind Pace', '${_syllabusSummary['behind_pace'] ?? 0}', Colors.orangeAccent),
-                    _buildPaceStat('Total Subjects', '${_syllabusSummary['total_tracked'] ?? 0}', Colors.white70),
+                    Expanded(child: _buildPaceStat('On Track', '${_syllabusSummary['on_track'] ?? 0}', Colors.lightBlueAccent)),
+                    Expanded(child: _buildPaceStat('Ahead', '${_syllabusSummary['ahead'] ?? 0}', Colors.greenAccent)),
+                    Expanded(child: _buildPaceStat('Behind Pace', '${_syllabusSummary['behind_pace'] ?? 0}', Colors.orangeAccent)),
+                    Expanded(child: _buildPaceStat('Total Subjects', '${_syllabusSummary['total_tracked'] ?? 0}', Colors.white70)),
                   ],
                 ),
               ],

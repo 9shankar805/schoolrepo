@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
+import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import '../data/app_data.dart';
 import '../widgets/common_widgets.dart';
@@ -13,38 +14,46 @@ class QuizBuilderScreen extends StatefulWidget {
 }
 
 class _QuizBuilderScreenState extends State<QuizBuilderScreen> {
-  final List<Map<String, dynamic>> _quizzes = [
-    {
-      'title': 'Quadratic Equations Quiz',
-      'class': 'Grade 10 - A',
-      'questions': 10,
-      'duration': '20 min',
-      'status': 'active',
-      'colorHex': 0xFFE3F2FD,
-      'responses': 24,
-      'total': 32,
-    },
-    {
-      'title': 'Integration Basics',
-      'class': 'Grade 11 - A',
-      'questions': 8,
-      'duration': '15 min',
-      'status': 'draft',
-      'colorHex': 0xFFF3E5F5,
-      'responses': 0,
-      'total': 28,
-    },
-    {
-      'title': 'Statistics Mid-Check',
-      'class': 'Grade 12 - A',
-      'questions': 15,
-      'duration': '30 min',
-      'status': 'closed',
-      'colorHex': 0xFFE8F5E9,
-      'responses': 25,
-      'total': 25,
-    },
-  ];
+  final ApiService _apiService = ApiService();
+  List<Map<String, dynamic>> _quizzes = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadQuizzes();
+  }
+
+  Future<void> _loadQuizzes() async {
+    final res = await _apiService.getQuizzes();
+    if (!mounted) return;
+    if (res.success && res.data != null) {
+      final raw = res.data!['quizzes'] ?? res.data!['data'] ?? [];
+      if (raw is List) {
+        setState(() {
+          _quizzes = raw.whereType<Map>().map((e) {
+            final m = Map<String, dynamic>.from(e);
+            final qCount = m['questions_count'] is int
+                ? m['questions_count'] as int
+                : int.tryParse(m['questions_count']?.toString() ?? '') ?? 0;
+            final timeLim = m['default_time_limit'] ?? 30;
+            return <String, dynamic>{
+              'id': m['id'],
+              'title': m['title']?.toString() ?? 'Quiz',
+              'class': m['course_name']?.toString().isNotEmpty == true
+                  ? m['course_name']
+                  : (m['category']?.toString() ?? 'General'),
+              'questions': qCount,
+              'duration': '${timeLim}s / Q',
+              'status': 'active',
+              'colorHex': 0xFFE3F2FD,
+              'responses': 0,
+              'total': qCount > 0 ? qCount : 1,
+            };
+          }).toList();
+        });
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -127,48 +136,114 @@ class _QuizBuilderScreenState extends State<QuizBuilderScreen> {
 
   void _showCreateQuizSheet() {
     final titleCtrl = TextEditingController();
+    final questionCtrl = TextEditingController();
+    final optACtrl = TextEditingController();
+    final optBCtrl = TextEditingController();
+    final classes = Provider.of<TeacherProvider>(context, listen: false).teacherClasses;
+    final sections = classes.map((c) => c.section).toSet().toList();
+    String? selectedSec = sections.isNotEmpty ? sections.first : null;
+    bool saving = false;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (_) => Padding(
-        padding: EdgeInsets.fromLTRB(24, 24, 24,
-            MediaQuery.of(context).viewInsets.bottom + 24),
-        child: Column(mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Create Quiz', style: TextStyle(
-              fontSize: 18, fontWeight: FontWeight.w800, color: AppTheme.dark)),
-          const SizedBox(height: 20),
-          TextField(controller: titleCtrl,
-              decoration: InputDecoration(labelText: 'Quiz Title',
-                  filled: true, fillColor: AppTheme.lightBg,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none))),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            value: Provider.of<TeacherProvider>(context, listen: false).teacherClasses.map((c) => c.section).toSet().first,
-            decoration: InputDecoration(labelText: 'Assign to Class',
-                filled: true, fillColor: AppTheme.lightBg,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none)),
-            items: Provider.of<TeacherProvider>(context, listen: false).teacherClasses.map((c) => c.section).toSet().map((sec) => DropdownMenuItem(
-                value: sec, child: Text(sec))).toList(),
-            onChanged: (_) {},
+      builder: (ctx) => StatefulBuilder(
+        builder: (modalCtx, setModalState) => Padding(
+          padding: EdgeInsets.fromLTRB(24, 24, 24,
+              MediaQuery.of(modalCtx).viewInsets.bottom + 24),
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Create Quiz', style: TextStyle(
+                  fontSize: 18, fontWeight: FontWeight.w800, color: AppTheme.dark)),
+              const SizedBox(height: 16),
+              TextField(controller: titleCtrl,
+                  decoration: InputDecoration(labelText: 'Quiz Title *',
+                      filled: true, fillColor: AppTheme.lightBg,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide.none))),
+              const SizedBox(height: 12),
+              if (sections.isNotEmpty)
+                DropdownButtonFormField<String>(
+                  value: selectedSec,
+                  decoration: InputDecoration(labelText: 'Assign to Class',
+                      filled: true, fillColor: AppTheme.lightBg,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide.none)),
+                  items: sections.map((sec) => DropdownMenuItem(
+                      value: sec, child: Text(sec))).toList(),
+                  onChanged: (v) => setModalState(() => selectedSec = v),
+                ),
+              const SizedBox(height: 12),
+              TextField(controller: questionCtrl,
+                  decoration: InputDecoration(labelText: 'First Question *',
+                      filled: true, fillColor: AppTheme.lightBg,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide.none))),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(controller: optACtrl,
+                        decoration: InputDecoration(labelText: 'Option A (Correct)',
+                            filled: true, fillColor: AppTheme.lightBg,
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide.none))),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(controller: optBCtrl,
+                        decoration: InputDecoration(labelText: 'Option B',
+                            filled: true, fillColor: AppTheme.lightBg,
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide.none))),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              SizedBox(width: double.infinity, height: 50,
+                child: ElevatedButton(
+                  onPressed: saving ? null : () async {
+                    final title = titleCtrl.text.trim();
+                    final qText = questionCtrl.text.trim();
+                    if (title.isEmpty || qText.isEmpty) return;
+                    setModalState(() => saving = true);
+                    final matched = classes.where((c) => c.section == selectedSec).toList();
+                    final res = await _apiService.createQuiz({
+                      'title': title,
+                      'class_id': matched.isNotEmpty ? matched.first.classId : null,
+                      'category': selectedSec ?? 'General',
+                      'questions': [
+                        {
+                          'question_text': qText,
+                          'options': [
+                            optACtrl.text.trim().isNotEmpty ? optACtrl.text.trim() : 'True',
+                            optBCtrl.text.trim().isNotEmpty ? optBCtrl.text.trim() : 'False',
+                          ],
+                          'correct_option': 0,
+                          'points': 10,
+                        }
+                      ],
+                    });
+                    if (!modalCtx.mounted) return;
+                    Navigator.pop(modalCtx);
+                    if (res.success) {
+                      _loadQuizzes();
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primary,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                  child: Text(saving ? 'Saving...' : 'Save Quiz to Server',
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                ),
+              ),
+            ]),
           ),
-          const SizedBox(height: 20),
-          SizedBox(width: double.infinity, height: 50,
-            child: ElevatedButton(
-              onPressed: () => Navigator.pop(context),
-              style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primary,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-              child: const Text('Create & Add Questions',
-                  style: TextStyle(fontWeight: FontWeight.w700)),
-            ),
-          ),
-        ]),
+        ),
       ),
     );
   }

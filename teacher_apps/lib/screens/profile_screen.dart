@@ -328,74 +328,56 @@ class _ProfileScreenState extends State<ProfileScreen> {
         : 'teacher@nshlms.com';
     final designation = authProvider.teacherDesignation.isNotEmpty
         ? authProvider.teacherDesignation
-        : 'Senior Faculty Member';
+        : 'Faculty Member';
     final school = authProvider.schoolName.isNotEmpty
         ? authProvider.schoolName
         : 'Nepal School Hub (NSHLMS)';
+    final phone = authProvider.teacherPhone.isNotEmpty ? authProvider.teacherPhone : 'Not provided';
+    final addressParts = [authProvider.teacherAddress, authProvider.teacherCity]
+        .where((s) => s.trim().isNotEmpty)
+        .toList();
+    final address = addressParts.isNotEmpty ? addressParts.join(', ') : 'Not provided';
+    final inCharge = authProvider.classInchargeInfo;
+    final inChargeLabel = inCharge != null
+        ? '${inCharge['class_name'] ?? ''} ${inCharge['section_name'] != null ? '— ${inCharge['section_name']}' : ''}'.trim()
+        : null;
 
     return Scaffold(
       backgroundColor: isDark ? AppTheme.darkBg : AppTheme.lightBg,
       appBar: AppBar(
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Image.asset('assets/icons/3d/nav_profile.png', width: 26, height: 26, fit: BoxFit.contain),
-            const SizedBox(width: 8),
-            const Text('My Profile (मेरो प्रोफाइल)'),
-          ],
+        title: const Text(
+          'Profile',
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
         ),
         automaticallyImplyLeading: false,
         actions: [
-          // Cloud Sync Button with 3D Rocket icon
           IconButton(
             icon: _isSyncing
                 ? const SizedBox(
-                    width: 20,
-                    height: 20,
+                    width: 18,
+                    height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.primary),
                   )
-                : Image.asset('assets/icons/3d/rocket.png', width: 22, height: 22, fit: BoxFit.contain),
-            tooltip: 'Sync with Nepal School Hub MIS',
+                : const Icon(Icons.sync_rounded, size: 22),
+            tooltip: 'Sync Profile',
             onPressed: _isSyncing
                 ? null
                 : () => _performCloudSync(context, teacherProvider, authProvider),
           ),
-          // Theme switch pill
-          GestureDetector(
-            onTap: () => themeProvider.toggle(),
-            child: Container(
-              width: 52,
-              height: 28,
-              margin: const EdgeInsets.only(right: 16),
-              decoration: BoxDecoration(
-                color: isDark ? AppTheme.primary : AppTheme.grey.withOpacity(0.3),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: AnimatedAlign(
-                duration: const Duration(milliseconds: 200),
-                alignment: isDark ? Alignment.centerRight : Alignment.centerLeft,
-                child: Container(
-                  width: 22,
-                  height: 22,
-                  margin: const EdgeInsets.all(3),
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
-                    size: 13,
-                    color: isDark ? AppTheme.primary : AppTheme.orange,
-                  ),
-                ),
-              ),
+          IconButton(
+            icon: Icon(
+              isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+              size: 22,
             ),
+            tooltip: isDark ? 'Light Mode' : 'Dark Mode',
+            onPressed: () => themeProvider.toggle(),
           ),
+          const SizedBox(width: 4),
         ],
       ),
       body: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(18, 6, 18, 100),
+        padding: const EdgeInsets.fromLTRB(18, 8, 18, 100),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -403,947 +385,385 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const Padding(
                 padding: EdgeInsets.only(bottom: 12),
                 child: LinearProgressIndicator(
-                  minHeight: 3,
+                  minHeight: 2.5,
                   backgroundColor: Colors.transparent,
                   valueColor: AlwaysStoppedAnimation<Color>(AppTheme.primary),
                 ),
               ),
 
-            // Teacher Digital ID Card (Veda Smart Guru Pass)
-            InkWell(
-              onTap: () => _showDigitalIdCardModal(context, authProvider, isDark),
-              borderRadius: BorderRadius.circular(24),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [
-                      Color(0xFF0F4C81),
-                      Color(0xFF1E3A8A),
-                      Color(0xFF2563EB),
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF0F4C81).withOpacity(0.4),
-                      blurRadius: 18,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  children: [
-                    // Top Row: School Tag & Hologram
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 28,
-                                height: 28,
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  shape: BoxShape.circle,
-                                  boxShadow: [
-                                    BoxShadow(color: Colors.black.withOpacity(0.15), blurRadius: 4),
-                                  ],
-                                ),
-                                clipBehavior: Clip.antiAlias,
-                                child: authProvider.schoolLogo != null && authProvider.schoolLogo!.startsWith('http')
-                                    ? Image.network(
-                                        authProvider.schoolLogo!,
-                                        fit: BoxFit.cover,
-                                        errorBuilder: (_, __, ___) => Image.asset('assets/icons/app_icon.png', fit: BoxFit.cover),
-                                      )
-                                    : Image.asset('assets/icons/app_icon.png', fit: BoxFit.cover),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  school.toUpperCase(),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: 0.8,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.2),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: Colors.white.withOpacity(0.3),
-                              width: 0.8,
-                            ),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.verified_rounded, color: Colors.white, size: 12),
-                              SizedBox(width: 3),
-                              Text(
-                                'NEB VERIFIED',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 0.5,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 18),
-
-                    // Avatar & Name Row
-                    Row(
-                      children: [
-                        // Interactive Avatar with Camera Upload (Auto WebP)
-                        GestureDetector(
-                          onTap: () => _pickAndUploadPhoto(context, authProvider),
-                          child: Stack(
-                            alignment: Alignment.bottomRight,
-                            children: [
-                              Container(
-                                width: 72,
-                                height: 72,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  gradient: const LinearGradient(
-                                    colors: [Color(0xFF38BDF8), Color(0xFF818CF8)],
-                                  ),
-                                  border: Border.all(
-                                    color: Colors.white,
-                                    width: 2.5,
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withOpacity(0.25),
-                                      blurRadius: 10,
-                                      offset: const Offset(0, 4),
-                                    ),
-                                  ],
-                                ),
-                                clipBehavior: Clip.antiAlias,
-                                child: authProvider.teacherAvatar.isNotEmpty
-                                    ? (authProvider.teacherAvatar.startsWith('http')
-                                        ? CachedNetworkImage(
-                                            imageUrl: authProvider.teacherAvatar,
-                                            fit: BoxFit.cover,
-                                            placeholder: (_, __) => const Center(
-                                              child: SizedBox(
-                                                width: 20,
-                                                height: 20,
-                                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                                              ),
-                                            ),
-                                            errorWidget: (_, __, ___) => Image.asset(
-                                              'assets/images/illustrations/teacher_profile.png',
-                                              fit: BoxFit.cover,
-                                              errorBuilder: (_, __, ___) => Container(color: const Color(0xFF0F4C81)),
-                                            ),
-                                          )
-                                        : Image.asset(
-                                            authProvider.teacherAvatar,
-                                            fit: BoxFit.cover,
-                                            errorBuilder: (_, __, ___) => Image.asset(
-                                              'assets/images/illustrations/teacher_profile.png',
-                                              fit: BoxFit.cover,
-                                              errorBuilder: (_, __, ___) => Container(color: const Color(0xFF0F4C81)),
-                                            ),
-                                          ))
-                                    : Image.asset(
-                                        'assets/images/illustrations/teacher_profile.png',
-                                        fit: BoxFit.cover,
-                                        errorBuilder: (_, __, ___) => Container(color: const Color(0xFF0F4C81)),
-                                      ),
-                              ),
-                              Container(
-                                width: 24,
-                                height: 24,
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  shape: BoxShape.circle,
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withOpacity(0.25),
-                                      blurRadius: 4,
-                                    ),
-                                  ],
-                                ),
-                                child: const Center(
-                                  child: Icon(
-                                    Icons.camera_alt_rounded,
-                                    size: 13,
-                                    color: AppTheme.primary,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      name,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 17,
-                                        fontWeight: FontWeight.w900,
-                                        letterSpacing: -0.2,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF10B981).withOpacity(0.9),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: const Text(
-                                      'WebP ⚡',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 9,
-                                        fontWeight: FontWeight.w900,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                designation,
-                                style: const TextStyle(
-                                  color: Color(0xFFBAE6FD),
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                email,
-                                style: TextStyle(
-                                  color: Colors.white.withOpacity(0.85),
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 18),
-
-                    // Divider
-                    Divider(
-                      color: Colors.white.withOpacity(0.2),
-                      height: 1,
-                    ),
-                    const SizedBox(height: 14),
-
-                    // ID and Verification Footer
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.badge_outlined,
-                              size: 14,
-                              color: Colors.white70,
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              'ID: ${authProvider.teacherEmployeeCode}',
-                              style: TextStyle(
-                                color: Colors.white.withOpacity(0.9),
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ],
-                        ),
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.qr_code_rounded,
-                              size: 14,
-                              color: Color(0xFFFBBF24),
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              'Tap for Smart Pass ↗',
-                              style: TextStyle(
-                                color: Colors.amber.shade200,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ],
+            // 1. Clean Profile Header Card
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: isDark ? AppTheme.darkCard : Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: isDark ? AppTheme.darkCardBorder : AppTheme.cardBorder,
                 ),
               ),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      GestureDetector(
+                        onTap: () => _pickAndUploadPhoto(context, authProvider),
+                        child: Stack(
+                          alignment: Alignment.bottomRight,
+                          children: [
+                            Container(
+                              width: 72,
+                              height: 72,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: AppTheme.primary.withValues(alpha: 0.1),
+                                border: Border.all(
+                                  color: AppTheme.primary.withValues(alpha: 0.25),
+                                  width: 2,
+                                ),
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: authProvider.teacherAvatar.isNotEmpty
+                                  ? (authProvider.teacherAvatar.startsWith('http')
+                                      ? CachedNetworkImage(
+                                          imageUrl: authProvider.teacherAvatar,
+                                          fit: BoxFit.cover,
+                                          placeholder: (_, __) => const Center(
+                                            child: SizedBox(
+                                              width: 18,
+                                              height: 18,
+                                              child: CircularProgressIndicator(strokeWidth: 2),
+                                            ),
+                                          ),
+                                          errorWidget: (_, __, ___) => Image.asset(
+                                            'assets/images/illustrations/teacher_profile.png',
+                                            fit: BoxFit.cover,
+                                          ),
+                                        )
+                                      : Image.asset(
+                                          authProvider.teacherAvatar,
+                                          fit: BoxFit.cover,
+                                        ))
+                                  : Image.asset(
+                                      'assets/images/illustrations/teacher_profile.png',
+                                      fit: BoxFit.cover,
+                                    ),
+                            ),
+                            Container(
+                              width: 24,
+                              height: 24,
+                              decoration: BoxDecoration(
+                                color: AppTheme.primary,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: isDark ? AppTheme.darkCard : Colors.white,
+                                  width: 2,
+                                ),
+                              ),
+                              child: const Icon(Icons.camera_alt_rounded, size: 12, color: Colors.white),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              name,
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.2,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              designation,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.primary,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              '${authProvider.teacherEmployeeCode} • $school',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: AppTheme.darkSubtext,
+                                fontWeight: FontWeight.w500,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => _showEditProfileDialog(context, authProvider, isDark),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: isDark ? Colors.white : AppTheme.dark,
+                            side: BorderSide(
+                              color: isDark ? AppTheme.darkCardBorder : AppTheme.cardBorder,
+                            ),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                          ),
+                          icon: const Icon(Icons.edit_outlined, size: 16),
+                          label: const Text('Edit Profile', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: () => _showDigitalIdCardModal(context, authProvider, isDark),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.primary,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                          ),
+                          icon: const Icon(Icons.badge_outlined, size: 16),
+                          label: const Text('Digital ID', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 16),
 
-            // 5 Key Stats Row with 3D Icons
+            const SizedBox(height: 14),
+
+            // 2. Clean 3-Metric Summary Bar
             Container(
-              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
+              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
               decoration: BoxDecoration(
                 color: isDark ? AppTheme.darkCard : Colors.white,
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(
                   color: isDark ? AppTheme.darkCardBorder : AppTheme.cardBorder,
-                  width: 1,
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF0F172A).withOpacity(isDark ? 0.2 : 0.03),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _StatBox(label: 'Classes', value: '${teacherProvider.classesCount}', icon: Icons.class_rounded, imageIcon3d: 'assets/icons/3d/my_classes.png', color: AppTheme.primary),
-                  _StatBox(label: 'Students', value: '${teacherProvider.studentsCount}', icon: Icons.groups_rounded, imageIcon3d: 'assets/icons/3d/student_info.png', color: AppTheme.purple),
-                  _StatBox(label: 'Haziri', value: '${teacherProvider.stats['average_attendance'] ?? '96%'}', icon: Icons.how_to_reg_rounded, imageIcon3d: 'assets/icons/3d/fluent_clipboard.png', color: AppTheme.green),
-                  _StatBox(label: 'Courses', value: '${teacherProvider.teacherClasses.length}', icon: Icons.history_edu_rounded, imageIcon3d: 'assets/icons/3d/fluent_books.png', color: AppTheme.orange),
-                  _StatBox(label: 'Rating', value: '4.9 ⭐', icon: Icons.star_rounded, imageIcon3d: 'assets/icons/3d/medal.png', color: const Color(0xFFF59E0B)),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            // ==========================================
-            // TEACHER FULL PROFILE DETAILS (शिक्षकको पूर्ण विवरण)
-            // ==========================================
-            SectionHeader(
-              title: 'Teacher Profile Details (पूर्ण विवरण)',
-              subtitle: 'Official faculty record from Nepal School Hub MIS',
-              trailing: GestureDetector(
-                onTap: () => _showEditProfileDialog(context, authProvider, isDark),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: AppTheme.primary.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppTheme.primary.withOpacity(0.2)),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.edit_note_rounded, size: 16, color: AppTheme.primary),
-                      SizedBox(width: 4),
-                      Text(
-                        'Edit',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.primary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-
-            // Card 1: Personal & Demographics (Pastel Clay)
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: isDark ? AppTheme.darkCard : Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: isDark ? AppTheme.darkCardBorder : const Color(0xFFE2E8F0),
-                  width: 1,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF0F172A).withOpacity(isDark ? 0.2 : 0.04),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFEFF6FF),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Center(
-                          child: Image.asset('assets/icons/3d/nav_profile.png', width: 24, height: 24),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Personal & Identity Record',
-                              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900),
-                            ),
-                            Text(
-                              'Demographic data verified with NEB',
-                              style: TextStyle(fontSize: 11, color: AppTheme.darkSubtext),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF1F5F9),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          authProvider.teacherEmployeeCode,
-                          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF475569)),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  const Divider(height: 1),
-                  const SizedBox(height: 12),
-                  _buildDetailRow('Full Name (नाम):', name, isBold: true),
-                  _buildDetailRow('Gender (लिङ्ग):', authProvider.teacherGender),
-                  _buildDetailRow(
-                    'Blood Group (रक्त समूह):',
-                    authProvider.teacherBloodType,
-                    badgeColor: const Color(0xFFFEE2E2),
-                    badgeTextColor: const Color(0xFFDC2626),
-                  ),
-                  _buildDetailRow('Religion (धर्म):', authProvider.teacherReligion),
-                  _buildDetailRow('Teacher ID (आईडी):', 'TCH-${authProvider.teacherId}'),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // Card 2: Contact & Location (Pastel Emerald)
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: isDark ? AppTheme.darkCard : Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: isDark ? AppTheme.darkCardBorder : const Color(0xFFE2E8F0),
-                  width: 1,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF0F172A).withOpacity(isDark ? 0.2 : 0.04),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFECFDF5),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Center(
-                          child: Image.asset('assets/icons/3d/map_pin.png', width: 24, height: 24),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Contact & Residence (सम्पर्क र ठेगाना)',
-                              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900),
-                            ),
-                            Text(
-                              'Phone, WhatsApp & Official Address',
-                              style: TextStyle(fontSize: 11, color: AppTheme.darkSubtext),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  const Divider(height: 1),
-                  const SizedBox(height: 12),
-                  // Phone Row with Quick Action Buttons
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('Mobile Phone (+977):', style: TextStyle(fontSize: 11, color: AppTheme.darkSubtext)),
-                          const SizedBox(height: 2),
-                          Text(
-                            authProvider.teacherPhone.isNotEmpty ? authProvider.teacherPhone : '9841200006',
-                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
-                          ),
-                        ],
-                      ),
-                      Row(
-                        children: [
-                          IconButton(
-                            onPressed: () => _makePhoneCall(authProvider.teacherPhone.isNotEmpty ? authProvider.teacherPhone : '9841200006'),
-                            icon: const Icon(Icons.phone_in_talk_rounded, size: 18, color: AppTheme.green),
-                            tooltip: 'Direct Call',
-                            style: IconButton.styleFrom(backgroundColor: const Color(0xFFDCFCE7), padding: const EdgeInsets.all(8)),
-                          ),
-                          const SizedBox(width: 6),
-                          IconButton(
-                            onPressed: () => _openWhatsApp(authProvider.teacherPhone.isNotEmpty ? authProvider.teacherPhone : '9841200006', 'Namaste Guru!'),
-                            icon: const Icon(Icons.chat_bubble_rounded, size: 18, color: Color(0xFF10B981)),
-                            tooltip: 'WhatsApp Message',
-                            style: IconButton.styleFrom(backgroundColor: const Color(0xFFD1FAE5), padding: const EdgeInsets.all(8)),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  // Email Row with Send Email Button
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('Official Email (इमेल):', style: TextStyle(fontSize: 11, color: AppTheme.darkSubtext)),
-                            const SizedBox(height: 2),
-                            Text(
-                              email,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: () => _sendEmail(email, 'Faculty Academic Communication'),
-                        icon: const Icon(Icons.mail_outline_rounded, size: 18, color: AppTheme.primary),
-                        tooltip: 'Send Email',
-                        style: IconButton.styleFrom(backgroundColor: const Color(0xFFEFF6FF), padding: const EdgeInsets.all(8)),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  _buildDetailRow('Current Address (ठेगाना):', authProvider.teacherAddress.isNotEmpty ? authProvider.teacherAddress : 'Siraha-1'),
-                  _buildDetailRow('City / District (सहर/जिल्ला):', authProvider.teacherCity.isNotEmpty ? authProvider.teacherCity : 'Siraha'),
-                  _buildDetailRow('Postal / ZIP Code:', authProvider.teacherZip),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // Card 3: Academic & Authority (Pastel Purple/Amber)
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: isDark ? AppTheme.darkCard : Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: isDark ? AppTheme.darkCardBorder : const Color(0xFFE2E8F0),
-                  width: 1,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF0F172A).withOpacity(isDark ? 0.2 : 0.04),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFAF5FF),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Center(
-                          child: Image.asset('assets/icons/3d/crown.png', width: 24, height: 24),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Academic Status & Faculty Duties',
-                              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900),
-                            ),
-                            Text(
-                              'Designation, Class Incharge & Roles',
-                              style: TextStyle(fontSize: 11, color: AppTheme.darkSubtext),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  const Divider(height: 1),
-                  const SizedBox(height: 12),
-                  _buildDetailRow('Faculty Designation:', designation, isBold: true),
-                  _buildDetailRow(
-                    'Class In-charge:',
-                    authProvider.classInchargeInfo != null
-                        ? '${authProvider.classInchargeInfo!['class_name']} - ${authProvider.classInchargeInfo!['section_name']}'
-                        : 'Class 1 - A (Room 101)',
-                    badgeColor: const Color(0xFFFEF3C7),
-                    badgeTextColor: const Color(0xFFD97706),
-                  ),
-                  _buildDetailRow('School Affiliation:', school),
-                  _buildDetailRow('Campus Location:', authProvider.schoolAddress),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      _buildChip('Senior Faculty', const Color(0xFFEFF6FF), AppTheme.primary),
-                      _buildChip('Class Teacher In-Charge', const Color(0xFFFEF3C7), const Color(0xFFB45309)),
-                      _buildChip('Attendance Lead', const Color(0xFFDCFCE7), AppTheme.green),
-                      _buildChip('Exam Moderator', const Color(0xFFFAF5FF), AppTheme.purple),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // Card 4: WebP Smart Photo Optimizer Banner
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFE0F2FE), Color(0xFFF0FDF4)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFFBAE6FD)),
               ),
               child: Row(
                 children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 6),
-                      ],
-                    ),
-                    child: Center(
-                      child: Image.asset('assets/icons/3d/camera.png', width: 28, height: 28),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Text(
-                              'Auto WebP Conversion',
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w900,
-                                color: Color(0xFF0F4C81),
-                              ),
-                            ),
-                            SizedBox(width: 4),
-                            Icon(Icons.auto_awesome, size: 14, color: AppTheme.primary),
-                          ],
-                        ),
-                        SizedBox(height: 2),
-                        Text(
-                          'Photos uploaded are auto-converted to .webp on the server for ultra-fast loading.',
-                          style: TextStyle(fontSize: 11, color: Color(0xFF334155), height: 1.3),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  ElevatedButton(
-                    onPressed: () => _pickAndUploadPhoto(context, authProvider),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.primary,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.upload_rounded, size: 15),
-                        SizedBox(width: 4),
-                        Text('Photo', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5)),
-                      ],
-                    ),
-                  ),
+                  _buildSummaryMetric('Classes', '${teacherProvider.classesCount}', isDark),
+                  Container(width: 1, height: 28, color: isDark ? AppTheme.darkCardBorder : AppTheme.cardBorder),
+                  _buildSummaryMetric('Students', '${teacherProvider.studentsCount}', isDark),
+                  Container(width: 1, height: 28, color: isDark ? AppTheme.darkCardBorder : AppTheme.cardBorder),
+                  _buildSummaryMetric('Attendance', '${teacherProvider.stats['average_attendance'] ?? '96%'}', isDark),
                 ],
               ),
             ),
+
             const SizedBox(height: 20),
 
-            // Faculty Utilities (सुविधाहरू & Perks)
-            const SectionHeader(
-              title: 'Faculty Utilities & Records (सुविधाहरू)',
-              subtitle: 'Leaves, Payslips & Timetable tools',
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: _buildFacultyToolCard(
-                    title: 'Leave Balance',
-                    subtitle: '14 Days Available',
-                    icon: Icons.event_available_rounded,
-                    imageIcon3d: 'assets/icons/3d/student_leave.png',
-                    color: AppTheme.purple,
-                    isDark: isDark,
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const LeaveApplicationScreen()),
-                    ),
-                    onLongPress: () => _showLeaveBalanceDialog(context, authProvider, isDark),
-                  ),
+            // 3. Contact & Faculty Details
+            const Padding(
+              padding: EdgeInsets.only(left: 4, bottom: 8),
+              child: Text(
+                'CONTACT & FACULTY INFO',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.8,
+                  color: AppTheme.darkSubtext,
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _buildFacultyToolCard(
-                    title: 'Salary & Payslip',
-                    subtitle: 'रु. ५८,५०० (Ashwin)',
-                    icon: Icons.receipt_long_rounded,
-                    imageIcon3d: 'assets/icons/3d/wallet.png',
+              ),
+            ),
+            Container(
+              decoration: BoxDecoration(
+                color: isDark ? AppTheme.darkCard : Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: isDark ? AppTheme.darkCardBorder : AppTheme.cardBorder,
+                ),
+              ),
+              child: Column(
+                children: [
+                  _buildCleanInfoRow(Icons.email_outlined, 'Email', email, isDark),
+                  _buildCleanInfoRow(Icons.phone_outlined, 'Phone', phone, isDark),
+                  _buildCleanInfoRow(Icons.location_on_outlined, 'Address', address, isDark),
+                  if (inChargeLabel != null && inChargeLabel.isNotEmpty)
+                    _buildCleanInfoRow(Icons.school_outlined, 'Class In-Charge', inChargeLabel, isDark, showDivider: false)
+                  else
+                    _buildCleanInfoRow(
+                      Icons.bloodtype_outlined,
+                      'Blood Group & Gender',
+                      '${authProvider.teacherBloodType} • ${authProvider.teacherGender}',
+                      isDark,
+                      showDivider: false,
+                    ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 20),
+
+            // 4. Quick Access
+            const Padding(
+              padding: EdgeInsets.only(left: 4, bottom: 8),
+              child: Text(
+                'RECORDS & UTILITIES',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.8,
+                  color: AppTheme.darkSubtext,
+                ),
+              ),
+            ),
+            Container(
+              decoration: BoxDecoration(
+                color: isDark ? AppTheme.darkCard : Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: isDark ? AppTheme.darkCardBorder : AppTheme.cardBorder,
+                ),
+              ),
+              child: Column(
+                children: [
+                  _buildCleanNavTile(
+                    icon: Icons.receipt_long_outlined,
                     color: AppTheme.green,
+                    title: 'Salary & Payslips',
+                    subtitle: 'Monthly salary statements & tax TDS',
                     isDark: isDark,
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const PayslipScreen()),
-                    ),
-                    onLongPress: () => _showSalaryDialog(context, authProvider, isDark),
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PayslipScreen())),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: _buildFacultyToolCard(
-                    title: 'Academic Calendar',
-                    subtitle: '२०८१ B.S. Holidays',
-                    icon: Icons.calendar_month_rounded,
-                    imageIcon3d: 'assets/icons/3d/calendar.png',
-                    color: AppTheme.primary,
+                  _buildCleanNavTile(
+                    icon: Icons.event_available_outlined,
+                    color: AppTheme.purple,
+                    title: 'Leave Applications',
+                    subtitle: 'Apply for leave & check balance',
                     isDark: isDark,
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LeaveApplicationScreen())),
+                  ),
+                  _buildCleanNavTile(
+                    icon: Icons.calendar_month_outlined,
+                    color: AppTheme.primary,
+                    title: 'Academic Calendar',
+                    subtitle: 'Holidays & term schedule',
+                    isDark: isDark,
+                    showDivider: false,
                     onTap: () => _showCalendarDialog(context, isDark),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _buildFacultyToolCard(
-                    title: 'Syllabus Tracker',
-                    subtitle: '78% Course Finished',
-                    icon: Icons.pie_chart_outline_rounded,
-                    imageIcon3d: 'assets/icons/3d/target.png',
-                    color: AppTheme.orange,
-                    isDark: isDark,
-                    onTap: () => _showSyllabusDialog(context, isDark),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
-            const SizedBox(height: 22),
 
-            // App Settings & Preferences
-            const SectionHeader(
-              title: 'Settings & Security (सेटिङ्स)',
-              subtitle: 'Preferences, language and session',
+            const SizedBox(height: 20),
+
+            // 5. Account & Preferences
+            const Padding(
+              padding: EdgeInsets.only(left: 4, bottom: 8),
+              child: Text(
+                'ACCOUNT & PREFERENCES',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.8,
+                  color: AppTheme.darkSubtext,
+                ),
+              ),
             ),
-            const SizedBox(height: 10),
-            AppCard(
-              padding: EdgeInsets.zero,
+            Container(
+              decoration: BoxDecoration(
+                color: isDark ? AppTheme.darkCard : Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: isDark ? AppTheme.darkCardBorder : AppTheme.cardBorder,
+                ),
+              ),
               child: Column(
                 children: [
-                  _SettingsTile(
-                    imageIcon3d: 'assets/icons/3d/nav_profile.png',
-                    color: AppTheme.primary,
-                    label: 'Edit Teacher Profile',
-                    subtitle: 'Name, Phone, Address, City credentials',
-                    onTap: () => _showEditProfileDialog(context, authProvider, isDark),
-                  ),
-                  _SettingsTile(
-                    imageIcon3d: 'assets/icons/3d/lock.png',
+                  _buildCleanNavTile(
+                    icon: Icons.lock_outline_rounded,
                     color: AppTheme.orange,
-                    label: 'Change Password & Security (पासवर्ड)',
-                    subtitle: 'Update login credentials & authentication',
+                    title: 'Change Password',
+                    subtitle: 'Update login credentials',
+                    isDark: isDark,
                     onTap: () => _showChangePasswordDialog(context, authProvider, isDark),
                   ),
-                  _SettingsTile(
-                    imageIcon3d: 'assets/icons/3d/target.png',
-                    color: AppTheme.purple,
-                    label: 'Biometric Login (बायोमेट्रिक)',
-                    subtitle: _biometricEnabled
-                        ? 'Enabled • Fingerprint & Face ID active'
-                        : 'Disabled • Password login required',
-                    trailing: Switch(
-                      value: _biometricEnabled,
-                      onChanged: (v) => _toggleBiometric(v),
-                      activeColor: AppTheme.primary,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    onTap: () => _toggleBiometric(!_biometricEnabled),
-                  ),
-                  _SettingsTile(
-                    imageIcon3d: 'assets/icons/3d/clock.png',
+                  _buildCleanNavTile(
+                    icon: Icons.timer_outlined,
                     color: const Color(0xFF0284C7),
-                    label: 'Active Session (२४ घण्टे सत्र)',
-                    subtitle: 'Auto-logout after 24 hrs for security',
-                    value: authProvider.sessionRemainingFormatted,
+                    title: 'Active Session (24h)',
+                    subtitle: authProvider.sessionRemainingFormatted,
+                    isDark: isDark,
                     onTap: () => _showSessionInfoDialog(context, authProvider, isDark),
                   ),
-                  _SettingsTile(
-                    imageIcon3d: 'assets/icons/3d/bulb.png',
-                    color: const Color(0xFFEAB308),
-                    label: 'Dark Mode (रातीको मोड)',
-                    subtitle: isDark ? 'Currently Dark Theme' : 'Currently Light Theme',
-                    trailing: Switch(
-                      value: isDark,
-                      onChanged: (_) => themeProvider.toggle(),
-                      activeColor: AppTheme.primary,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    onTap: () => themeProvider.toggle(),
+                  _buildCleanSwitchTile(
+                    icon: Icons.fingerprint_rounded,
+                    color: AppTheme.purple,
+                    title: 'Biometric Login',
+                    value: _biometricEnabled,
+                    isDark: isDark,
+                    onChanged: (v) => _toggleBiometric(v),
                   ),
-                  _SettingsTile(
-                    imageIcon3d: 'assets/icons/3d/bell.png',
+                  _buildCleanSwitchTile(
+                    icon: Icons.notifications_none_rounded,
                     color: const Color(0xFFF97316),
-                    label: 'Attendance & Push Alerts',
-                    subtitle: 'Get notified for substitute periods',
-                    trailing: Switch(
-                      value: _pushAlertsEnabled,
-                      onChanged: (v) {
-                        setState(() => _pushAlertsEnabled = v);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(v
-                                ? 'Attendance and substitute alerts enabled.'
-                                : 'Push alerts muted.'),
-                            duration: const Duration(seconds: 2),
-                          ),
-                        );
-                      },
-                      activeColor: AppTheme.primary,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    onTap: () {
-                      setState(() => _pushAlertsEnabled = !_pushAlertsEnabled);
+                    title: 'Push Notifications',
+                    value: _pushAlertsEnabled,
+                    isDark: isDark,
+                    onChanged: (v) {
+                      setState(() => _pushAlertsEnabled = v);
                     },
                   ),
-                  _SettingsTile(
-                    imageIcon3d: 'assets/icons/3d/flag.png',
+                  _buildCleanNavTile(
+                    icon: Icons.translate_rounded,
                     color: const Color(0xFF0D9488),
-                    label: 'App Language',
-                    value: _selectedLanguage,
+                    title: 'Language',
+                    subtitle: _selectedLanguage,
+                    isDark: isDark,
                     onTap: () => _showLanguageDialog(context, isDark),
                   ),
-                  _SettingsTile(
-                    imageIcon3d: 'assets/icons/3d/rocket.png',
-                    color: AppTheme.primary,
-                    label: 'Nepal School Hub Cloud Sync',
-                    value: _isSyncing ? 'Syncing...' : 'Online (MIS Sync)',
-                    trailing: _isSyncing
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.primary),
-                          )
-                        : null,
-                    onTap: _isSyncing
-                        ? () {}
-                        : () => _performCloudSync(context, teacherProvider, authProvider),
-                  ),
-                  _SettingsTile(
-                    imageIcon3d: 'assets/icons/3d/chat_bubble.png',
+                  _buildCleanNavTile(
+                    icon: Icons.support_agent_rounded,
                     color: AppTheme.green,
-                    label: 'Faculty Helpdesk & Support',
-                    subtitle: 'Hotline: 01-5970000 • WhatsApp & Email',
+                    title: 'Help & Support',
+                    subtitle: 'Contact school IT & helpdesk',
+                    isDark: isDark,
+                    showDivider: false,
                     onTap: () => _showHelpdeskDialog(context, authProvider, isDark),
                   ),
-                  _SettingsTile(
-                    imageIcon3d: 'assets/icons/3d/fire.png',
-                    color: AppTheme.red,
-                    label: 'Sign Out (बाहिर निस्कनुहोस्)',
-                    showDivider: false,
-                    onTap: () => _showSignOutDialog(context, authProvider),
-                  ),
                 ],
+              ),
+            ),
+
+            const SizedBox(height: 22),
+
+            // 6. Clean Sign Out Button
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => _showSignOutDialog(context, authProvider),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppTheme.red,
+                  side: BorderSide(color: AppTheme.red.withValues(alpha: 0.35)),
+                  backgroundColor: AppTheme.red.withValues(alpha: 0.05),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                icon: const Icon(Icons.logout_rounded, size: 18),
+                label: const Text(
+                  'Sign Out',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                ),
               ),
             ),
           ],
@@ -1352,6 +772,140 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  Widget _buildSummaryMetric(String label, String value, bool isDark) {
+    return Expanded(
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w900,
+              color: isDark ? Colors.white : AppTheme.dark,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.darkSubtext,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCleanInfoRow(IconData icon, String label, String value, bool isDark, {bool showDivider = true}) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              Icon(icon, size: 18, color: AppTheme.darkSubtext),
+              const SizedBox(width: 12),
+              Text(
+                label,
+                style: const TextStyle(fontSize: 12.5, color: AppTheme.darkSubtext, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  value,
+                  textAlign: TextAlign.end,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? Colors.white : AppTheme.dark,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (showDivider)
+          Divider(height: 1, indent: 46, color: isDark ? AppTheme.darkCardBorder : AppTheme.cardBorder),
+      ],
+    );
+  }
+
+  Widget _buildCleanNavTile({
+    required IconData icon,
+    required Color color,
+    required String title,
+    required String subtitle,
+    required bool isDark,
+    required VoidCallback onTap,
+    bool showDivider = true,
+  }) {
+    return Column(
+      children: [
+        ListTile(
+          onTap: onTap,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+          leading: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 19, color: color),
+          ),
+          title: Text(title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+          subtitle: Text(
+            subtitle,
+            style: const TextStyle(fontSize: 11.5, color: AppTheme.darkSubtext),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          trailing: const Icon(Icons.chevron_right_rounded, size: 20, color: AppTheme.grey),
+        ),
+        if (showDivider)
+          Divider(height: 1, indent: 68, color: isDark ? AppTheme.darkCardBorder : AppTheme.cardBorder),
+      ],
+    );
+  }
+
+  Widget _buildCleanSwitchTile({
+    required IconData icon,
+    required Color color,
+    required String title,
+    required bool value,
+    required bool isDark,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return Column(
+      children: [
+        ListTile(
+          onTap: () => onChanged(!value),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+          leading: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 19, color: color),
+          ),
+          title: Text(title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+          trailing: Switch(
+            value: value,
+            onChanged: onChanged,
+            activeColor: AppTheme.primary,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+        ),
+        Divider(height: 1, indent: 68, color: isDark ? AppTheme.darkCardBorder : AppTheme.cardBorder),
+      ],
+    );
+  }
   Widget _buildFacultyToolCard({
     required String title,
     required String subtitle,
@@ -1781,9 +1335,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // ---------------------------------------------------------------------------
   void _showEditProfileDialog(BuildContext context, AuthProvider authProvider, bool isDark) {
     final nameCtrl = TextEditingController(text: authProvider.teacherName);
-    final phoneCtrl = TextEditingController(text: authProvider.teacherPhone.isNotEmpty ? authProvider.teacherPhone : '9841200006');
-    final addressCtrl = TextEditingController(text: authProvider.teacherAddress.isNotEmpty ? authProvider.teacherAddress : 'Siraha-1');
-    final cityCtrl = TextEditingController(text: authProvider.teacherCity.isNotEmpty ? authProvider.teacherCity : 'Siraha');
+    final phoneCtrl = TextEditingController(text: authProvider.teacherPhone);
+    final addressCtrl = TextEditingController(text: authProvider.teacherAddress);
+    final cityCtrl = TextEditingController(text: authProvider.teacherCity);
+    final dobCtrl = TextEditingController(text: authProvider.teacherBirthday);
     String selectedBloodType = authProvider.teacherBloodType.isNotEmpty ? authProvider.teacherBloodType : 'O+ve';
     String selectedGender = authProvider.teacherGender.isNotEmpty ? authProvider.teacherGender : 'Female';
 
@@ -1830,6 +1385,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 _buildFormInput('Current Address (ठेगाना)', addressCtrl, Icons.home_rounded),
                 const SizedBox(height: 12),
                 _buildFormInput('City / District (सहर/जिल्ला)', cityCtrl, Icons.location_city_rounded),
+                const SizedBox(height: 12),
+                _buildFormInput('Date of Birth (YYYY-MM-DD)', dobCtrl, Icons.cake_rounded),
                 const SizedBox(height: 12),
                 // Blood Type & Gender Row
                 Row(
@@ -1950,6 +1507,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         'phone': phoneCtrl.text.trim(),
                         'address': addressCtrl.text.trim(),
                         'city': cityCtrl.text.trim(),
+                        'birthday': dobCtrl.text.trim(),
                         'blood_type': selectedBloodType,
                         'gender': selectedGender,
                       });

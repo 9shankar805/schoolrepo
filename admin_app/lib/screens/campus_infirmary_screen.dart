@@ -130,7 +130,7 @@ class _CampusInfirmaryScreenState extends State<CampusInfirmaryScreen>
     final criticalCount = (_kpis['critical_alerts'] as int?) ?? 0;
 
     return Scaffold(
-      backgroundColor: AppTheme.lightBg,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

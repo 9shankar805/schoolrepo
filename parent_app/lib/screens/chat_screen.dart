@@ -65,18 +65,144 @@ class _ChatListScreenState extends State<ChatListScreen> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                DropdownButtonFormField<int>(
-                  value: selectedTeacherId,
-                  decoration: InputDecoration(labelText: 'Select Teacher', filled: true, fillColor: fillColor),
-                  items: teachers
-                      .where((t) => t.id > 0)
-                      .map((t) => DropdownMenuItem(
-                            value: t.id,
-                            child: Text('${t.name} (${t.subject})', overflow: TextOverflow.ellipsis),
-                          ))
-                      .toList(),
-                  onChanged: (val) {
-                    if (val != null) setSheetState(() => selectedTeacherId = val);
+                Builder(
+                  builder: (fieldCtx) {
+                    final validTeachers = teachers.where((t) => t.id > 0).toList();
+                    final selectedTeacher = validTeachers.isNotEmpty
+                        ? validTeachers.firstWhere(
+                            (t) => t.id == selectedTeacherId,
+                            orElse: () => validTeachers.first,
+                          )
+                        : teachers.first;
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () async {
+                        final pickedId = await showModalBottomSheet<int>(
+                          context: ctx,
+                          isScrollControlled: true,
+                          shape: const RoundedRectangleBorder(
+                            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                          ),
+                          builder: (pickerCtx) {
+                            String query = '';
+                            return StatefulBuilder(
+                              builder: (pickerCtx, setPickerState) {
+                                final filtered = validTeachers.where((t) {
+                                  if (query.isEmpty) return true;
+                                  final q = query.toLowerCase();
+                                  return t.name.toLowerCase().contains(q) ||
+                                      t.subject.toLowerCase().contains(q);
+                                }).toList();
+
+                                return SizedBox(
+                                  height: MediaQuery.of(pickerCtx).size.height * 0.68,
+                                  child: Column(
+                                    children: [
+                                      const SizedBox(height: 10),
+                                      Container(
+                                        width: 40,
+                                        height: 4,
+                                        decoration: BoxDecoration(
+                                          color: Colors.grey.shade400,
+                                          borderRadius: BorderRadius.circular(2),
+                                        ),
+                                      ),
+                                      Padding(
+                                        padding: const EdgeInsets.fromLTRB(18, 12, 12, 8),
+                                        child: Row(
+                                          children: [
+                                            const Expanded(
+                                              child: Text(
+                                                'Select Teacher',
+                                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                                              ),
+                                            ),
+                                            IconButton(
+                                              icon: const Icon(Icons.close_rounded),
+                                              onPressed: () => Navigator.pop(pickerCtx),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                                        child: TextField(
+                                          onChanged: (v) => setPickerState(() => query = v),
+                                          decoration: InputDecoration(
+                                            hintText: 'Search teacher or subject...',
+                                            prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                                            filled: true,
+                                            fillColor: fillColor,
+                                            contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                                            border: OutlineInputBorder(
+                                              borderRadius: BorderRadius.circular(12),
+                                              borderSide: BorderSide.none,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Expanded(
+                                        child: ListView.separated(
+                                          physics: const AlwaysScrollableScrollPhysics(
+                                            parent: BouncingScrollPhysics(),
+                                          ),
+                                          padding: const EdgeInsets.fromLTRB(12, 4, 12, 20),
+                                          itemCount: filtered.length,
+                                          separatorBuilder: (_, __) => const Divider(height: 1),
+                                          itemBuilder: (_, idx) {
+                                            final t = filtered[idx];
+                                            final isSel = t.id == selectedTeacherId;
+                                            return ListTile(
+                                              onTap: () => Navigator.pop(pickerCtx, t.id),
+                                              selected: isSel,
+                                              selectedTileColor: AppTheme.primary.withValues(alpha: 0.08),
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius: BorderRadius.circular(12),
+                                              ),
+                                              title: Text(
+                                                t.name,
+                                                style: TextStyle(
+                                                  fontWeight: isSel ? FontWeight.w800 : FontWeight.w600,
+                                                  fontSize: 14,
+                                                ),
+                                              ),
+                                              subtitle: Text(
+                                                t.subject,
+                                                style: const TextStyle(fontSize: 12),
+                                              ),
+                                              trailing: isSel
+                                                  ? const Icon(Icons.check_circle_rounded, color: AppTheme.primary)
+                                                  : null,
+                                            );
+                                          },
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            );
+                          },
+                        );
+                        if (pickedId != null) {
+                          setSheetState(() => selectedTeacherId = pickedId);
+                        }
+                      },
+                      child: InputDecorator(
+                        decoration: InputDecoration(
+                          labelText: 'Select Teacher',
+                          filled: true,
+                          fillColor: fillColor,
+                          suffixIcon: const Icon(Icons.keyboard_arrow_down_rounded),
+                        ),
+                        child: Text(
+                          '${selectedTeacher.name} (${selectedTeacher.subject})',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    );
                   },
                 ),
                 const SizedBox(height: 12),

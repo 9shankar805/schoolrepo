@@ -298,7 +298,7 @@ class ApiService {
   Future<ApiResponse<dynamic>> handleLeaveAction(int leaveId, String status, {String? remark}) async {
     return _post('$_baseUrl/class-teacher/leaves/$leaveId/action', {
       'status': status,
-      if (remark != null) 'remark': remark,
+      if (remark != null) 'remarks': remark,
     });
   }
 
@@ -319,6 +319,10 @@ class ApiService {
     return _get<List<dynamic>>(url);
   }
 
+  Future<ApiResponse<List<dynamic>>> searchStudents(String query) async {
+    return _get<List<dynamic>>('$_baseUrl/students/search?query=${Uri.encodeComponent(query)}');
+  }
+
   Future<ApiResponse<Map<String, dynamic>>> getStudentDetail(String studentId) async {
     return _get<Map<String, dynamic>>('$_baseUrl/students/$studentId');
   }
@@ -329,6 +333,55 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> updateStudent(String studentId, Map<String, dynamic> data) async {
     return _put('$_baseUrl/students/$studentId', data);
+  }
+
+  Future<ApiResponse<List<dynamic>>> getBusRoutes() async {
+    return _get<List<dynamic>>('$_baseUrl/bus/routes');
+  }
+
+  Future<ApiResponse<List<dynamic>>> getBusStops(int routeId) async {
+    return _get<List<dynamic>>('$_baseUrl/bus/routes/$routeId/stops');
+  }
+
+  Future<ApiResponse<dynamic>> assignStudentBus(
+    String studentId, {
+    required int? routeId,
+    int? stopId,
+    String? stopName,
+  }) async {
+    final body = <String, dynamic>{};
+    if (routeId != null) body['bus_route_id'] = routeId;
+    if (stopId != null) body['bus_stop_id'] = stopId;
+    if (stopName != null && stopName.isNotEmpty) body['bus_stop'] = stopName;
+    return _post('$_baseUrl/students/$studentId/bus', body);
+  }
+
+  Future<ApiResponse<dynamic>> removeStudentBus(String studentId) async {
+    return _delete('$_baseUrl/students/$studentId/bus');
+  }
+
+  Future<ApiResponse<dynamic>> removeStudentHostel(String studentId) async {
+    return _delete('$_baseUrl/students/$studentId/hostel');
+  }
+
+  Future<ApiResponse<List<dynamic>>> getStudentSiblings(String studentId) async {
+    return _get<List<dynamic>>('$_baseUrl/students/$studentId/siblings');
+  }
+
+  Future<ApiResponse<dynamic>> addStudentSibling(
+    String studentId,
+    int siblingStudentId,
+  ) async {
+    return _post('$_baseUrl/students/$studentId/siblings', {
+      'sibling_student_id': siblingStudentId,
+    });
+  }
+
+  Future<ApiResponse<dynamic>> removeStudentSibling(
+    String studentId,
+    int siblingId,
+  ) async {
+    return _delete('$_baseUrl/students/$studentId/siblings/$siblingId');
   }
 
   // ==========================================
@@ -354,6 +407,15 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> submitAttendance(String classId, Map<String, dynamic> payload) async {
     return _post('$_baseUrl/attendance/$classId', payload);
+  }
+
+  Future<ApiResponse<Map<String, dynamic>>> getMyAttendance({String? month}) async {
+    final query = (month != null && month.isNotEmpty) ? '?month=$month' : '';
+    return _get<Map<String, dynamic>>('$_baseUrl/attendance/my-attendance$query');
+  }
+
+  Future<ApiResponse<Map<String, dynamic>>> getAttendanceAlerts() async {
+    return _get<Map<String, dynamic>>('$_baseUrl/attendance/alerts');
   }
 
   // ==========================================
@@ -583,6 +645,14 @@ class ApiService {
     return _get<List<dynamic>>('$_baseUrl/notifications');
   }
 
+  Future<ApiResponse<dynamic>> registerDeviceToken(String token, String platform, {String? deviceName}) async {
+    return _post('$_baseUrl/device-token', {
+      'token': token,
+      'platform': platform,
+      if (deviceName != null) 'device_name': deviceName,
+    });
+  }
+
   Future<ApiResponse<dynamic>> markAllNotificationsRead() async {
     return _put('$_baseUrl/notifications/read-all', {});
   }
@@ -609,6 +679,38 @@ class ApiService {
       if (dueDate != null) 'due_date': dueDate,
       if (priority != null) 'priority': priority,
     });
+  }
+
+  // ==========================================
+  // 10B. ONLINE CLASSES
+  // ==========================================
+
+  Future<ApiResponse<Map<String, dynamic>>> getOnlineClasses({String? status, int? classId}) async {
+    String url = '$_baseUrl/online-classes';
+    final params = <String>[];
+    if (status != null && status.isNotEmpty && status != 'all') params.add('status=$status');
+    if (classId != null) params.add('class_id=$classId');
+    if (params.isNotEmpty) url += '?${params.join('&')}';
+    return _get<Map<String, dynamic>>(url);
+  }
+
+  Future<ApiResponse<dynamic>> createOnlineClass(Map<String, dynamic> data) async {
+    return _post('$_baseUrl/online-classes', data);
+  }
+
+  Future<ApiResponse<dynamic>> updateOnlineClass(int id, Map<String, dynamic> data) async {
+    return _put('$_baseUrl/online-classes/$id', data);
+  }
+
+  Future<ApiResponse<dynamic>> updateOnlineClassStatus(int id, String status, {String? recordingUrl}) async {
+    return _post('$_baseUrl/online-classes/$id/status', {
+      'status': status,
+      if (recordingUrl != null && recordingUrl.isNotEmpty) 'recording_url': recordingUrl,
+    });
+  }
+
+  Future<ApiResponse<dynamic>> deleteOnlineClass(int id) async {
+    return _delete('$_baseUrl/online-classes/$id');
   }
 
   // ==========================================
@@ -715,6 +817,18 @@ class ApiService {
     return _post('$_baseUrl/payroll/request-advance', data);
   }
 
+  Future<ApiResponse<Map<String, dynamic>>> getPayrollAdjustments() async {
+    return _get<Map<String, dynamic>>('$_baseUrl/payroll/adjustments');
+  }
+
+  Future<ApiResponse<dynamic>> requestPayrollAdjustment(Map<String, dynamic> data) async {
+    return _post('$_baseUrl/payroll/adjustments', data);
+  }
+
+  Future<ApiResponse<dynamic>> cancelPayrollAdjustment(int id) async {
+    return _delete('$_baseUrl/payroll/adjustments/$id');
+  }
+
   Future<ApiResponse<Map<String, dynamic>>> getTaxStatement({String? year}) async {
     final query = year != null ? '?year=$year' : '';
     return _get<Map<String, dynamic>>('$_baseUrl/payroll/tax-statement$query');
@@ -732,7 +846,31 @@ class ApiService {
     return _get<List<dynamic>>('$_baseUrl/chat/conversations/$id/messages');
   }
 
-  Future<ApiResponse<dynamic>> sendChatMessage(dynamic conversationId, String text, {String? attachmentUrl}) async {
+  Future<ApiResponse<dynamic>> sendChatMessage(dynamic conversationId, String text, {String? attachmentUrl, String? attachmentFilePath}) async {
+    if (attachmentFilePath != null && attachmentFilePath.isNotEmpty) {
+      try {
+        final req = http.MultipartRequest(
+          'POST',
+          Uri.parse('$_baseUrl/chat/conversations/$conversationId/messages'),
+        );
+        final headers = Map<String, String>.from(_headers());
+        headers.remove('Content-Type');
+        req.headers.addAll(headers);
+        if (text.isNotEmpty) req.fields['body'] = text;
+        req.files.add(await http.MultipartFile.fromPath('attachment', attachmentFilePath));
+        final streamed = await req.send();
+        final res = await http.Response.fromStream(streamed);
+        final data = jsonDecode(res.body);
+        return ApiResponse(
+          success: res.statusCode == 200 || res.statusCode == 201,
+          data: data is Map ? (data['data'] ?? data['msg'] ?? data) : data,
+          message: data is Map ? (data['message']?.toString() ?? 'Sent') : 'Sent',
+          statusCode: res.statusCode,
+        );
+      } catch (e) {
+        return ApiResponse(success: false, message: '$e', statusCode: 500);
+      }
+    }
     return _post('$_baseUrl/chat/conversations/$conversationId/messages', {
       'body': text,
       'text': text,
@@ -833,6 +971,12 @@ class ApiService {
             payload = data['courses'];
           } else if (data.containsKey('terminal_assessments') && data['terminal_assessments'] is List) {
             payload = data['terminal_assessments'];
+          } else if (data.containsKey('routes') && data['routes'] is List) {
+            payload = data['routes'];
+          } else if (data.containsKey('stops') && data['stops'] is List) {
+            payload = data['stops'];
+          } else if (data.containsKey('siblings') && data['siblings'] is List) {
+            payload = data['siblings'];
           }
         } else {
           if (data.containsKey('data') && data['data'] is Map) {
@@ -1033,5 +1177,74 @@ class ApiService {
         statusCode: 500,
       );
     }
+  }
+
+  // ==========================================
+  // 15. RESOURCES, BEHAVIOR, QUIZZES & EVENTS
+  // ==========================================
+
+  Future<ApiResponse<Map<String, dynamic>>> getResources({String? type, String? classId}) async {
+    final params = <String>[];
+    if (type != null && type != 'All') params.add('type=${Uri.encodeComponent(type)}');
+    if (classId != null) params.add('class_id=$classId');
+    final query = params.isNotEmpty ? '?${params.join('&')}' : '';
+    return _get<Map<String, dynamic>>('$_baseUrl/resources$query');
+  }
+
+  Future<ApiResponse<dynamic>> createResource(Map<String, dynamic> data) async {
+    return _post('$_baseUrl/resources', data);
+  }
+
+  Future<ApiResponse<dynamic>> deleteResource(int id) async {
+    return _delete('$_baseUrl/resources/$id');
+  }
+
+  Future<ApiResponse<Map<String, dynamic>>> getBehaviorRecords({String? studentId}) async {
+    final query = studentId != null ? '?student_id=$studentId' : '';
+    return _get<Map<String, dynamic>>('$_baseUrl/behavior$query');
+  }
+
+  Future<ApiResponse<dynamic>> saveBehaviorRecord(Map<String, dynamic> data) async {
+    return _post('$_baseUrl/behavior', data);
+  }
+
+  Future<ApiResponse<dynamic>> deleteBehaviorRecord(int id) async {
+    return _delete('$_baseUrl/behavior/$id');
+  }
+
+  Future<ApiResponse<Map<String, dynamic>>> getQuizzes() async {
+    return _get<Map<String, dynamic>>('$_baseUrl/quizzes');
+  }
+
+  Future<ApiResponse<dynamic>> createQuiz(Map<String, dynamic> data) async {
+    return _post('$_baseUrl/quizzes', data);
+  }
+
+  Future<ApiResponse<dynamic>> deleteQuiz(int id) async {
+    return _delete('$_baseUrl/quizzes/$id');
+  }
+
+  Future<ApiResponse<Map<String, dynamic>>> getEvents() async {
+    return _get<Map<String, dynamic>>('$_baseUrl/events');
+  }
+
+  // ==========================================
+  // 16. PERIOD & CLASS ASSIGNMENT REQUESTS
+  // ==========================================
+
+  Future<ApiResponse<Map<String, dynamic>>> getPeriodOptions() async {
+    return _get<Map<String, dynamic>>('$_baseUrl/classes/period-options');
+  }
+
+  Future<ApiResponse<Map<String, dynamic>>> getPeriodRequests() async {
+    return _get<Map<String, dynamic>>('$_baseUrl/classes/period-requests');
+  }
+
+  Future<ApiResponse<dynamic>> applyForPeriod(Map<String, dynamic> data) async {
+    return _post('$_baseUrl/classes/period-requests', data);
+  }
+
+  Future<ApiResponse<dynamic>> cancelPeriodRequest(int id) async {
+    return _delete('$_baseUrl/classes/period-requests/$id');
   }
 }

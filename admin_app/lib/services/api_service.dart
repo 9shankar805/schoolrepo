@@ -21,6 +21,9 @@ class ApiService {
   factory ApiService() => _instance;
   ApiService._internal();
 
+  /// Persistent HTTP client for TLS/TCP keep-alive connection pooling.
+  static final http.Client _client = http.Client();
+
   // Target endpoint defaults
   static const String liveProductionUrl = 'https://nshlms.com/api/admin-app';
   static const String fallbackLiveUrl = 'https://nepalschoolhub.techprocod.com.np/api/admin-app';
@@ -38,10 +41,12 @@ class ApiService {
 
   
   static dynamic safeJson(dynamic value) {
-    if (value is Map) {
+    if (value is Map<String, dynamic>) {
+      return value;
+    } else if (value is Map) {
       return value.map<String, dynamic>((k, v) => MapEntry(k.toString(), safeJson(v)));
     } else if (value is List) {
-      return value.map((v) => safeJson(v)).toList();
+      return value;
     }
     return value;
   }
@@ -97,7 +102,7 @@ class ApiService {
   // ---------------------------------------------------------------------------
   Future<ApiResponse<Map<String, dynamic>>> login(String email, String password) async {
     try {
-      final response = await http.post(
+      final response = await _client.post(
         Uri.parse('$_baseUrl/auth/login'),
         headers: _headers(withAuth: false),
         body: jsonEncode({
@@ -148,7 +153,7 @@ class ApiService {
   Future<void> logout() async {
     try {
       if (_token != null) {
-        await http.post(
+        await _client.post(
           Uri.parse('$_baseUrl/auth/logout'),
           headers: _headers(withAuth: true),
         );
@@ -159,6 +164,61 @@ class ApiService {
     await prefs.remove(_tokenKey);
     await prefs.remove(_userDataKey);
     await prefs.remove(_schoolDataKey);
+  }
+
+  Future<ApiResponse<Map<String, dynamic>>> updateAdminProfile(Map<String, dynamic> data) async {
+    try {
+      final res = await _client.post(
+        Uri.parse('$_baseUrl/auth/update-profile'),
+        headers: _headers(withAuth: true),
+        body: jsonEncode(data),
+      );
+      final body = _parseJson(res.body);
+      if (res.statusCode == 200 && body?['status'] == 'success') {
+        final userMap = safeMap(body['user']);
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_userDataKey, jsonEncode(userMap));
+        return ApiResponse(
+          success: true,
+          message: body['message'] ?? 'Profile updated',
+          data: userMap,
+          statusCode: 200,
+        );
+      }
+      return ApiResponse(
+        success: false,
+        message: body?['message'] ?? 'Failed to update profile',
+        statusCode: res.statusCode,
+      );
+    } catch (e) {
+      return ApiResponse(success: false, message: '$e', statusCode: 500);
+    }
+  }
+
+  Future<ApiResponse<dynamic>> changeAdminPassword({
+    required String currentPassword,
+    required String newPassword,
+    required String confirmPassword,
+  }) async {
+    try {
+      final res = await _client.post(
+        Uri.parse('$_baseUrl/auth/change-password'),
+        headers: _headers(withAuth: true),
+        body: jsonEncode({
+          'current_password': currentPassword,
+          'new_password': newPassword,
+          'new_password_confirmation': confirmPassword,
+        }),
+      );
+      final body = _parseJson(res.body);
+      return ApiResponse(
+        success: res.statusCode == 200 && body?['status'] == 'success',
+        message: body?['message'] ?? 'Password updated',
+        statusCode: res.statusCode,
+      );
+    } catch (e) {
+      return ApiResponse(success: false, message: '$e', statusCode: 500);
+    }
   }
 
   Future<Map<String, dynamic>?> getSavedUser() async {
@@ -194,7 +254,7 @@ class ApiService {
   // ---------------------------------------------------------------------------
   Future<ApiResponse<Map<String, dynamic>>> getDashboardOverview() async {
     try {
-      final response = await http.get(
+      final response = await _client.get(
         Uri.parse('$_baseUrl/dashboard/overview'),
         headers: _headers(withAuth: true),
       );
@@ -228,7 +288,7 @@ class ApiService {
   // ---------------------------------------------------------------------------
   Future<ApiResponse<Map<String, dynamic>>> getApprovals() async {
     try {
-      final response = await http.get(
+      final response = await _client.get(
         Uri.parse('$_baseUrl/approvals'),
         headers: _headers(withAuth: true),
       );
@@ -259,7 +319,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> handleLeave(int id, String action, {String? notes}) async {
     try {
-      final response = await http.post(
+      final response = await _client.post(
         Uri.parse('$_baseUrl/approvals/leave/$id'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -281,7 +341,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> handleExpense(int id, String action, {String? notes}) async {
     try {
-      final response = await http.post(
+      final response = await _client.post(
         Uri.parse('$_baseUrl/approvals/expense/$id'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -303,7 +363,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> handleAdmission(int id, String action, {String? notes}) async {
     try {
-      final response = await http.post(
+      final response = await _client.post(
         Uri.parse('$_baseUrl/approvals/admission/$id'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -332,7 +392,7 @@ class ApiService {
         'q': query,
         if (classId != null) 'class_id': classId.toString(),
       });
-      final response = await http.get(uri, headers: _headers(withAuth: true));
+      final response = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(response.body);
       if (response.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(
@@ -365,7 +425,7 @@ class ApiService {
       if (sectionId != null) params['section_id'] = sectionId.toString();
 
       final uri = Uri.parse('$_baseUrl/students/search').replace(queryParameters: params);
-      final response = await http.get(uri, headers: _headers(withAuth: true));
+      final response = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(response.body);
       if (response.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(
@@ -383,7 +443,7 @@ class ApiService {
 
   Future<ApiResponse<List<dynamic>>> getStudentClasses() async {
     try {
-      final response = await http.get(
+      final response = await _client.get(
         Uri.parse('$_baseUrl/students/classes'),
         headers: _headers(withAuth: true),
       );
@@ -420,9 +480,10 @@ class ApiService {
     String? motherName,
     String? motherPhone,
     String? password,
+    String? photo,
   }) async {
     try {
-      final response = await http.post(
+      final response = await _client.post(
         Uri.parse('$_baseUrl/students'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -443,6 +504,7 @@ class ApiService {
           if (motherName != null && motherName.isNotEmpty) 'mother_name': motherName,
           if (motherPhone != null && motherPhone.isNotEmpty) 'mother_phone': motherPhone,
           if (password != null && password.isNotEmpty) 'password': password,
+          if (photo != null && photo.isNotEmpty) 'photo': photo,
         }),
       );
       final body = _parseJson(response.body);
@@ -459,7 +521,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> updateStudent(int id, Map<String, dynamic> data) async {
     try {
-      final response = await http.put(
+      final response = await _client.put(
         Uri.parse('$_baseUrl/students/$id'),
         headers: _headers(withAuth: true),
         body: jsonEncode(data),
@@ -478,7 +540,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> deleteStudent(int id) async {
     try {
-      final response = await http.delete(
+      final response = await _client.delete(
         Uri.parse('$_baseUrl/students/$id'),
         headers: _headers(withAuth: true),
       );
@@ -495,20 +557,23 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> getStudentDetails(int id) async {
     try {
-      final response = await http.get(
-        Uri.parse('$_baseUrl/students/$id'),
-        headers: _headers(withAuth: true),
-      );
+      final response = await _client
+          .get(
+            Uri.parse('$_baseUrl/students/$id'),
+            headers: _headers(withAuth: true),
+          )
+          .timeout(const Duration(seconds: 15));
       final body = _parseJson(response.body);
-      if (response.statusCode == 200 && body['status'] == 'success') {
+      if (response.statusCode == 200 && body is Map && body['status'] == 'success') {
         return ApiResponse(
           success: true,
           message: 'Success',
-          data: body['data'],
+          data: safeMap(body['data']),
           statusCode: 200,
         );
       }
-      return ApiResponse(success: false, message: body['message'] ?? 'Error', statusCode: response.statusCode);
+      final msg = (body is Map ? body['message']?.toString() : null) ?? 'Failed to load student details (${response.statusCode})';
+      return ApiResponse(success: false, message: msg, statusCode: response.statusCode);
     } catch (e) {
       return ApiResponse(success: false, message: '$e', statusCode: 500);
     }
@@ -519,7 +584,7 @@ class ApiService {
   // ---------------------------------------------------------------------------
   Future<ApiResponse<Map<String, dynamic>>> getStaffOverview() async {
     try {
-      final response = await http.get(
+      final response = await _client.get(
         Uri.parse('$_baseUrl/staff/overview'),
         headers: _headers(withAuth: true),
       );
@@ -549,7 +614,7 @@ class ApiService {
       if (classId != null) params['class_id'] = classId.toString();
 
       final uri = Uri.parse('$_baseUrl/teachers').replace(queryParameters: params.isNotEmpty ? params : null);
-      final response = await http.get(uri, headers: _headers(withAuth: true));
+      final response = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(response.body);
       if (response.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(
@@ -567,7 +632,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> getTeacherOptions() async {
     try {
-      final response = await http.get(
+      final response = await _client.get(
         Uri.parse('$_baseUrl/teachers/options'),
         headers: _headers(withAuth: true),
       );
@@ -588,7 +653,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> getTeacherDetails(int id) async {
     try {
-      final response = await http.get(
+      final response = await _client.get(
         Uri.parse('$_baseUrl/teachers/$id'),
         headers: _headers(withAuth: true),
       );
@@ -609,7 +674,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> createTeacher(Map<String, dynamic> data) async {
     try {
-      final response = await http.post(
+      final response = await _client.post(
         Uri.parse('$_baseUrl/teachers'),
         headers: _headers(withAuth: true),
         body: jsonEncode(data),
@@ -635,7 +700,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> updateTeacher(int id, Map<String, dynamic> data) async {
     try {
-      final response = await http.put(
+      final response = await _client.put(
         Uri.parse('$_baseUrl/teachers/$id'),
         headers: _headers(withAuth: true),
         body: jsonEncode(data),
@@ -661,7 +726,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> deleteTeacher(int id) async {
     try {
-      final response = await http.delete(
+      final response = await _client.delete(
         Uri.parse('$_baseUrl/teachers/$id'),
         headers: _headers(withAuth: true),
       );
@@ -678,7 +743,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> assignTeacherClass(int teacherId, Map<String, dynamic> data) async {
     try {
-      final response = await http.post(
+      final response = await _client.post(
         Uri.parse('$_baseUrl/teachers/$teacherId/assign-class'),
         headers: _headers(withAuth: true),
         body: jsonEncode(data),
@@ -704,7 +769,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> removeTeacherAssignment(int teacherId, int assignmentId) async {
     try {
-      final response = await http.delete(
+      final response = await _client.delete(
         Uri.parse('$_baseUrl/teachers/$teacherId/assignments/$assignmentId'),
         headers: _headers(withAuth: true),
       );
@@ -724,7 +789,7 @@ class ApiService {
   // ---------------------------------------------------------------------------
   Future<ApiResponse<Map<String, dynamic>>> getFinanceOverview() async {
     try {
-      final response = await http.get(
+      final response = await _client.get(
         Uri.parse('$_baseUrl/finance/overview'),
         headers: _headers(withAuth: true),
       );
@@ -745,7 +810,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> sendFeeReminder({int? classId, String? message}) async {
     try {
-      final response = await http.post(
+      final response = await _client.post(
         Uri.parse('$_baseUrl/finance/send-reminder'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -769,7 +834,7 @@ class ApiService {
   // ---------------------------------------------------------------------------
   Future<ApiResponse<List<dynamic>>> getNotices() async {
     try {
-      final response = await http.get(
+      final response = await _client.get(
         Uri.parse('$_baseUrl/broadcast/notices'),
         headers: _headers(withAuth: true),
       );
@@ -795,7 +860,7 @@ class ApiService {
     bool isEmergency = false,
   }) async {
     try {
-      final response = await http.post(
+      final response = await _client.post(
         Uri.parse('$_baseUrl/broadcast/send'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -822,7 +887,7 @@ class ApiService {
   // ---------------------------------------------------------------------------
   Future<ApiResponse<Map<String, dynamic>>> verifyGateQr(String qrData, {String gateType = 'entry'}) async {
     try {
-      final response = await http.post(
+      final response = await _client.post(
         Uri.parse('$_baseUrl/gate/verify-qr'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -854,7 +919,7 @@ class ApiService {
   // ---------------------------------------------------------------------------
   Future<ApiResponse<List<dynamic>>> getClasses() async {
     try {
-      final res = await http.get(Uri.parse('$_baseUrl/academic/classes'), headers: _headers(withAuth: true));
+      final res = await _client.get(Uri.parse('$_baseUrl/academic/classes'), headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body['data'] as List<dynamic>, statusCode: 200);
@@ -867,7 +932,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> getRoutineConfig() async {
     try {
-      final res = await http.get(Uri.parse('$_baseUrl/academic/routine-config'), headers: _headers(withAuth: true));
+      final res = await _client.get(Uri.parse('$_baseUrl/academic/routine-config'), headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body['data'] as Map<String, dynamic>, statusCode: 200);
@@ -894,7 +959,7 @@ class ApiService {
       final uri = Uri.parse('$_baseUrl/academic/routines').replace(
         queryParameters: queryParams.isNotEmpty ? queryParams : null,
       );
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body['data'] as List<dynamic>, statusCode: 200);
@@ -912,7 +977,7 @@ class ApiService {
     try {
       final payload = Map<String, dynamic>.from(data);
       if (forceOverride) payload['force_override'] = true;
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/academic/routines'),
         headers: _headers(withAuth: true),
         body: jsonEncode(payload),
@@ -945,7 +1010,7 @@ class ApiService {
     try {
       final payload = Map<String, dynamic>.from(data);
       if (forceOverride) payload['force_override'] = true;
-      final res = await http.put(
+      final res = await _client.put(
         Uri.parse('$_baseUrl/academic/routines/$id'),
         headers: _headers(withAuth: true),
         body: jsonEncode(payload),
@@ -972,7 +1037,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> deleteRoutine(int id) async {
     try {
-      final res = await http.delete(
+      final res = await _client.delete(
         Uri.parse('$_baseUrl/academic/routines/$id'),
         headers: _headers(withAuth: true),
       );
@@ -994,7 +1059,7 @@ class ApiService {
     bool replaceExisting = true,
   }) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/academic/routines/clone-section'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -1017,7 +1082,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> generatePeriodSchedule(Map<String, dynamic> data) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/academic/routines/generate-periods'),
         headers: _headers(withAuth: true),
         body: jsonEncode(data),
@@ -1034,7 +1099,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> getTeacherTimetable(int teacherId) async {
     try {
-      final res = await http.get(
+      final res = await _client.get(
         Uri.parse('$_baseUrl/academic/teacher-timetable?teacher_id=$teacherId'),
         headers: _headers(withAuth: true),
       );
@@ -1050,7 +1115,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> getExams() async {
     try {
-      final res = await http.get(Uri.parse('$_baseUrl/academic/exams'), headers: _headers(withAuth: true));
+      final res = await _client.get(Uri.parse('$_baseUrl/academic/exams'), headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body, statusCode: 200);
@@ -1063,7 +1128,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> toggleResultLock(bool publish) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/academic/toggle-results'),
         headers: _headers(withAuth: true),
         body: jsonEncode({'publish': publish}),
@@ -1085,7 +1150,7 @@ class ApiService {
   // ---------------------------------------------------------------------------
   Future<ApiResponse<List<dynamic>>> getHostelOverview() async {
     try {
-      final res = await http.get(Uri.parse('$_baseUrl/operations/hostel'), headers: _headers(withAuth: true));
+      final res = await _client.get(Uri.parse('$_baseUrl/operations/hostel'), headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       return ApiResponse(success: true, message: 'Success', data: body['data'] as List<dynamic>, statusCode: 200);
     } catch (e) {
@@ -1095,7 +1160,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> getLibraryOverview() async {
     try {
-      final res = await http.get(Uri.parse('$_baseUrl/operations/library'), headers: _headers(withAuth: true));
+      final res = await _client.get(Uri.parse('$_baseUrl/operations/library'), headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       return ApiResponse(success: true, message: 'Success', data: body, statusCode: 200);
     } catch (e) {
@@ -1105,7 +1170,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> getInventoryOverview() async {
     try {
-      final res = await http.get(Uri.parse('$_baseUrl/operations/inventory'), headers: _headers(withAuth: true));
+      final res = await _client.get(Uri.parse('$_baseUrl/operations/inventory'), headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       return ApiResponse(success: true, message: 'Success', data: body, statusCode: 200);
     } catch (e) {
@@ -1115,7 +1180,7 @@ class ApiService {
 
   Future<ApiResponse<List<dynamic>>> getAuditLogs() async {
     try {
-      final res = await http.get(Uri.parse('$_baseUrl/operations/audit-logs'), headers: _headers(withAuth: true));
+      final res = await _client.get(Uri.parse('$_baseUrl/operations/audit-logs'), headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       return ApiResponse(success: true, message: 'Success', data: body['data'] as List<dynamic>, statusCode: 200);
     } catch (e) {
@@ -1125,7 +1190,7 @@ class ApiService {
 
   Future<ApiResponse<String>> sendAiPrompt(String prompt) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/operations/ai-chat'),
         headers: _headers(withAuth: true),
         body: jsonEncode({'prompt': prompt}),
@@ -1142,7 +1207,7 @@ class ApiService {
   // ---------------------------------------------------------------------------
   Future<ApiResponse<List<dynamic>>> getRoles() async {
     try {
-      final res = await http.get(Uri.parse('$_baseUrl/rbac/roles'), headers: _headers(withAuth: true));
+      final res = await _client.get(Uri.parse('$_baseUrl/rbac/roles'), headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       return ApiResponse(success: true, message: 'Success', data: body['data'] as List<dynamic>, statusCode: 200);
     } catch (e) {
@@ -1152,7 +1217,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> getPermissions() async {
     try {
-      final res = await http.get(Uri.parse('$_baseUrl/rbac/permissions'), headers: _headers(withAuth: true));
+      final res = await _client.get(Uri.parse('$_baseUrl/rbac/permissions'), headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       return ApiResponse(success: true, message: 'Success', data: body, statusCode: 200);
     } catch (e) {
@@ -1163,7 +1228,7 @@ class ApiService {
   Future<ApiResponse<List<dynamic>>> getStaffUsers({String query = ''}) async {
     try {
       final uri = Uri.parse('$_baseUrl/rbac/users').replace(queryParameters: {'q': query});
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       return ApiResponse(success: true, message: 'Success', data: body['data'] as List<dynamic>, statusCode: 200);
     } catch (e) {
@@ -1173,7 +1238,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> assignUserRoles(int userId, List<String> roles) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/rbac/assign-role'),
         headers: _headers(withAuth: true),
         body: jsonEncode({'user_id': userId, 'roles': roles}),
@@ -1192,7 +1257,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> updateRolePermissions(int roleId, List<String> permissions) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/rbac/update-role-permissions'),
         headers: _headers(withAuth: true),
         body: jsonEncode({'role_id': roleId, 'permissions': permissions}),
@@ -1214,7 +1279,7 @@ class ApiService {
   // ---------------------------------------------------------------------------
   Future<ApiResponse<Map<String, dynamic>>> getCoordinatorSubstitutions() async {
     try {
-      final res = await http.get(Uri.parse('$_baseUrl/coordinator/substitutions'), headers: _headers(withAuth: true));
+      final res = await _client.get(Uri.parse('$_baseUrl/coordinator/substitutions'), headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body, statusCode: 200);
@@ -1227,7 +1292,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> assignSubstitute(int routineId, int substituteTeacherId, {String? notes}) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/coordinator/substitute'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -1250,7 +1315,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> getQuestionPapers() async {
     try {
-      final res = await http.get(Uri.parse('$_baseUrl/coordinator/question-papers'), headers: _headers(withAuth: true));
+      final res = await _client.get(Uri.parse('$_baseUrl/coordinator/question-papers'), headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body, statusCode: 200);
@@ -1263,7 +1328,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> reviewQuestionPaper(int id, String action, {String? notes}) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/coordinator/question-papers/$id/review'),
         headers: _headers(withAuth: true),
         body: jsonEncode({'action': action, 'notes': notes}),
@@ -1282,7 +1347,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> toggleMarksWindow(bool open) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/coordinator/toggle-marks-window'),
         headers: _headers(withAuth: true),
         body: jsonEncode({'open': open}),
@@ -1305,7 +1370,7 @@ class ApiService {
 
   Future<ApiResponse<List<dynamic>>> getCoordinatorSyllabi() async {
     try {
-      final res = await http.get(
+      final res = await _client.get(
         Uri.parse('$_baseUrl/coordinator/syllabi'),
         headers: _headers(withAuth: true),
       );
@@ -1330,7 +1395,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> getHostelManagerOverview() async {
     try {
-      final res = await http.get(Uri.parse('$_baseUrl/hostel-manager/overview'), headers: _headers(withAuth: true));
+      final res = await _client.get(Uri.parse('$_baseUrl/hostel-manager/overview'), headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body, statusCode: 200);
@@ -1343,7 +1408,7 @@ class ApiService {
 
   Future<ApiResponse<List<dynamic>>> getHostelAvailableSlots() async {
     try {
-      final res = await http.get(Uri.parse('$_baseUrl/hostel-manager/available-slots'), headers: _headers(withAuth: true));
+      final res = await _client.get(Uri.parse('$_baseUrl/hostel-manager/available-slots'), headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body['data'] ?? [], statusCode: 200);
@@ -1361,7 +1426,7 @@ class ApiService {
     String? startDate,
   }) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/hostel-manager/allocate'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -1385,7 +1450,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> vacateHostelBed(int allocationId) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/hostel-manager/vacate/$allocationId'),
         headers: _headers(withAuth: true),
       );
@@ -1401,30 +1466,85 @@ class ApiService {
     }
   }
 
+  Future<ApiResponse<dynamic>> createHostel({
+    required String name,
+    String type = 'Mixed',
+    int intakeCapacity = 100,
+    String? address,
+  }) async {
+    try {
+      final res = await _client.post(
+        Uri.parse('$_baseUrl/hostel-manager/hostels'),
+        headers: _headers(withAuth: true),
+        body: jsonEncode({
+          'name': name,
+          'type': type,
+          'intake_capacity': intakeCapacity,
+          if (address != null && address.isNotEmpty) 'address': address,
+        }),
+      );
+      final body = _parseJson(res.body);
+      return ApiResponse(
+        success: (res.statusCode == 200 || res.statusCode == 201) && body?['status'] == 'success',
+        message: body?['message'] ?? 'Hostel created successfully',
+        data: body?['data'],
+        statusCode: res.statusCode,
+      );
+    } catch (e) {
+      return ApiResponse(success: false, message: '$e', statusCode: 500);
+    }
+  }
+
   Future<ApiResponse<dynamic>> createHostelRoom({
+    int? hostelId,
     required String roomNumber,
     required int capacity,
     String roomType = 'Non-AC',
     double costPerBed = 0,
     String? description,
+    List<String>? bedNames,
   }) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/hostel-manager/rooms'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
+          if (hostelId != null) 'hostel_id': hostelId,
           'room_number': roomNumber,
           'capacity': capacity,
           'room_type': roomType,
           'cost_per_bed': costPerBed,
           'description': description,
+          if (bedNames != null && bedNames.isNotEmpty) 'bed_names': bedNames,
         }),
       );
       final body = _parseJson(res.body);
       return ApiResponse(
-        success: res.statusCode == 200 && body['status'] == 'success',
-        message: body['message'] ?? 'Room created successfully',
-        data: body['data'],
+        success: (res.statusCode == 200 || res.statusCode == 201) && body?['status'] == 'success',
+        message: body?['message'] ?? 'Room created successfully',
+        data: body?['data'],
+        statusCode: res.statusCode,
+      );
+    } catch (e) {
+      return ApiResponse(success: false, message: '$e', statusCode: 500);
+    }
+  }
+
+  Future<ApiResponse<dynamic>> addHostelBed({
+    required int roomId,
+    required String bedName,
+  }) async {
+    try {
+      final res = await _client.post(
+        Uri.parse('$_baseUrl/hostel-manager/rooms/$roomId/beds'),
+        headers: _headers(withAuth: true),
+        body: jsonEncode({'name': bedName}),
+      );
+      final body = _parseJson(res.body);
+      return ApiResponse(
+        success: (res.statusCode == 200 || res.statusCode == 201) && body?['status'] == 'success',
+        message: body?['message'] ?? 'Bed added',
+        data: body?['data'],
         statusCode: res.statusCode,
       );
     } catch (e) {
@@ -1434,7 +1554,7 @@ class ApiService {
 
   Future<ApiResponse<List<dynamic>>> getHostelRollCall() async {
     try {
-      final res = await http.get(Uri.parse('$_baseUrl/hostel-manager/roll-call'), headers: _headers(withAuth: true));
+      final res = await _client.get(Uri.parse('$_baseUrl/hostel-manager/roll-call'), headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body['data'] ?? [], statusCode: 200);
@@ -1447,7 +1567,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> saveHostelRollCall(List<Map<String, dynamic>> records) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/hostel-manager/roll-call'),
         headers: _headers(withAuth: true),
         body: jsonEncode({'records': records}),
@@ -1465,7 +1585,7 @@ class ApiService {
 
   Future<ApiResponse<List<dynamic>>> getHostelVisitors() async {
     try {
-      final res = await http.get(Uri.parse('$_baseUrl/hostel-manager/visitors'), headers: _headers(withAuth: true));
+      final res = await _client.get(Uri.parse('$_baseUrl/hostel-manager/visitors'), headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body['data'] ?? [], statusCode: 200);
@@ -1484,7 +1604,7 @@ class ApiService {
     String? inTime,
   }) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/hostel-manager/visitors'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -1512,7 +1632,7 @@ class ApiService {
   // ---------------------------------------------------------------------------
   Future<ApiResponse<Map<String, dynamic>>> getAccountantDashboard() async {
     try {
-      final res = await http.get(Uri.parse('$_baseUrl/accountant/dashboard'), headers: _headers(withAuth: true));
+      final res = await _client.get(Uri.parse('$_baseUrl/accountant/dashboard'), headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body, statusCode: 200);
@@ -1525,7 +1645,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> getAccountantVouchers({String status = 'all'}) async {
     try {
-      final res = await http.get(Uri.parse('$_baseUrl/accountant/vouchers?status=$status'), headers: _headers(withAuth: true));
+      final res = await _client.get(Uri.parse('$_baseUrl/accountant/vouchers?status=$status'), headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body, statusCode: 200);
@@ -1547,7 +1667,7 @@ class ApiService {
     String? notes,
   }) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/accountant/vouchers'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -1575,7 +1695,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> approveAccountantVoucher(int id) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/accountant/vouchers/$id/approve'),
         headers: _headers(withAuth: true),
       );
@@ -1592,7 +1712,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> rejectAccountantVoucher(int id) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/accountant/vouchers/$id/reject'),
         headers: _headers(withAuth: true),
       );
@@ -1609,7 +1729,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> getAccountantPaymentProofs({String status = 'all'}) async {
     try {
-      final res = await http.get(Uri.parse('$_baseUrl/accountant/payment-proofs?status=$status'), headers: _headers(withAuth: true));
+      final res = await _client.get(Uri.parse('$_baseUrl/accountant/payment-proofs?status=$status'), headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body, statusCode: 200);
@@ -1622,7 +1742,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> approveAccountantPaymentProof(int id) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/accountant/payment-proofs/$id/approve'),
         headers: _headers(withAuth: true),
       );
@@ -1639,7 +1759,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> rejectAccountantPaymentProof(int id, {required String reason}) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/accountant/payment-proofs/$id/reject'),
         headers: _headers(withAuth: true),
         body: jsonEncode({'reason': reason}),
@@ -1657,7 +1777,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> getStudentLedger(int studentId) async {
     try {
-      final res = await http.get(Uri.parse('$_baseUrl/accountant/student-ledger/$studentId'), headers: _headers(withAuth: true));
+      final res = await _client.get(Uri.parse('$_baseUrl/accountant/student-ledger/$studentId'), headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body, statusCode: 200);
@@ -1677,7 +1797,7 @@ class ApiService {
     String? notes,
   }) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/accountant/collect-fee'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -1703,7 +1823,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> getAccountantInventory() async {
     try {
-      final res = await http.get(Uri.parse('$_baseUrl/accountant/inventory'), headers: _headers(withAuth: true));
+      final res = await _client.get(Uri.parse('$_baseUrl/accountant/inventory'), headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body, statusCode: 200);
@@ -1719,7 +1839,7 @@ class ApiService {
   // ---------------------------------------------------------------------------
   Future<ApiResponse<Map<String, dynamic>>> getTransportDashboard() async {
     try {
-      final res = await http.get(Uri.parse('$_baseUrl/transport/dashboard'), headers: _headers(withAuth: true));
+      final res = await _client.get(Uri.parse('$_baseUrl/transport/dashboard'), headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body, statusCode: 200);
@@ -1732,7 +1852,7 @@ class ApiService {
 
   Future<ApiResponse<List<dynamic>>> getTransportVehicles({String status = 'all'}) async {
     try {
-      final res = await http.get(Uri.parse('$_baseUrl/transport/vehicles?status=$status'), headers: _headers(withAuth: true));
+      final res = await _client.get(Uri.parse('$_baseUrl/transport/vehicles?status=$status'), headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body['data'] ?? [], statusCode: 200);
@@ -1756,7 +1876,7 @@ class ApiService {
     String? notes,
   }) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/transport/vehicles'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -1786,7 +1906,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> updateTransportVehicleStatus(int id, {required String status, String? notes}) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/transport/vehicles/$id/status'),
         headers: _headers(withAuth: true),
         body: jsonEncode({'status': status, 'notes': notes}),
@@ -1804,7 +1924,7 @@ class ApiService {
 
   Future<ApiResponse<List<dynamic>>> getTransportRoutes() async {
     try {
-      final res = await http.get(Uri.parse('$_baseUrl/transport/routes'), headers: _headers(withAuth: true));
+      final res = await _client.get(Uri.parse('$_baseUrl/transport/routes'), headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body['data'] ?? [], statusCode: 200);
@@ -1818,7 +1938,7 @@ class ApiService {
   Future<ApiResponse<List<dynamic>>> getTransportPassengers({int? routeId}) async {
     try {
       final url = routeId != null ? '$_baseUrl/transport/passengers?route_id=$routeId' : '$_baseUrl/transport/passengers';
-      final res = await http.get(Uri.parse(url), headers: _headers(withAuth: true));
+      final res = await _client.get(Uri.parse(url), headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body['data'] ?? [], statusCode: 200);
@@ -1837,7 +1957,7 @@ class ApiService {
     double? monthlyFee,
   }) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/transport/assign-passenger'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -1862,7 +1982,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> removeTransportPassenger(int id) async {
     try {
-      final res = await http.post(Uri.parse('$_baseUrl/transport/remove-passenger/$id'), headers: _headers(withAuth: true));
+      final res = await _client.post(Uri.parse('$_baseUrl/transport/remove-passenger/$id'), headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       return ApiResponse(
         success: res.statusCode == 200 && body['status'] == 'success',
@@ -1880,7 +2000,7 @@ class ApiService {
       if (date != null) url += '&date=$date';
       if (routeId != null) url += '&route_id=$routeId';
 
-      final res = await http.get(Uri.parse(url), headers: _headers(withAuth: true));
+      final res = await _client.get(Uri.parse(url), headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body['data'] ?? [], statusCode: 200);
@@ -1897,7 +2017,7 @@ class ApiService {
     required List<Map<String, dynamic>> records,
   }) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/transport/attendance'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -1919,7 +2039,7 @@ class ApiService {
 
   Future<ApiResponse<List<dynamic>>> getTransportFuelLogs() async {
     try {
-      final res = await http.get(Uri.parse('$_baseUrl/transport/fuel-logs'), headers: _headers(withAuth: true));
+      final res = await _client.get(Uri.parse('$_baseUrl/transport/fuel-logs'), headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body['data'] ?? [], statusCode: 200);
@@ -1939,7 +2059,7 @@ class ApiService {
     String? notes,
   }) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/transport/fuel-logs'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -1969,7 +2089,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> getExamDashboard() async {
     try {
-      final res = await http.get(
+      final res = await _client.get(
         Uri.parse('$_baseUrl/exam-controller/dashboard'),
         headers: _headers(withAuth: true),
       );
@@ -1997,7 +2117,7 @@ class ApiService {
         queryParameters: params.isNotEmpty ? params : null,
       );
 
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body, statusCode: 200);
@@ -2014,7 +2134,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> toggleExamMarksWindow(bool open) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/exam-controller/toggle-marks-window'),
         headers: _headers(withAuth: true),
         body: jsonEncode({'open': open}),
@@ -2033,7 +2153,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> sendExamMarkReminder({int? teacherId, int? courseId, String? message}) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/exam-controller/send-mark-reminder'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -2064,7 +2184,7 @@ class ApiService {
         queryParameters: params.isNotEmpty ? params : null,
       );
 
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body, statusCode: 200);
@@ -2081,7 +2201,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> toggleAdmitCardLock(int studentId, {String? reason}) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/exam-controller/admit-cards/$studentId/toggle-lock'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -2102,7 +2222,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> toggleExamResults(bool publish) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/exam-controller/toggle-results'),
         headers: _headers(withAuth: true),
         body: jsonEncode({'publish': publish}),
@@ -2128,7 +2248,7 @@ class ApiService {
         queryParameters: params.isNotEmpty ? params : null,
       );
 
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body, statusCode: 200);
@@ -2149,7 +2269,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> getLibrarianDashboard() async {
     try {
-      final res = await http.get(
+      final res = await _client.get(
         Uri.parse('$_baseUrl/librarian/dashboard'),
         headers: _headers(withAuth: true),
       );
@@ -2177,7 +2297,7 @@ class ApiService {
         queryParameters: params.isNotEmpty ? params : null,
       );
 
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body, statusCode: 200);
@@ -2202,7 +2322,7 @@ class ApiService {
     double? price,
   }) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/librarian/books'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -2237,7 +2357,7 @@ class ApiService {
         queryParameters: params.isNotEmpty ? params : null,
       );
 
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body, statusCode: 200);
@@ -2260,7 +2380,7 @@ class ApiService {
     String? notes,
   }) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/librarian/issue'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -2285,7 +2405,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> returnLibrarianBook(int issueId, {String? notes, bool? collectFineNow}) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/librarian/return/$issueId'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -2307,7 +2427,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> collectLibrarianFine(int issueId) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/librarian/collect-fine/$issueId'),
         headers: _headers(withAuth: true),
       );
@@ -2332,7 +2452,7 @@ class ApiService {
         queryParameters: params.isNotEmpty ? params : null,
       );
 
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body, statusCode: 200);
@@ -2340,6 +2460,54 @@ class ApiService {
       return ApiResponse(
         success: false,
         message: body['message'] ?? 'Failed to load library members',
+        statusCode: res.statusCode,
+      );
+    } catch (e) {
+      return ApiResponse(success: false, message: '$e', statusCode: 500);
+    }
+  }
+
+  Future<ApiResponse<dynamic>> assignLibraryMembership({
+    required int userId,
+    String? cardNumber,
+    int maxBooks = 3,
+    int loanDays = 14,
+    String status = 'active',
+  }) async {
+    try {
+      final res = await _client.post(
+        Uri.parse('$_baseUrl/librarian/members'),
+        headers: _headers(withAuth: true),
+        body: jsonEncode({
+          'user_id': userId,
+          if (cardNumber != null && cardNumber.trim().isNotEmpty) 'card_number': cardNumber.trim(),
+          'max_books': maxBooks,
+          'loan_days': loanDays,
+          'status': status,
+        }),
+      );
+      final body = _parseJson(res.body);
+      return ApiResponse(
+        success: res.statusCode == 200 && body['status'] == 'success',
+        message: body['message'] ?? 'Library membership updated',
+        data: body['data'],
+        statusCode: res.statusCode,
+      );
+    } catch (e) {
+      return ApiResponse(success: false, message: '$e', statusCode: 500);
+    }
+  }
+
+  Future<ApiResponse<dynamic>> revokeLibraryMembership(int memberId) async {
+    try {
+      final res = await _client.post(
+        Uri.parse('$_baseUrl/librarian/members/$memberId/revoke'),
+        headers: _headers(withAuth: true),
+      );
+      final body = _parseJson(res.body);
+      return ApiResponse(
+        success: res.statusCode == 200 && body['status'] == 'success',
+        message: body['message'] ?? 'Library membership suspended',
         statusCode: res.statusCode,
       );
     } catch (e) {
@@ -2361,7 +2529,7 @@ class ApiService {
       if (date != null && date.isNotEmpty) params['date'] = date;
 
       final uri = Uri.parse('$_baseUrl/visitors').replace(queryParameters: params);
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body['data'] as Map<String, dynamic>, statusCode: 200);
@@ -2374,7 +2542,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> checkInVisitor(Map<String, dynamic> data) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/visitors/check-in'),
         headers: _headers(withAuth: true),
         body: jsonEncode(data),
@@ -2400,7 +2568,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> checkOutVisitor(int id) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/visitors/$id/check-out'),
         headers: _headers(withAuth: true),
       );
@@ -2425,7 +2593,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> getEmergencyRollCall() async {
     try {
-      final res = await http.get(
+      final res = await _client.get(
         Uri.parse('$_baseUrl/visitors/emergency-roll-call'),
         headers: _headers(withAuth: true),
       );
@@ -2445,7 +2613,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> getVisitorDetails(int id) async {
     try {
-      final res = await http.get(
+      final res = await _client.get(
         Uri.parse('$_baseUrl/visitors/$id'),
         headers: _headers(withAuth: true),
       );
@@ -2465,7 +2633,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> deleteVisitor(int id) async {
     try {
-      final res = await http.delete(
+      final res = await _client.delete(
         Uri.parse('$_baseUrl/visitors/$id'),
         headers: _headers(withAuth: true),
       );
@@ -2488,7 +2656,7 @@ class ApiService {
   // ---------------------------------------------------------------------------
   Future<ApiResponse<Map<String, dynamic>>> getDisciplineOverview() async {
     try {
-      final res = await http.get(
+      final res = await _client.get(
         Uri.parse('$_baseUrl/discipline/overview'),
         headers: _headers(withAuth: true),
       );
@@ -2530,7 +2698,7 @@ class ApiService {
         queryParameters: queryParams.isEmpty ? null : queryParams,
       );
 
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(
@@ -2552,7 +2720,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> createDisciplinaryIncident(Map<String, dynamic> data) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/discipline/incidents'),
         headers: _headers(withAuth: true),
         body: jsonEncode(data),
@@ -2578,7 +2746,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> updateDisciplinaryIncident(int id, Map<String, dynamic> data) async {
     try {
-      final res = await http.put(
+      final res = await _client.put(
         Uri.parse('$_baseUrl/discipline/incidents/$id'),
         headers: _headers(withAuth: true),
         body: jsonEncode(data),
@@ -2609,7 +2777,7 @@ class ApiService {
     bool? markResolved,
   }) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/discipline/incidents/$id/sign-off'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -2639,7 +2807,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> toggleResolveIncident(int id, {bool? resolved}) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/discipline/incidents/$id/resolve'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -2667,7 +2835,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> deleteDisciplinaryIncident(int id) async {
     try {
-      final res = await http.delete(
+      final res = await _client.delete(
         Uri.parse('$_baseUrl/discipline/incidents/$id'),
         headers: _headers(withAuth: true),
       );
@@ -2703,7 +2871,7 @@ class ApiService {
         queryParameters: queryParams.isEmpty ? null : queryParams,
       );
 
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(
@@ -2725,7 +2893,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> createAchievement(Map<String, dynamic> data) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/discipline/achievements'),
         headers: _headers(withAuth: true),
         body: jsonEncode(data),
@@ -2751,7 +2919,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> deleteAchievement(int id) async {
     try {
-      final res = await http.delete(
+      final res = await _client.delete(
         Uri.parse('$_baseUrl/discipline/achievements/$id'),
         headers: _headers(withAuth: true),
       );
@@ -2774,7 +2942,7 @@ class ApiService {
       final uri = Uri.parse('$_baseUrl/discipline/achievements/leaderboard').replace(
         queryParameters: category != null && category != 'all' ? {'category': category} : null,
       );
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(
@@ -2802,7 +2970,7 @@ class ApiService {
       final uri = Uri.parse('$_baseUrl/attendance/overview').replace(
         queryParameters: date != null ? {'date': date} : null,
       );
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(
@@ -2835,7 +3003,7 @@ class ApiService {
       if (date != null) params['date'] = date;
 
       final uri = Uri.parse('$_baseUrl/attendance/sheet').replace(queryParameters: params);
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(
@@ -2862,7 +3030,7 @@ class ApiService {
     required List<Map<String, dynamic>> attendance,
   }) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/attendance/save'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -2898,7 +3066,7 @@ class ApiService {
     required String status,
   }) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/attendance/quick-mark'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -2935,7 +3103,7 @@ class ApiService {
       final uri = Uri.parse('$_baseUrl/notifications').replace(
         queryParameters: type != null && type != 'all' ? {'type': type} : null,
       );
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(
@@ -2957,7 +3125,7 @@ class ApiService {
 
   Future<int> getUnreadNotificationCount() async {
     try {
-      final res = await http.get(
+      final res = await _client.get(
         Uri.parse('$_baseUrl/notifications/unread-count'),
         headers: _headers(withAuth: true),
       );
@@ -2973,7 +3141,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> markNotificationRead(String id) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/notifications/$id/read'),
         headers: _headers(withAuth: true),
       );
@@ -2990,7 +3158,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> markAllNotificationsRead() async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/notifications/mark-all-read'),
         headers: _headers(withAuth: true),
       );
@@ -3007,7 +3175,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> deleteNotification(String id) async {
     try {
-      final res = await http.delete(
+      final res = await _client.delete(
         Uri.parse('$_baseUrl/notifications/$id'),
         headers: _headers(withAuth: true),
       );
@@ -3028,7 +3196,7 @@ class ApiService {
     String? deviceName,
   }) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/notifications/register-token'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -3054,7 +3222,7 @@ class ApiService {
   // ---------------------------------------------------------------------------
   Future<ApiResponse<Map<String, dynamic>>> getEventsOverview() async {
     try {
-      final res = await http.get(
+      final res = await _client.get(
         Uri.parse('$_baseUrl/events/overview'),
         headers: _headers(withAuth: true),
       );
@@ -3086,7 +3254,7 @@ class ApiService {
       if (search != null && search.trim().isNotEmpty) queryParams['search'] = search.trim();
 
       final uri = Uri.parse('$_baseUrl/events').replace(queryParameters: queryParams.isEmpty ? null : queryParams);
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body['data'] as List<dynamic>, statusCode: 200);
@@ -3099,7 +3267,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> createEvent(Map<String, dynamic> data) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/events'),
         headers: _headers(withAuth: true),
         body: jsonEncode(data),
@@ -3116,7 +3284,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> updateEvent(int id, Map<String, dynamic> data) async {
     try {
-      final res = await http.put(
+      final res = await _client.put(
         Uri.parse('$_baseUrl/events/$id'),
         headers: _headers(withAuth: true),
         body: jsonEncode(data),
@@ -3133,7 +3301,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> deleteEvent(int id) async {
     try {
-      final res = await http.delete(
+      final res = await _client.delete(
         Uri.parse('$_baseUrl/events/$id'),
         headers: _headers(withAuth: true),
       );
@@ -3157,7 +3325,7 @@ class ApiService {
       if (year != null) queryParams['year'] = year.toString();
 
       final uri = Uri.parse('$_baseUrl/hr/payroll/overview').replace(queryParameters: queryParams.isEmpty ? null : queryParams);
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body['data'] as Map<String, dynamic>, statusCode: 200);
@@ -3184,7 +3352,7 @@ class ApiService {
       if (search != null && search.trim().isNotEmpty) queryParams['search'] = search.trim();
 
       final uri = Uri.parse('$_baseUrl/hr/payroll/slips').replace(queryParameters: queryParams.isEmpty ? null : queryParams);
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body['data'] as List<dynamic>, statusCode: 200);
@@ -3202,7 +3370,7 @@ class ApiService {
     String? paymentDate,
   }) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/hr/payroll/mark-paid'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -3232,7 +3400,7 @@ class ApiService {
       if (search != null && search.trim().isNotEmpty) queryParams['search'] = search.trim();
 
       final uri = Uri.parse('$_baseUrl/hr/contracts').replace(queryParameters: queryParams.isEmpty ? null : queryParams);
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body as Map<String, dynamic>, statusCode: 200);
@@ -3245,7 +3413,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> createStaffContract(Map<String, dynamic> data) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/hr/contracts'),
         headers: _headers(withAuth: true),
         body: jsonEncode(data),
@@ -3270,7 +3438,7 @@ class ApiService {
       if (search != null && search.trim().isNotEmpty) queryParams['search'] = search.trim();
 
       final uri = Uri.parse('$_baseUrl/hr/trainings').replace(queryParameters: queryParams.isEmpty ? null : queryParams);
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body as Map<String, dynamic>, statusCode: 200);
@@ -3283,7 +3451,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> createStaffTraining(Map<String, dynamic> data) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/hr/trainings'),
         headers: _headers(withAuth: true),
         body: jsonEncode(data),
@@ -3303,7 +3471,7 @@ class ApiService {
   // ---------------------------------------------------------------------------
   Future<ApiResponse<Map<String, dynamic>>> getCertificatesOverview() async {
     try {
-      final res = await http.get(
+      final res = await _client.get(
         Uri.parse('$_baseUrl/certificates/overview'),
         headers: _headers(withAuth: true),
       );
@@ -3327,7 +3495,7 @@ class ApiService {
       if (search != null && search.trim().isNotEmpty) queryParams['search'] = search.trim();
 
       final uri = Uri.parse('$_baseUrl/certificates/transfers').replace(queryParameters: queryParams.isEmpty ? null : queryParams);
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body['data'] as List<dynamic>, statusCode: 200);
@@ -3345,7 +3513,7 @@ class ApiService {
     String? tcNumber,
   }) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/certificates/transfers/$id/approve'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -3366,7 +3534,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> quickIssueTransferCertificate(Map<String, dynamic> data) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/certificates/transfers/quick-issue'),
         headers: _headers(withAuth: true),
         body: jsonEncode(data),
@@ -3393,7 +3561,7 @@ class ApiService {
       if (search != null && search.trim().isNotEmpty) queryParams['search'] = search.trim();
 
       final uri = Uri.parse('$_baseUrl/certificates/issued').replace(queryParameters: queryParams.isEmpty ? null : queryParams);
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body['data'] as List<dynamic>, statusCode: 200);
@@ -3406,7 +3574,7 @@ class ApiService {
 
   Future<ApiResponse<List<dynamic>>> getCertificateTemplates() async {
     try {
-      final res = await http.get(
+      final res = await _client.get(
         Uri.parse('$_baseUrl/certificates/templates'),
         headers: _headers(withAuth: true),
       );
@@ -3422,7 +3590,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> generateCertificate(Map<String, dynamic> data) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/certificates/generate'),
         headers: _headers(withAuth: true),
         body: jsonEncode(data),
@@ -3439,7 +3607,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> revokeCertificate(int id) async {
     try {
-      final res = await http.delete(
+      final res = await _client.delete(
         Uri.parse('$_baseUrl/certificates/issued/$id'),
         headers: _headers(withAuth: true),
       );
@@ -3458,7 +3626,7 @@ class ApiService {
   // ---------------------------------------------------------------------------
   Future<ApiResponse<Map<String, dynamic>>> getSchoolSettings() async {
     try {
-      final res = await http.get(
+      final res = await _client.get(
         Uri.parse('$_baseUrl/school'),
         headers: _headers(withAuth: true),
       );
@@ -3483,7 +3651,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> updateSchoolSettings(Map<String, dynamic> data) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/school'),
         headers: _headers(withAuth: true),
         body: jsonEncode(data),
@@ -3509,7 +3677,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> getSchoolSessions() async {
     try {
-      final res = await http.get(
+      final res = await _client.get(
         Uri.parse('$_baseUrl/school/sessions'),
         headers: _headers(withAuth: true),
       );
@@ -3534,7 +3702,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> createSchoolSession(String sessionName, {bool setAsActive = false}) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/school/sessions'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -3563,7 +3731,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> switchSchoolSession(int sessionId) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/school/switch-session'),
         headers: _headers(withAuth: true),
         body: jsonEncode({'session_id': sessionId}),
@@ -3605,7 +3773,7 @@ class ApiService {
       };
 
       final uri = Uri.parse('$_baseUrl/admissions').replace(queryParameters: qp.isNotEmpty ? qp : null);
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(
@@ -3627,7 +3795,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> getAdmissionDetails(int id) async {
     try {
-      final res = await http.get(
+      final res = await _client.get(
         Uri.parse('$_baseUrl/admissions/$id'),
         headers: _headers(withAuth: true),
       );
@@ -3656,7 +3824,7 @@ class ApiService {
     String? reviewerNotes,
   }) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/admissions/$id/status'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -3685,7 +3853,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> enrollAdmission(int id, Map<String, dynamic> data) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/admissions/$id/enroll'),
         headers: _headers(withAuth: true),
         body: jsonEncode(data),
@@ -3714,7 +3882,7 @@ class ApiService {
   // ---------------------------------------------------------------------------
   Future<ApiResponse<Map<String, dynamic>>> getHealthOverview() async {
     try {
-      final res = await http.get(Uri.parse('$_baseUrl/health/overview'), headers: _headers(withAuth: true));
+      final res = await _client.get(Uri.parse('$_baseUrl/health/overview'), headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body['data'] as Map<String, dynamic>, statusCode: 200);
@@ -3732,7 +3900,7 @@ class ApiService {
       if (search != null && search.trim().isNotEmpty) queryParams['search'] = search.trim();
 
       final uri = Uri.parse('$_baseUrl/health/sick-bay').replace(queryParameters: queryParams.isEmpty ? null : queryParams);
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body['data'] as List<dynamic>, statusCode: 200);
@@ -3745,7 +3913,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> checkInSickBay(Map<String, dynamic> data) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/health/sick-bay/check-in'),
         headers: _headers(withAuth: true),
         body: jsonEncode(data),
@@ -3762,7 +3930,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> dischargeSickBay(int id, Map<String, dynamic> data) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/health/sick-bay/$id/discharge'),
         headers: _headers(withAuth: true),
         body: jsonEncode(data),
@@ -3779,7 +3947,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> notifySickBayGuardian(int id) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/health/sick-bay/$id/notify-guardian'),
         headers: _headers(withAuth: true),
       );
@@ -3795,7 +3963,7 @@ class ApiService {
 
   Future<ApiResponse<List<dynamic>>> getCriticalHealthAlerts() async {
     try {
-      final res = await http.get(Uri.parse('$_baseUrl/health/critical-alerts'), headers: _headers(withAuth: true));
+      final res = await _client.get(Uri.parse('$_baseUrl/health/critical-alerts'), headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body['data'] as List<dynamic>, statusCode: 200);
@@ -3808,7 +3976,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> getStudentMedicalRecord(int studentId) async {
     try {
-      final res = await http.get(Uri.parse('$_baseUrl/health/student/$studentId'), headers: _headers(withAuth: true));
+      final res = await _client.get(Uri.parse('$_baseUrl/health/student/$studentId'), headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body['data'] as Map<String, dynamic>, statusCode: 200);
@@ -3828,7 +3996,7 @@ class ApiService {
       if (classId != null) queryParams['class_id'] = classId.toString();
 
       final uri = Uri.parse('$_baseUrl/academics/syllabus-progress').replace(queryParameters: queryParams.isEmpty ? null : queryParams);
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body as Map<String, dynamic>, statusCode: 200);
@@ -3846,7 +4014,7 @@ class ApiService {
       if (classId != null) queryParams['class_id'] = classId.toString();
 
       final uri = Uri.parse('$_baseUrl/academics/homework-radar').replace(queryParameters: queryParams.isEmpty ? null : queryParams);
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body as Map<String, dynamic>, statusCode: 200);
@@ -3859,7 +4027,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> createHomework(Map<String, dynamic> data) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/academics/homework'),
         headers: _headers(withAuth: true),
         body: jsonEncode(data),
@@ -3881,7 +4049,7 @@ class ApiService {
       if (teacherId != null) queryParams['teacher_id'] = teacherId.toString();
 
       final uri = Uri.parse('$_baseUrl/academics/lesson-plans').replace(queryParameters: queryParams.isEmpty ? null : queryParams);
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body as Map<String, dynamic>, statusCode: 200);
@@ -3894,7 +4062,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> verifyLessonPlan(int id, {required String status, String? notes}) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/academics/lesson-plans/$id/verify'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -3917,7 +4085,7 @@ class ApiService {
   // ---------------------------------------------------------------------------
   Future<ApiResponse<List<dynamic>>> getAvailableSchools() async {
     try {
-      final res = await http.get(Uri.parse('$_baseUrl/auth/schools'), headers: _headers(withAuth: true));
+      final res = await _client.get(Uri.parse('$_baseUrl/auth/schools'), headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body['data'] as List<dynamic>, statusCode: 200);
@@ -3935,7 +4103,7 @@ class ApiService {
   // Fee Structures
   Future<ApiResponse<Map<String, dynamic>>> getFeeStructures() async {
     try {
-      final res = await http.get(
+      final res = await _client.get(
         Uri.parse('$_baseUrl/finance/fee-structures'),
         headers: _headers(withAuth: true),
       );
@@ -3951,7 +4119,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> createFeeStructure(Map<String, dynamic> data) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/finance/fee-structures'),
         headers: _headers(withAuth: true),
         body: jsonEncode(data),
@@ -3970,7 +4138,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> updateFeeStructure(int id, Map<String, dynamic> data) async {
     try {
-      final res = await http.put(
+      final res = await _client.put(
         Uri.parse('$_baseUrl/finance/fee-structures/$id'),
         headers: _headers(withAuth: true),
         body: jsonEncode(data),
@@ -3989,7 +4157,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> deleteFeeStructure(int id) async {
     try {
-      final res = await http.delete(
+      final res = await _client.delete(
         Uri.parse('$_baseUrl/finance/fee-structures/$id'),
         headers: _headers(withAuth: true),
       );
@@ -4012,7 +4180,7 @@ class ApiService {
       final uri = Uri.parse('$_baseUrl/hr/leaves').replace(
         queryParameters: params.isNotEmpty ? params : null,
       );
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(success: true, message: 'Success', data: body, statusCode: 200);
@@ -4025,7 +4193,7 @@ class ApiService {
 
   Future<ApiResponse<List<dynamic>>> getLeaveTypes() async {
     try {
-      final res = await http.get(
+      final res = await _client.get(
         Uri.parse('$_baseUrl/hr/leave-types'),
         headers: _headers(withAuth: true),
       );
@@ -4046,7 +4214,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> reviewHrLeave(int id, String action, {String? notes}) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/hr/leaves/$id/review'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -4075,7 +4243,7 @@ class ApiService {
     String? publishDate,
   }) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/broadcast/notices'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -4101,7 +4269,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> switchActiveSchool(int schoolId) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/auth/switch-school'),
         headers: _headers(withAuth: true),
         body: jsonEncode({'school_id': schoolId}),
@@ -4121,7 +4289,7 @@ class ApiService {
   // ---------------------------------------------------------------------------
   Future<ApiResponse<Map<String, dynamic>>> getPromotionOptions() async {
     try {
-      final res = await http.get(
+      final res = await _client.get(
         Uri.parse('$_baseUrl/promotions/options'),
         headers: _headers(withAuth: true),
       );
@@ -4156,7 +4324,7 @@ class ApiService {
         if (sectionId != null) 'section_id': sectionId.toString(),
       };
       final uri = Uri.parse('$_baseUrl/promotions/sheet').replace(queryParameters: qp);
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(
@@ -4178,7 +4346,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> promoteStudents(Map<String, dynamic> data) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/promotions/promote'),
         headers: _headers(withAuth: true),
         body: jsonEncode(data),
@@ -4219,7 +4387,7 @@ class ApiService {
         if (search != null && search.isNotEmpty) 'search': search,
       };
       final uri = Uri.parse('$_baseUrl/id-cards/students').replace(queryParameters: qp.isNotEmpty ? qp : null);
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(
@@ -4241,7 +4409,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> getIdCardDetails(int studentId) async {
     try {
-      final res = await http.get(
+      final res = await _client.get(
         Uri.parse('$_baseUrl/id-cards/card/$studentId'),
         headers: _headers(withAuth: true),
       );
@@ -4270,7 +4438,7 @@ class ApiService {
     int? sessionId,
   }) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/id-cards/bulk-generate'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -4300,7 +4468,7 @@ class ApiService {
 
   Future<ApiResponse<List<dynamic>>> getIdCardTemplates() async {
     try {
-      final res = await http.get(
+      final res = await _client.get(
         Uri.parse('$_baseUrl/id-cards/templates'),
         headers: _headers(withAuth: true),
       );
@@ -4344,7 +4512,7 @@ class ApiService {
         'page': page.toString(),
       };
       final uri = Uri.parse('$_baseUrl/hr/leaves').replace(queryParameters: qp.isNotEmpty ? qp : null);
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(
@@ -4366,7 +4534,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> getStaffLeaveOptions() async {
     try {
-      final res = await http.get(
+      final res = await _client.get(
         Uri.parse('$_baseUrl/hr/leaves/options'),
         headers: _headers(withAuth: true),
       );
@@ -4395,7 +4563,7 @@ class ApiService {
         if (year != null) 'year': year.toString(),
       };
       final uri = Uri.parse('$_baseUrl/hr/leaves/$id').replace(queryParameters: qp.isNotEmpty ? qp : null);
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(
@@ -4421,7 +4589,7 @@ class ApiService {
     String? reviewerNotes,
   }) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/hr/leaves/$id/action'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -4450,7 +4618,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> createStaffLeave(Map<String, dynamic> data) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/hr/leaves'),
         headers: _headers(withAuth: true),
         body: jsonEncode(data),
@@ -4476,7 +4644,7 @@ class ApiService {
 
   Future<ApiResponse<void>> deleteStaffLeave(int id) async {
     try {
-      final res = await http.delete(
+      final res = await _client.delete(
         Uri.parse('$_baseUrl/hr/leaves/$id'),
         headers: _headers(withAuth: true),
       );
@@ -4496,7 +4664,7 @@ class ApiService {
   // ---------------------------------------------------------------------------
   Future<ApiResponse<Map<String, dynamic>>> getAnalyticsOverview() async {
     try {
-      final res = await http.get(
+      final res = await _client.get(
         Uri.parse('$_baseUrl/analytics/overview'),
         headers: _headers(withAuth: true),
       );
@@ -4535,7 +4703,7 @@ class ApiService {
         if (sectionId != null) 'section_id': sectionId.toString(),
       };
       final uri = Uri.parse('$_baseUrl/reports/attendance').replace(queryParameters: qp);
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(
@@ -4567,7 +4735,7 @@ class ApiService {
         if (paymentMethod != null && paymentMethod != 'all') 'payment_method': paymentMethod,
       };
       final uri = Uri.parse('$_baseUrl/reports/finance').replace(queryParameters: qp.isNotEmpty ? qp : null);
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(
@@ -4601,7 +4769,7 @@ class ApiService {
         if (sectionId != null) 'section_id': sectionId.toString(),
       };
       final uri = Uri.parse('$_baseUrl/reports/academics').replace(queryParameters: qp.isNotEmpty ? qp : null);
-      final res = await http.get(uri, headers: _headers(withAuth: true));
+      final res = await _client.get(uri, headers: _headers(withAuth: true));
       final body = _parseJson(res.body);
       if (res.statusCode == 200 && body['status'] == 'success') {
         return ApiResponse(
@@ -4623,7 +4791,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> getReportOptions() async {
     try {
-      final res = await http.get(
+      final res = await _client.get(
         Uri.parse('$_baseUrl/reports/options'),
         headers: _headers(withAuth: true),
       );
@@ -4648,7 +4816,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> exportReport(Map<String, dynamic> params) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/reports/export'),
         headers: _headers(withAuth: true),
         body: jsonEncode(params),
@@ -4677,7 +4845,7 @@ class ApiService {
   // ---------------------------------------------------------------------------
   Future<ApiResponse<Map<String, dynamic>>> getCrisisStatus() async {
     try {
-      final res = await http.get(
+      final res = await _client.get(
         Uri.parse('$_baseUrl/crisis/status'),
         headers: _headers(withAuth: true),
       );
@@ -4698,7 +4866,7 @@ class ApiService {
 
   Future<ApiResponse<List<dynamic>>> getCrisisTemplates() async {
     try {
-      final res = await http.get(
+      final res = await _client.get(
         Uri.parse('$_baseUrl/crisis/templates'),
         headers: _headers(withAuth: true),
       );
@@ -4719,7 +4887,7 @@ class ApiService {
 
   Future<ApiResponse<Map<String, dynamic>>> dispatchCrisisSos(Map<String, dynamic> payload) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/crisis/dispatch'),
         headers: _headers(withAuth: true),
         body: jsonEncode(payload),
@@ -4741,7 +4909,7 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> declareCrisisAllClear({String? notes}) async {
     try {
-      final res = await http.post(
+      final res = await _client.post(
         Uri.parse('$_baseUrl/crisis/all-clear'),
         headers: _headers(withAuth: true),
         body: jsonEncode({
@@ -4764,7 +4932,7 @@ class ApiService {
 
   Future<ApiResponse<List<dynamic>>> getCrisisHistory() async {
     try {
-      final res = await http.get(
+      final res = await _client.get(
         Uri.parse('$_baseUrl/crisis/history'),
         headers: _headers(withAuth: true),
       );
@@ -4783,4 +4951,163 @@ class ApiService {
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // 28. Exam Hall & Seat Planning
+  // ---------------------------------------------------------------------------
+  Future<ApiResponse<Map<String, dynamic>>> getExamHallsOverview() async {
+    try {
+      final res = await _client.get(
+        Uri.parse('$_baseUrl/exam-halls/overview'),
+        headers: _headers(withAuth: true),
+      );
+      final body = _parseJson(res.body);
+      if (res.statusCode == 200 && body != null && body['status'] == 'success') {
+        return ApiResponse(success: true, message: 'Success', data: body as Map<String, dynamic>, statusCode: 200);
+      }
+      return ApiResponse(success: false, message: body?['message'] ?? 'Failed to load exam halls', statusCode: res.statusCode);
+    } catch (e) {
+      return ApiResponse(success: false, message: '$e', statusCode: 500);
+    }
+  }
+
+  Future<ApiResponse<dynamic>> createExamHall(Map<String, dynamic> data) async {
+    try {
+      final res = await _client.post(
+        Uri.parse('$_baseUrl/exam-halls'),
+        headers: _headers(withAuth: true),
+        body: jsonEncode(data),
+      );
+      final body = _parseJson(res.body);
+      return ApiResponse(
+        success: (res.statusCode == 200 || res.statusCode == 201) && body?['status'] == 'success',
+        message: body?['message'] ?? 'Exam hall created',
+        data: body?['data'],
+        statusCode: res.statusCode,
+      );
+    } catch (e) {
+      return ApiResponse(success: false, message: '$e', statusCode: 500);
+    }
+  }
+
+  Future<ApiResponse<dynamic>> updateExamHall(int id, Map<String, dynamic> data) async {
+    try {
+      final res = await _client.put(
+        Uri.parse('$_baseUrl/exam-halls/$id'),
+        headers: _headers(withAuth: true),
+        body: jsonEncode(data),
+      );
+      final body = _parseJson(res.body);
+      return ApiResponse(
+        success: res.statusCode == 200 && body?['status'] == 'success',
+        message: body?['message'] ?? 'Exam hall updated',
+        data: body?['data'],
+        statusCode: res.statusCode,
+      );
+    } catch (e) {
+      return ApiResponse(success: false, message: '$e', statusCode: 500);
+    }
+  }
+
+  Future<ApiResponse<dynamic>> deleteExamHall(int id) async {
+    try {
+      final res = await _client.delete(
+        Uri.parse('$_baseUrl/exam-halls/$id'),
+        headers: _headers(withAuth: true),
+      );
+      final body = _parseJson(res.body);
+      return ApiResponse(
+        success: res.statusCode == 200 && body?['status'] == 'success',
+        message: body?['message'] ?? 'Exam hall deleted',
+        statusCode: res.statusCode,
+      );
+    } catch (e) {
+      return ApiResponse(success: false, message: '$e', statusCode: 500);
+    }
+  }
+
+  Future<ApiResponse<int>> quickPlanExamHall({required int hallId, int? examId}) async {
+    try {
+      final res = await _client.post(
+        Uri.parse('$_baseUrl/exam-halls/quick-plan'),
+        headers: _headers(withAuth: true),
+        body: jsonEncode({
+          'hall_id': hallId,
+          if (examId != null) 'exam_id': examId,
+        }),
+      );
+      final body = _parseJson(res.body);
+      final schedId = (body?['schedule_id'] as num?)?.toInt();
+      if (res.statusCode == 200 && body?['status'] == 'success' && schedId != null) {
+        return ApiResponse(success: true, message: 'Ready', data: schedId, statusCode: 200);
+      }
+      return ApiResponse(success: false, message: body?['message'] ?? 'Failed to open seat plan', statusCode: res.statusCode);
+    } catch (e) {
+      return ApiResponse(success: false, message: '$e', statusCode: 500);
+    }
+  }
+
+  Future<ApiResponse<Map<String, dynamic>>> getExamHallSeats(int scheduleId) async {
+    try {
+      final res = await _client.get(
+        Uri.parse('$_baseUrl/exam-halls/schedules/$scheduleId/seats'),
+        headers: _headers(withAuth: true),
+      );
+      final body = _parseJson(res.body);
+      if (res.statusCode == 200 && body?['status'] == 'success') {
+        return ApiResponse(success: true, message: 'Success', data: body as Map<String, dynamic>, statusCode: 200);
+      }
+      return ApiResponse(success: false, message: body?['message'] ?? 'Failed to load seats', statusCode: res.statusCode);
+    } catch (e) {
+      return ApiResponse(success: false, message: '$e', statusCode: 500);
+    }
+  }
+
+  Future<ApiResponse<dynamic>> autoAllocateExamSeats({
+    required int scheduleId,
+    required List<int> classIds,
+    required String strategy,
+    required int columns,
+    required int benchesPerColumn,
+    required int studentsPerBench,
+  }) async {
+    try {
+      final res = await _client.post(
+        Uri.parse('$_baseUrl/exam-halls/schedules/$scheduleId/auto-allocate'),
+        headers: _headers(withAuth: true),
+        body: jsonEncode({
+          'class_ids': classIds,
+          'strategy': strategy,
+          'columns': columns,
+          'benches_per_column': benchesPerColumn,
+          'students_per_bench': studentsPerBench,
+        }),
+      );
+      final body = _parseJson(res.body);
+      return ApiResponse(
+        success: res.statusCode == 200 && body?['status'] == 'success',
+        message: body?['message'] ?? 'Seats allocated',
+        data: body,
+        statusCode: res.statusCode,
+      );
+    } catch (e) {
+      return ApiResponse(success: false, message: '$e', statusCode: 500);
+    }
+  }
+
+  Future<ApiResponse<dynamic>> clearExamHallSeats(int scheduleId) async {
+    try {
+      final res = await _client.delete(
+        Uri.parse('$_baseUrl/exam-halls/schedules/$scheduleId/seats'),
+        headers: _headers(withAuth: true),
+      );
+      final body = _parseJson(res.body);
+      return ApiResponse(
+        success: res.statusCode == 200 && body?['status'] == 'success',
+        message: body?['message'] ?? 'Seats cleared',
+        statusCode: res.statusCode,
+      );
+    } catch (e) {
+      return ApiResponse(success: false, message: '$e', statusCode: 500);
+    }
+  }
 }

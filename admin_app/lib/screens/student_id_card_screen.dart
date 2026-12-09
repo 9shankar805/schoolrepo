@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/user_avatar.dart';
 import '../widgets/glass_container.dart';
 import '../widgets/common_widgets.dart';
 
@@ -216,15 +218,16 @@ class _StudentIdCardScreenState extends State<StudentIdCardScreen> {
               child: (() {
                 final uniqueClasses = <int, Map<String, dynamic>>{};
                 for (final c in _classes) {
-                  if (c is Map && c['id'] != null) {
-                    uniqueClasses[c['id'] as int] = Map<String, dynamic>.from(c);
+                  final cid = (c is Map ? c['id'] as num? : null)?.toInt();
+                  if (c is Map && cid != null) {
+                    uniqueClasses[cid] = Map<String, dynamic>.from(c);
                   }
                 }
                 final items = [
                   const DropdownMenuItem<int?>(value: null, child: Text('All Classes', style: TextStyle(fontSize: 12))),
-                  ...uniqueClasses.values.map((c) => DropdownMenuItem<int?>(
-                        value: c['id'] as int?,
-                        child: Text(c['class_name'] ?? 'Class', style: const TextStyle(fontSize: 12)),
+                  ...uniqueClasses.entries.map((e) => DropdownMenuItem<int?>(
+                        value: e.key,
+                        child: Text(e.value['class_name']?.toString() ?? 'Class', style: const TextStyle(fontSize: 12)),
                       )),
                 ];
                 final safeVal = uniqueClasses.containsKey(_selectedClassId) ? _selectedClassId : null;
@@ -268,15 +271,16 @@ class _StudentIdCardScreenState extends State<StudentIdCardScreen> {
                 final rawSecs = (matchingClass?['sections'] as List<dynamic>? ?? []);
                 final uniqueSecs = <int, Map<String, dynamic>>{};
                 for (final s in rawSecs) {
-                  if (s is Map && s['id'] != null) {
-                    uniqueSecs[s['id'] as int] = Map<String, dynamic>.from(s);
+                  final sid = (s is Map ? s['id'] as num? : null)?.toInt();
+                  if (s is Map && sid != null) {
+                    uniqueSecs[sid] = Map<String, dynamic>.from(s);
                   }
                 }
                 final items = [
                   const DropdownMenuItem<int?>(value: null, child: Text('All Sec', style: TextStyle(fontSize: 12))),
-                  ...uniqueSecs.values.map((s) => DropdownMenuItem<int?>(
-                        value: s['id'] as int?,
-                        child: Text('Sec ${s['section_name']}', style: const TextStyle(fontSize: 12)),
+                  ...uniqueSecs.entries.map((e) => DropdownMenuItem<int?>(
+                        value: e.key,
+                        child: Text('Sec ${e.value['section_name']}', style: const TextStyle(fontSize: 12)),
                       )),
                 ];
                 final safeVal = uniqueSecs.containsKey(_selectedSectionId) ? _selectedSectionId : null;
@@ -555,11 +559,20 @@ class _StudentIdCardScreenState extends State<StudentIdCardScreen> {
                         color: const Color(0xFFF1F5F9),
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(color: AppTheme.royalBlue, width: 2),
-                        image: photoUrl != null ? DecorationImage(image: NetworkImage(photoUrl), fit: BoxFit.cover) : null,
                       ),
-                      child: photoUrl == null
-                          ? const Icon(Icons.person, size: 48, color: AppTheme.royalBlue)
-                          : null,
+                      clipBehavior: Clip.antiAlias,
+                      child: (() {
+                        final resolved = resolveMediaUrl(photoUrl, s['photo']);
+                        if (resolved == null) {
+                          return const Icon(Icons.person, size: 48, color: AppTheme.royalBlue);
+                        }
+                        return CachedNetworkImage(
+                          imageUrl: resolved,
+                          fit: BoxFit.cover,
+                          placeholder: (_, __) => const Icon(Icons.person, size: 48, color: AppTheme.royalBlue),
+                          errorWidget: (_, __, ___) => const Icon(Icons.person, size: 48, color: AppTheme.royalBlue),
+                        );
+                      })(),
                     ),
                     const SizedBox(height: 8),
 
@@ -911,16 +924,12 @@ class _StudentIdCardScreenState extends State<StudentIdCardScreen> {
                 const SizedBox(height: 6),
 
                 // Photo
-                CircleAvatar(
+                UserAvatar(
+                  photoUrl: photoUrl,
+                  fallbackPhoto: s['photo'],
+                  name: s['name']?.toString() ?? s['first_name']?.toString() ?? 'S',
                   radius: 28,
-                  backgroundColor: AppTheme.royalBlue.withOpacity(0.12),
-                  backgroundImage: photoUrl != null ? NetworkImage(photoUrl) : null,
-                  child: photoUrl == null
-                      ? Text(
-                          s['first_name'] != null ? s['first_name'][0].toUpperCase() : 'S',
-                          style: const TextStyle(fontWeight: FontWeight.w900, color: AppTheme.royalBlue, fontSize: 18),
-                        )
-                      : null,
+                  fontSize: 18,
                 ),
                 const SizedBox(height: 8),
 

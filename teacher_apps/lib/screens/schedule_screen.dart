@@ -180,51 +180,12 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
 
     final colors = [0xFF4F46E5, 0xFF0284C7, 0xFF059669, 0xFFD97706, 0xFF7C3AED];
 
-    final Map<String, List<Map<String, dynamic>>> fallback = {};
-    for (int day = 0; day < 6; day++) {
-      final key = _dayKeys[day];
-      fallback[key] = [];
-      final picks = (day % 2 == 0) ? [0, 1, 3, 5] : [1, 2, 4, 6];
-      for (final pIdx in picks) {
-        final bell = bellSlots[pIdx];
-        final cls = classes.isNotEmpty
-            ? classes[(pIdx + day) % classes.length]
-            : null;
-        final color = colors[(pIdx + day) % colors.length];
-
-        final auth = Provider.of<AuthProvider>(context, listen: false);
-        final bellNum = bell['num'] as int;
-
-        fallback[key]!.add({
-          'id': (day * 100) + bellNum,
-          'period_number': bellNum,
-          'period_name': bell['name'],
-          'time': '${bell['start']} - ${bell['end']}',
-          'start': bell['start'],
-          'end': bell['end'],
-          'raw_start': bell['raw_start'],
-          'raw_end': bell['raw_end'],
-          'class': cls != null ? cls.subject : 'Compulsory Mathematics',
-          'subject': cls != null ? cls.subject : 'Compulsory Mathematics',
-          'subject_code': 'MATH-10',
-          'section': cls != null ? cls.name : 'Grade 10 - A',
-          'class_id': cls?.id ?? 1,
-          'section_id': 1,
-          'room': cls != null ? 'Room ${cls.room}' : 'Room 204',
-          'colorHex': color,
-          'students_count': cls?.studentsCount ?? 34,
-          'is_live': pIdx == 1, // sample demo live
-          'is_next': pIdx == 2,
-          'is_completed': pIdx < 1,
-          'teacher_name': auth.teacherName,
-        });
-      }
-    }
-    fallback['saturday'] = []; // Saturday holiday
-
+    final Map<String, List<Map<String, dynamic>>> empty = {
+      for (final k in _dayKeys) k: [],
+    };
     setState(() {
-      _mySchedule = fallback;
-      _livePeriod = fallback['sunday']?.isNotEmpty == true ? fallback['sunday']![0] : null;
+      _mySchedule = empty;
+      _livePeriod = null;
     });
   }
 

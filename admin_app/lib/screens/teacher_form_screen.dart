@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/nepali_date_helper.dart';
 
 class TeacherFormScreen extends StatefulWidget {
   final Map<String, dynamic>? teacher;
@@ -240,7 +241,6 @@ class _TeacherFormScreenState extends State<TeacherFormScreen> {
   void _showImageSourceDialog() {
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -683,7 +683,10 @@ class _TeacherFormScreenState extends State<TeacherFormScreen> {
                           readOnly: true,
                           onTap: _pickBirthday,
                           decoration: InputDecoration(
-                            labelText: 'Date of Birth (YYYY-MM-DD)',
+                            labelText: 'Date of Birth (BS / AD)',
+                            helperText: _birthdayCtrl.text.isNotEmpty
+                                ? 'BS: ${NepaliDateHelper.toBsShort(_birthdayCtrl.text)}'
+                                : null,
                             isDense: true,
                             prefixIcon: const Icon(Icons.cake_outlined, size: 20),
                             suffixIcon: IconButton(

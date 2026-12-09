@@ -536,7 +536,7 @@ class _ExamControllerScreenState extends State<ExamControllerScreen>
     final globalPct = (summary['global_progress_pct'] ?? 0).toDouble();
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

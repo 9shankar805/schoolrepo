@@ -113,7 +113,7 @@ class _CertificateManagerScreenState extends State<CertificateManagerScreen>
     final pendingTcs = (_kpis['pending_tc_requests'] as int?) ?? 0;
 
     return Scaffold(
-      backgroundColor: AppTheme.lightBg,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -683,8 +683,15 @@ class _CertificateManagerScreenState extends State<CertificateManagerScreen>
               children: [
                 const Icon(Icons.verified_outlined, size: 14, color: AppTheme.emerald),
                 const SizedBox(width: 4),
-                Text('Digital Seal & Signature Verified', style: GoogleFonts.plusJakartaSans(fontSize: 10, color: AppTheme.emerald, fontWeight: FontWeight.w700)),
-                const Spacer(),
+                Expanded(
+                  child: Text(
+                    'Digital Seal & Signature Verified',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.plusJakartaSans(fontSize: 10, color: AppTheme.emerald, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                const SizedBox(width: 6),
                 Text('Issued $issuedDate', style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.grey)),
                 if (!isRevoked) ...[
                   const SizedBox(width: 6),

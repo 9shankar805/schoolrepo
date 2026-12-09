@@ -44,7 +44,7 @@ class _InventoryAssetsScreenState extends State<InventoryAssetsScreen> with Sing
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text(
           'Inventory & Fixed Assets',

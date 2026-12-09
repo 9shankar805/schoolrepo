@@ -324,7 +324,7 @@ class _StaffMonitorScreenState extends State<StaffMonitorScreen>
     final pendingLeaves = hrLeave.pendingCount;
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text(
           'Staff & Teacher Roster',
@@ -464,7 +464,7 @@ class _StaffMonitorScreenState extends State<StaffMonitorScreen>
                         style: GoogleFonts.plusJakartaSans(
                             fontSize: 14,
                             fontWeight: FontWeight.w800,
-                            color: AppTheme.textMain),
+                            color: context.textMainColor),
                       ),
                       const SizedBox(height: 2),
                       const Text(
@@ -711,7 +711,7 @@ class _StaffMonitorScreenState extends State<StaffMonitorScreen>
                     ),
                   )
                 : ListView.builder(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
                     itemCount: leaves.length,
                     itemBuilder: (ctx, idx) {
                       final l = leaves[idx];
@@ -773,9 +773,9 @@ class _StaffMonitorScreenState extends State<StaffMonitorScreen>
                                 const SizedBox(height: 6),
                                 Text(
                                   l['reason'],
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       fontSize: 13,
-                                      color: AppTheme.textMain),
+                                      color: context.textMainColor),
                                 ),
                               ],
                               if (status == 'pending') ...[
@@ -842,7 +842,7 @@ class _StaffMonitorScreenState extends State<StaffMonitorScreen>
   // ── Tab 3: Quick Message ────────────────────────────────────────────────────
   Widget _buildMessageTab() {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -926,17 +926,15 @@ class _StaffMonitorScreenState extends State<StaffMonitorScreen>
             controller: _msgSubjectCtrl,
             decoration: InputDecoration(
               hintText: 'e.g. Staff Meeting — Monday 2 PM',
-              fillColor: Colors.white,
+              fillColor: context.cardColor,
               filled: true,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide:
-                    const BorderSide(color: AppTheme.borderLight),
+                borderSide: BorderSide(color: context.borderColor),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide:
-                    const BorderSide(color: AppTheme.borderLight),
+                borderSide: BorderSide(color: context.borderColor),
               ),
             ),
           ),
@@ -952,17 +950,15 @@ class _StaffMonitorScreenState extends State<StaffMonitorScreen>
             decoration: InputDecoration(
               hintText:
                   'Type your message to staff here...',
-              fillColor: Colors.white,
+              fillColor: context.cardColor,
               filled: true,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide:
-                    const BorderSide(color: AppTheme.borderLight),
+                borderSide: BorderSide(color: context.borderColor),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide:
-                    const BorderSide(color: AppTheme.borderLight),
+                borderSide: BorderSide(color: context.borderColor),
               ),
             ),
           ),
@@ -1016,8 +1012,8 @@ class _DetailRow extends StatelessWidget {
                   color: AppTheme.textMuted)),
           Expanded(
             child: Text(value,
-                style: const TextStyle(
-                    fontSize: 13, color: AppTheme.textMain)),
+                style: TextStyle(
+                    fontSize: 13, color: context.textMainColor)),
           ),
         ],
       ),

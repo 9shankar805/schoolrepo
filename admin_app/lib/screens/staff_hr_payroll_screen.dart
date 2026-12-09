@@ -154,7 +154,7 @@ class _StaffHrPayrollScreenState extends State<StaffHrPayrollScreen>
     final expiringCount = (_contractAlerts['expiring_soon'] as int?) ?? 0;
 
     return Scaffold(
-      backgroundColor: AppTheme.lightBg,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -191,6 +191,8 @@ class _StaffHrPayrollScreenState extends State<StaffHrPayrollScreen>
         ],
         bottom: TabBar(
           controller: _tabController,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
           labelColor: AppTheme.primary,
           unselectedLabelColor: AppTheme.grey,
           indicatorColor: AppTheme.primary,
@@ -549,26 +551,72 @@ class _StaffHrPayrollScreenState extends State<StaffHrPayrollScreen>
             child: Column(
               children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Basic: NPR ${NumberFormat('#,##,###').format(basic)}', style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppTheme.grey)),
-                    Text('Allowances: NPR ${NumberFormat('#,##,###').format(allowances)}', style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppTheme.grey)),
+                    Expanded(
+                      child: Text(
+                        'Basic: NPR ${NumberFormat('#,##,###').format(basic)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppTheme.grey),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Allowances: NPR ${NumberFormat('#,##,###').format(allowances)}',
+                        textAlign: TextAlign.end,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppTheme.grey),
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 4),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('TDS Tax: NPR ${NumberFormat('#,##,###').format(tds)}', style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppTheme.crimson)),
-                    Text('Total Deductions: NPR ${NumberFormat('#,##,###').format(deductions)}', style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppTheme.crimson)),
+                    Expanded(
+                      child: Text(
+                        'TDS Tax: NPR ${NumberFormat('#,##,###').format(tds)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppTheme.crimson),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Deductions: NPR ${NumberFormat('#,##,###').format(deductions)}',
+                        textAlign: TextAlign.end,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppTheme.crimson),
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    Text('Net Payout: ', style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.dark)),
-                    Text('NPR ${NumberFormat('#,##,###').format(net)}', style: GoogleFonts.plusJakartaSans(fontSize: 15, fontWeight: FontWeight.w800, color: AppTheme.primary)),
-                    const Spacer(),
+                    Expanded(
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: 'Net Payout: ',
+                              style: GoogleFonts.plusJakartaSans(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppTheme.dark),
+                            ),
+                            TextSpan(
+                              text: 'NPR ${NumberFormat('#,##,###').format(net)}',
+                              style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w800, color: AppTheme.primary),
+                            ),
+                          ],
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
                     if (!isPaid)
                       ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
@@ -582,10 +630,19 @@ class _StaffHrPayrollScreenState extends State<StaffHrPayrollScreen>
                         onPressed: () => _confirmMarkPaid(id, type, name, net),
                       )
                     else if (pDate != null)
-                      Text('Disbursed $pDate', style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.grey)),
+                      Flexible(
+                        child: Text(
+                          'Disbursed $pDate',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.grey),
+                        ),
+                      ),
                     if (phone != null && phone.isNotEmpty) ...[
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 6),
                       IconButton(
+                        constraints: const BoxConstraints(),
+                        padding: const EdgeInsets.all(4),
                         icon: const Icon(Icons.phone_in_talk_rounded, size: 18, color: AppTheme.primary),
                         onPressed: () => _makePhoneCall(phone),
                         tooltip: 'Call Employee',

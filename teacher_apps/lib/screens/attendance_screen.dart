@@ -37,6 +37,11 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   void initState() {
     super.initState();
     _initTts();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        Provider.of<TeacherProvider>(context, listen: false).fetchAttendanceAlerts();
+      }
+    });
   }
 
   Future<void> _initTts() async {
@@ -196,10 +201,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     final inChargeClasses = teacherProvider.teacherClasses.where((c) => c.isClassTeacher).toList();
     final classesList = (authProvider.isAdminRole || (inChargeClasses.isEmpty && authProvider.isPrincipalRole))
         ? teacherProvider.teacherClasses
-        : inChargeClasses;
+        : (inChargeClasses.isNotEmpty ? inChargeClasses : teacherProvider.teacherClasses);
     final cls = classesList.isNotEmpty && _selectedClass < classesList.length
         ? classesList[_selectedClass]
-        : (classesList.isNotEmpty ? classesList.first : AppData.classes.first);
+        : (classesList.isNotEmpty ? classesList.first : TeacherClass(id: 0, name: 'Assigned Class', section: teacherProvider.activeClass.isNotEmpty ? teacherProvider.activeClass : 'Class', room: 'Room 101', time: '10:00 AM - 04:00 PM', subject: 'Class'));
 
     int currentIndex = initialIndex.clamp(0, activeStudents.length - 1);
     bool autoAdvance = true;
@@ -1653,7 +1658,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
     final cls = classesList.isNotEmpty
         ? classesList[_selectedClass]
-        : AppData.classes.first;
+        : (teacherProvider.teacherClasses.isNotEmpty
+            ? teacherProvider.teacherClasses.first
+            : TeacherClass(id: 0, name: 'Assigned Class', section: teacherProvider.activeClass.isNotEmpty ? teacherProvider.activeClass : 'Class', room: 'Room 101', time: '10:00 AM - 04:00 PM', subject: 'Class'));
 
     // Filter students belonging to this class/section strictly
     final allStudents = teacherProvider.studentList;
@@ -1663,6 +1670,11 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       }
       if (cls.sectionId != null && s.sectionId != null && s.sectionId != cls.sectionId) {
         return false;
+      }
+      if (cls.classId == null || cls.sectionId == null) {
+        final normTarget = cls.section.replaceAll('—', '-').replaceAll('–', '-').trim().toLowerCase();
+        final normSec = s.displayClassSection.replaceAll('—', '-').replaceAll('–', '-').trim().toLowerCase();
+        if (normSec != normTarget) return false;
       }
       return true;
     }).toList();
@@ -1797,6 +1809,46 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               minHeight: 2.5,
               backgroundColor: Colors.transparent,
               valueColor: AlwaysStoppedAnimation<Color>(AppTheme.primary),
+            ),
+          if (teacherProvider.attendanceAlerts.isNotEmpty)
+            Builder(
+              builder: (_) {
+                final matching = teacherProvider.attendanceAlerts.firstWhere(
+                  (a) => a['class_id']?.toString() == currentClassId?.toString(),
+                  orElse: () => teacherProvider.attendanceAlerts.first,
+                );
+                final isUrgent = matching['severity'] == 'urgent';
+                final accent = isUrgent ? AppTheme.red : AppTheme.orange;
+                final timings = teacherProvider.schoolTimings;
+                final startFmt = timings['school_start_formatted']?.toString() ?? '09:30 AM';
+                final closeFmt = timings['closing_time_formatted']?.toString() ?? '04:00 PM';
+                return Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: isDark ? 0.16 : 0.09),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: accent.withValues(alpha: 0.4)),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        isUrgent ? Icons.warning_amber_rounded : Icons.schedule_rounded,
+                        color: accent,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '${matching['message'] ?? ''} (School: $startFmt – $closeFmt)',
+                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: accent),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
             ),
           // Class Horizontal Selector Bar with 3D Icons
           Container(
@@ -2864,18 +2916,24 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     final inChargeClasses = teacherProvider.teacherClasses.where((c) => c.isClassTeacher).toList();
     final classesList = (authProvider.isAdminRole || (inChargeClasses.isEmpty && authProvider.isPrincipalRole))
         ? teacherProvider.teacherClasses
-        : inChargeClasses;
+        : (inChargeClasses.isNotEmpty ? inChargeClasses : teacherProvider.teacherClasses);
     final cls = classesList.isNotEmpty && _selectedClass < classesList.length
         ? classesList[_selectedClass]
-        : (classesList.isNotEmpty ? classesList.first : AppData.classes.first);
+        : (classesList.isNotEmpty ? classesList.first : TeacherClass(id: 0, name: 'Assigned Class', section: teacherProvider.activeClass.isNotEmpty ? teacherProvider.activeClass : 'Class', room: 'Room 101', time: '10:00 AM - 04:00 PM', subject: 'Class'));
     final allStudents = teacherProvider.studentList;
     final classStudents = allStudents.where((s) {
       if (cls.classId != null && s.classId != null && s.classId != cls.classId) return false;
       if (cls.sectionId != null && s.sectionId != null && s.sectionId != cls.sectionId) return false;
+      if (cls.classId == null || cls.sectionId == null) {
+        final normTarget = cls.section.replaceAll('—', '-').replaceAll('–', '-').trim().toLowerCase();
+        final normSec = s.displayClassSection.replaceAll('—', '-').replaceAll('–', '-').trim().toLowerCase();
+        if (normSec != normTarget) return false;
+      }
       return true;
     }).toList();
     final activeStudents = classStudents;
-    final student = studentIdx < activeStudents.length ? activeStudents[studentIdx] : AppData.students.first;
+    if (activeStudents.isEmpty || studentIdx >= activeStudents.length) return;
+    final student = activeStudents[studentIdx];
     final ctrl = TextEditingController(text: studentIdx < _remarks.length ? (_remarks[studentIdx] ?? '') : '');
 
     showDialog(
@@ -2925,15 +2983,20 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     final inChargeClasses = teacherProvider.teacherClasses.where((c) => c.isClassTeacher).toList();
     final classesList = (authProvider.isAdminRole || (inChargeClasses.isEmpty && authProvider.isPrincipalRole))
         ? teacherProvider.teacherClasses
-        : inChargeClasses;
+        : (inChargeClasses.isNotEmpty ? inChargeClasses : teacherProvider.teacherClasses);
     final cls = classesList.isNotEmpty && _selectedClass < classesList.length
         ? classesList[_selectedClass]
-        : (classesList.isNotEmpty ? classesList.first : AppData.classes.first);
+        : (classesList.isNotEmpty ? classesList.first : TeacherClass(id: 0, name: 'Assigned Class', section: teacherProvider.activeClass.isNotEmpty ? teacherProvider.activeClass : 'Class', room: 'Room 101', time: '10:00 AM - 04:00 PM', subject: 'Class'));
 
     final allStudents = teacherProvider.studentList;
     final classStudents = allStudents.where((s) {
       if (cls.classId != null && s.classId != null && s.classId != cls.classId) return false;
       if (cls.sectionId != null && s.sectionId != null && s.sectionId != cls.sectionId) return false;
+      if (cls.classId == null || cls.sectionId == null) {
+        final normTarget = cls.section.replaceAll('—', '-').replaceAll('–', '-').trim().toLowerCase();
+        final normSec = s.displayClassSection.replaceAll('—', '-').replaceAll('–', '-').trim().toLowerCase();
+        if (normSec != normTarget) return false;
+      }
       return true;
     }).toList();
     final activeStudents = classStudents;

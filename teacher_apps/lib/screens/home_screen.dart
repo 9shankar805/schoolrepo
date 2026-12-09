@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../theme/app_theme.dart';
 import '../data/app_data.dart';
 import '../widgets/common_widgets.dart';
@@ -25,6 +27,7 @@ import 'nepali_calendar_screen.dart';
 import 'payslip_screen.dart';
 import 'seating_chart_screen.dart';
 import 'parent_communication_screen.dart';
+import 'online_class_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -42,6 +45,9 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_selectedClass != null && _selectedClass!.isNotEmpty) {
       return _selectedClass!;
     }
+    if (teacherProvider.selectedClass != null && teacherProvider.selectedClass!.isNotEmpty) {
+      return teacherProvider.selectedClass!;
+    }
     // 1. Check official class in-charge info from auth
     final incharge = authProvider.classInchargeInfo;
     if (incharge != null) {
@@ -57,6 +63,8 @@ class _HomeScreenState extends State<HomeScreen> {
       if (inchargeClasses.isNotEmpty && inchargeClasses.first.section.trim().isNotEmpty) {
         return inchargeClasses.first.section.trim();
       }
+      final firstSec = teacherProvider.teacherClasses.first.section.trim();
+      if (firstSec.isNotEmpty) return firstSec;
     }
     // 3. Next upcoming class period if present (e.g. today's routine period)
     final nextCls = teacherProvider.nextClass?['class_name']?.toString() ??
@@ -64,13 +72,8 @@ class _HomeScreenState extends State<HomeScreen> {
     if (nextCls != null && nextCls.trim().isNotEmpty) {
       return nextCls.trim();
     }
-    // 4. Assigned classes fallback
-    if (teacherProvider.teacherClasses.isNotEmpty) {
-      final firstSec = teacherProvider.teacherClasses.first.section.trim();
-      if (firstSec.isNotEmpty) return firstSec;
-    }
 
-    return 'UKG — C';
+    return 'Assigned Class';
   }
 
   void _showClassSelectorSheet(BuildContext context) {
@@ -95,7 +98,7 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     }
 
-    // Add classes from teacherClasses (strictly filter out mock demo classes)
+    // Add classes from teacherClasses (strictly real teacher classes)
     for (final tc in teacherProvider.teacherClasses) {
       final sec = tc.section.trim();
       if (sec.isNotEmpty &&
@@ -124,19 +127,22 @@ class _HomeScreenState extends State<HomeScreen> {
 
     // Safe fallback if list is still empty
     if (availableClasses.isEmpty) {
-      if (currentClass.isNotEmpty && !currentClass.contains('Mt. Everest')) {
+      if (currentClass.isNotEmpty && currentClass != 'Assigned Class') {
         availableClasses.add(currentClass);
-      } else {
-        availableClasses.add('UKG — C');
       }
     }
 
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-        decoration: BoxDecoration(
+      builder: (ctx) => ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(ctx).size.height * 0.72,
+        ),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+          decoration: BoxDecoration(
           color: isDark ? const Color(0xFF1E293B) : Colors.white,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           boxShadow: [
@@ -199,57 +205,77 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
             const SizedBox(height: 14),
-            ...availableClasses.map((cls) {
-              final isChosen = cls == currentClass;
-              return Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                decoration: BoxDecoration(
-                  color: isChosen
-                      ? (isDark ? const Color(0xFF2563EB).withValues(alpha: 0.2) : const Color(0xFFEFF6FF))
-                      : (isDark ? const Color(0xFF334155).withValues(alpha: 0.3) : const Color(0xFFF8FAFC)),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: isChosen
-                        ? const Color(0xFF2563EB)
-                        : (isDark ? AppTheme.darkCardBorder : const Color(0xFFE2E8F0)),
-                    width: isChosen ? 1.4 : 0.8,
-                  ),
-                ),
-                child: ListTile(
-                  dense: true,
-                  leading: Image.asset(
-                    'assets/icons/3d/book.png',
-                    width: 22,
-                    height: 22,
-                    errorBuilder: (_, __, ___) => Icon(Icons.school_rounded, color: isChosen ? const Color(0xFF2563EB) : Colors.grey, size: 20),
-                  ),
-                  title: Text(
-                    cls,
-                    style: TextStyle(
-                      fontWeight: isChosen ? FontWeight.w900 : FontWeight.w700,
+            Flexible(
+              child: ListView.builder(
+                shrinkWrap: true,
+                physics: const BouncingScrollPhysics(),
+                itemCount: availableClasses.length,
+                itemBuilder: (_, index) {
+                  final cls = availableClasses[index];
+                  final isChosen = cls == currentClass;
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    decoration: BoxDecoration(
                       color: isChosen
-                          ? const Color(0xFF2563EB)
-                          : (isDark ? Colors.white : const Color(0xFF1E293B)),
+                          ? (isDark ? const Color(0xFF2563EB).withValues(alpha: 0.2) : const Color(0xFFEFF6FF))
+                          : (isDark ? const Color(0xFF334155).withValues(alpha: 0.3) : const Color(0xFFF8FAFC)),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: isChosen
+                            ? const Color(0xFF2563EB)
+                            : (isDark ? AppTheme.darkCardBorder : const Color(0xFFE2E8F0)),
+                        width: isChosen ? 1.4 : 0.8,
+                      ),
                     ),
-                  ),
-                  trailing: isChosen
-                      ? const Icon(Icons.check_circle_rounded, color: Color(0xFF2563EB), size: 20)
-                      : null,
-                  onTap: () {
-                    setState(() => _selectedClass = cls);
-                    Navigator.pop(ctx);
-                  },
-                ),
-              );
-            }),
+                    child: ListTile(
+                      dense: true,
+                      leading: Image.asset(
+                        'assets/icons/3d/book.png',
+                        width: 22,
+                        height: 22,
+                        errorBuilder: (_, __, ___) => Icon(Icons.school_rounded, color: isChosen ? const Color(0xFF2563EB) : Colors.grey, size: 20),
+                      ),
+                      title: Text(
+                        cls,
+                        style: TextStyle(
+                          fontWeight: isChosen ? FontWeight.w900 : FontWeight.w700,
+                          color: isChosen
+                              ? const Color(0xFF2563EB)
+                              : (isDark ? Colors.white : const Color(0xFF1E293B)),
+                        ),
+                      ),
+                      trailing: isChosen
+                          ? const Icon(Icons.check_circle_rounded, color: Color(0xFF2563EB), size: 20)
+                          : null,
+                      onTap: () {
+                        setState(() => _selectedClass = cls);
+                        teacherProvider.setActiveClass(cls);
+                        Navigator.pop(ctx);
+                      },
+                    ),
+                  );
+                },
+              ),
+            ),
           ],
         ),
+      ),
       ),
     );
   }
 
   Future<void> _handleModuleTap(String label, Widget screen) async {
     if (_navigatingModule != null) return;
+
+    if (label.contains("Teacher's") && label.contains("Attendance")) {
+      _showTeacherAttendanceSheet();
+      return;
+    }
+    if (label.contains("Bus & Travel")) {
+      _showTransportSheet();
+      return;
+    }
+
     setState(() => _navigatingModule = label);
     // Yield 1 frame so Flutter renders the rotating indicator on screen immediately
     await Future.delayed(const Duration(milliseconds: 16));
@@ -266,11 +292,400 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  void _showTeacherAttendanceSheet() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final auth = Provider.of<AuthProvider>(context, listen: false);
+    final teacher = Provider.of<TeacherProvider>(context, listen: false);
+    teacher.fetchMyAttendance();
+    final teacherName = auth.teacherName;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Consumer<TeacherProvider>(
+        builder: (ctx, tp, _) {
+          final myAtt = tp.myAttendance;
+          final today = myAtt?['today'] is Map ? Map<String, dynamic>.from(myAtt!['today']) : <String, dynamic>{};
+          final summary = myAtt?['summary'] is Map ? Map<String, dynamic>.from(myAtt!['summary']) : <String, dynamic>{};
+          final timings = myAtt?['school_timings'] is Map
+              ? Map<String, dynamic>.from(myAtt!['school_timings'])
+              : tp.schoolTimings;
+          final history = myAtt?['history'] is List ? (myAtt!['history'] as List) : const [];
+
+          final rawStatus = (today['status'] ?? 'not_marked').toString().toLowerCase();
+          final checkIn = today['check_in']?.toString();
+          final checkOut = today['check_out']?.toString();
+          final startFmt = timings['school_start_formatted']?.toString() ?? '09:30 AM';
+          final closeFmt = timings['closing_time_formatted']?.toString() ?? '04:00 PM';
+
+          final Color statusColor;
+          final String statusLabel;
+          if (rawStatus == 'present') {
+            statusColor = AppTheme.green;
+            statusLabel = 'PRESENT';
+          } else if (rawStatus == 'late') {
+            statusColor = AppTheme.orange;
+            statusLabel = 'LATE';
+          } else if (rawStatus == 'on_leave' || rawStatus == 'leave') {
+            statusColor = AppTheme.blue;
+            statusLabel = 'ON LEAVE';
+          } else if (rawStatus == 'absent') {
+            statusColor = AppTheme.red;
+            statusLabel = 'ABSENT';
+          } else {
+            statusColor = AppTheme.grey;
+            statusLabel = 'NOT MARKED';
+          }
+
+          final presentDays = summary['present'] ?? 0;
+          final lateDays = summary['late'] ?? 0;
+          final leaveDays = summary['on_leave'] ?? 0;
+          final rateVal = summary['rate'] ?? 0;
+
+          return Container(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.85),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            decoration: BoxDecoration(
+              color: isDark ? AppTheme.darkCard : Colors.white,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade400,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: statusColor.withValues(alpha: 0.12),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(Icons.how_to_reg_rounded, color: statusColor, size: 24),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              "Teacher's Attendance (शिक्षक हाजिरी)",
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                            ),
+                            Text(
+                              teacherName,
+                              style: const TextStyle(fontSize: 12.5, color: AppTheme.grey, fontWeight: FontWeight.w600),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: statusColor.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          statusLabel,
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: statusColor),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: isDark ? Colors.white.withValues(alpha: 0.04) : statusColor.withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: statusColor.withValues(alpha: 0.25)),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          checkIn != null ? Icons.check_circle_rounded : Icons.schedule_rounded,
+                          color: statusColor,
+                          size: 22,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                checkIn != null
+                                    ? 'Check-In: $checkIn${checkOut != null ? ' • Check-Out: $checkOut' : ''}'
+                                    : 'No check-in recorded yet today',
+                                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'School Hours: $startFmt – $closeFmt',
+                                style: const TextStyle(fontSize: 11, color: AppTheme.grey),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      _buildAttendanceStatCard('Present', '$presentDays Days', AppTheme.green, isDark),
+                      const SizedBox(width: 8),
+                      _buildAttendanceStatCard('Late', '$lateDays Days', AppTheme.orange, isDark),
+                      const SizedBox(width: 8),
+                      _buildAttendanceStatCard('Leave', '$leaveDays Days', AppTheme.blue, isDark),
+                      const SizedBox(width: 8),
+                      _buildAttendanceStatCard('Rate', '$rateVal%', AppTheme.primary, isDark),
+                    ],
+                  ),
+                  if (history.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Recent Monthly Log',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 8),
+                    ...history.take(7).map((item) {
+                      final rec = item is Map ? Map<String, dynamic>.from(item) : <String, dynamic>{};
+                      final st = (rec['status'] ?? '').toString().toUpperCase();
+                      final dt = (rec['date'] ?? '').toString();
+                      final ci = rec['check_in']?.toString() ?? '-';
+                      final co = rec['check_out']?.toString() ?? '-';
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(dt, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                            Text('$ci / $co', style: const TextStyle(fontSize: 11.5, color: AppTheme.grey)),
+                            Text(
+                              st,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: st == 'PRESENT'
+                                    ? AppTheme.green
+                                    : (st == 'LATE' ? AppTheme.orange : AppTheme.red),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                  ],
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.primary,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        Navigator.push(context, MaterialPageRoute(builder: (_) => const AttendanceScreen()));
+                      },
+                      icon: const Icon(Icons.fact_check_rounded, size: 18),
+                      label: const Text('Take Student Classroom Roll Call (विद्यार्थी हाजिरी)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildAttendanceStatCard(String label, String value, Color color, bool isDark) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+        decoration: BoxDecoration(
+          color: isDark ? Colors.white.withValues(alpha: 0.04) : Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: color.withValues(alpha: 0.3)),
+        ),
+        child: Column(
+          children: [
+            Text(value, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: color)),
+            const SizedBox(height: 2),
+            Text(label, style: const TextStyle(fontSize: 10.5, color: AppTheme.grey, fontWeight: FontWeight.w600)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showTransportSheet() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+        decoration: BoxDecoration(
+          color: isDark ? AppTheme.darkCard : Colors.white,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade400,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFFEF9C3),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.directions_bus_rounded, color: Color(0xFFB45309), size: 24),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'School Bus & Transport (स्कुल बस ट्र्याक)',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                      ),
+                      Text(
+                        'Fleet tracking, driver contacts & route timetable',
+                        style: TextStyle(fontSize: 12, color: AppTheme.grey),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFFEFCE8),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFFDE047)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEAB308),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Text(
+                          'BUS #04 • ACTIVE',
+                          style: TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                      const Spacer(),
+                      const Text(
+                        'Route A (Ring Road)',
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Kalanki → Balkhu → Tripureshwor → Maitighar → School Gate',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Morning Pickup: 08:30 AM  •  Evening Drop: 04:15 PM',
+                    style: TextStyle(fontSize: 11.5, color: AppTheme.grey),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTheme.primary,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    onPressed: () async {
+                      final uri = Uri.parse('tel:+9779841234567');
+                      if (await canLaunchUrl(uri)) await launchUrl(uri);
+                    },
+                    icon: const Icon(Icons.call_rounded, size: 18),
+                    label: const Text('Call Driver', style: TextStyle(fontWeight: FontWeight.w700)),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTheme.orange,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    onPressed: () async {
+                      final uri = Uri.parse('tel:+9779851098765');
+                      if (await canLaunchUrl(uri)) await launchUrl(uri);
+                    },
+                    icon: const Icon(Icons.headset_mic_rounded, size: 18),
+                    label: const Text('Transport Desk', style: TextStyle(fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      Provider.of<TeacherProvider>(context, listen: false).refreshAll();
+      final auth = Provider.of<AuthProvider>(context, listen: false);
+      final teacher = Provider.of<TeacherProvider>(context, listen: false);
+      teacher.setClassInchargeInfo(auth.classInchargeInfo);
+      teacher.refreshAll();
     });
   }
 
@@ -298,10 +713,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: _buildVedaStats(isDark, teacher).animate().fadeIn(delay: 80.ms),
                   ),
 
-                  // Hero: Next Period / Ongoing Class Card
-                  SliverToBoxAdapter(
-                    child: _buildHeroClassCard(isDark, teacher).animate().fadeIn(delay: 150.ms),
-                  ),
+                  // Attendance Timing Alerts (Start / Closing Time)
+                  if (teacher.attendanceAlerts.isNotEmpty)
+                    SliverToBoxAdapter(
+                      child: _buildAttendanceAlertsBanner(isDark, teacher).animate().fadeIn(delay: 110.ms),
+                    ),
 
                   // Notice & Urgent Announcements Banner
                   SliverToBoxAdapter(
@@ -395,6 +811,115 @@ class _HomeScreenState extends State<HomeScreen> {
     int bsYear = now.year + 57;
     final bsYearStr = bsYear.toString().split('').map((c) => nepaliDigits[int.tryParse(c) ?? 0]).join();
     return '$bsYearStr B.S.';
+  }
+
+  void _showHomeMenuSheet(BuildContext context, bool isDark, ThemeProvider themeProv) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: isDark ? AppTheme.darkCard : Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade400,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 8),
+                  child: Text(
+                    'Quick Menu',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              ListTile(
+                leading: const Icon(Icons.class_outlined, color: AppTheme.primary),
+                title: const Text('My Classes & Routine', style: TextStyle(fontWeight: FontWeight.w700)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const ClassesScreen()));
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.videocam_outlined, color: AppTheme.pink),
+                title: const Text('Online Classes', style: TextStyle(fontWeight: FontWeight.w700)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const OnlineClassScreen()));
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.fact_check_outlined, color: AppTheme.green),
+                title: const Text('Attendance (Haziri)', style: TextStyle(fontWeight: FontWeight.w700)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const AttendanceScreen()));
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.receipt_long_outlined, color: AppTheme.orange),
+                title: const Text('Salary & Payslips', style: TextStyle(fontWeight: FontWeight.w700)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const PayslipScreen()));
+                },
+              ),
+              ListTile(
+                leading: Icon(isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined, color: AppTheme.purple),
+                title: Text(isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode', style: const TextStyle(fontWeight: FontWeight.w700)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  themeProv.toggleTheme();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInitialsAvatar(AuthProvider auth) {
+    final initials = auth.teacherName
+        .split(' ')
+        .map((n) => n.isNotEmpty ? n[0] : '')
+        .take(2)
+        .join()
+        .toUpperCase();
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Color(0xFF0F4C81), Color(0xFF2563EB)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: Center(
+        child: Text(
+          initials.isNotEmpty ? initials : 'T',
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w900,
+            fontSize: 16,
+            letterSpacing: 0.5,
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildVedaHeader(bool isDark, AuthProvider auth, ThemeProvider themeProv) {
@@ -497,26 +1022,29 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(width: 6),
 
-              // Navy Menu Pill Button matching reference
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF1E293B),
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF1E293B).withValues(alpha: 0.25),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
+              // Navy Menu Pill Button
+              GestureDetector(
+                onTap: () => _showHomeMenuSheet(context, isDark, themeProv),
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1E293B),
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF1E293B).withValues(alpha: 0.25),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: const Center(
+                    child: Icon(
+                      Icons.menu_rounded,
+                      color: Colors.white,
+                      size: 18,
                     ),
-                  ],
-                ),
-                child: const Center(
-                  child: Icon(
-                    Icons.menu_rounded,
-                    color: Colors.white,
-                    size: 18,
                   ),
                 ),
               ),
@@ -528,51 +1056,74 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Avatar with warm halo ring & online status
+              // Clean, properly clipped circular profile avatar
               Stack(
                 children: [
                   Container(
-                    width: 58,
-                    height: 58,
+                    width: 56,
+                    height: 56,
+                    padding: const EdgeInsets.all(2),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: const Color(0xFFFFEDD5),
+                      color: isDark ? AppTheme.darkCard : Colors.white,
                       border: Border.all(
-                        color: const Color(0xFFFBBF24),
-                        width: 2.8,
+                        color: AppTheme.primary.withValues(alpha: 0.25),
+                        width: 1.5,
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
-                          blurRadius: 14,
-                          offset: const Offset(0, 4),
+                          color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.06),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
                         ),
                       ],
                     ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Image.asset(
-                      'assets/images/illustrations/teacher_profile.png',
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Container(
-                        decoration: const BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [Color(0xFF0F4C81), Color(0xFF2563EB)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                        ),
-                        child: Center(
-                          child: Text(
-                            auth.teacherName.split(' ').map((n) => n.isNotEmpty ? n[0] : '').take(2).join().toUpperCase(),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 16,
-                              letterSpacing: 0.5,
+                    child: ClipOval(
+                      child: auth.teacherAvatar.isNotEmpty
+                          ? (auth.teacherAvatar.startsWith('http')
+                              ? CachedNetworkImage(
+                                  imageUrl: auth.teacherAvatar,
+                                  width: 52,
+                                  height: 52,
+                                  fit: BoxFit.cover,
+                                  placeholder: (_, __) => const Center(
+                                    child: SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Color(0xFF0F4C81),
+                                      ),
+                                    ),
+                                  ),
+                                  errorWidget: (_, __, ___) => Image.asset(
+                                    'assets/images/illustrations/teacher_profile.png',
+                                    width: 52,
+                                    height: 52,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => _buildInitialsAvatar(auth),
+                                  ),
+                                )
+                              : Image.asset(
+                                  auth.teacherAvatar,
+                                  width: 52,
+                                  height: 52,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => Image.asset(
+                                    'assets/images/illustrations/teacher_profile.png',
+                                    width: 52,
+                                    height: 52,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => _buildInitialsAvatar(auth),
+                                  ),
+                                ))
+                          : Image.asset(
+                              'assets/images/illustrations/teacher_profile.png',
+                              width: 52,
+                              height: 52,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => _buildInitialsAvatar(auth),
                             ),
-                          ),
-                        ),
-                      ),
                     ),
                   ),
                   Positioned(
@@ -690,6 +1241,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // --- 2. Veda Quick Stats Strip with 3D Icons ---
   Widget _buildVedaStats(bool isDark, TeacherProvider teacher) {
+    final auth = Provider.of<AuthProvider>(context, listen: false);
+    final activeClass = _getActiveClass(teacher, auth);
     final stats = teacher.stats;
     final pendingCount = int.tryParse(stats['pending_assignments']?.toString() ?? '0') ?? 0;
     final isPendingZero = pendingCount == 0;
@@ -712,12 +1265,19 @@ class _HomeScreenState extends State<HomeScreen> {
           _buildVedaStatCard(
             title: 'Students',
             value: '${teacher.studentsCount}',
-            imageAsset: 'assets/icons/3d/student_info.png',
+            imageAsset: 'assets/icons/3d/student-3d-icon-png-download-3369778.webp',
             fallbackIcon: Icons.groups_rounded,
             color: const Color(0xFF059669),
             bgLight: const Color(0xFFECFDF5),
             isDark: isDark,
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StudentsScreen())),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => StudentsScreen(
+                  filterClass: activeClass != 'Assigned Class' ? activeClass : null,
+                ),
+              ),
+            ),
           ),
           const SizedBox(width: 8),
           _buildVedaStatCard(
@@ -742,6 +1302,97 @@ class _HomeScreenState extends State<HomeScreen> {
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ParentCommunicationScreen())),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildAttendanceAlertsBanner(bool isDark, TeacherProvider teacher) {
+    final alerts = teacher.attendanceAlerts;
+    if (alerts.isEmpty) return const SizedBox.shrink();
+    final first = alerts.first;
+    final isUrgent = first['severity'] == 'urgent';
+    final accent = isUrgent ? AppTheme.red : AppTheme.orange;
+    final timings = teacher.schoolTimings;
+    final startFmt = timings['school_start_formatted']?.toString() ?? '09:30 AM';
+    final closeFmt = timings['closing_time_formatted']?.toString() ?? '04:00 PM';
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: isDark ? accent.withValues(alpha: 0.14) : accent.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: accent.withValues(alpha: 0.4)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  isUrgent ? Icons.warning_amber_rounded : Icons.notifications_active_rounded,
+                  color: accent,
+                  size: 20,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    first['title']?.toString() ?? 'Attendance Reminder',
+                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: accent),
+                  ),
+                ),
+                if (alerts.length > 1)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '+${alerts.length - 1} more',
+                      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: accent),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              first['message']?.toString() ?? '',
+              style: const TextStyle(fontSize: 12, height: 1.35),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'School: $startFmt – $closeFmt',
+                  style: const TextStyle(fontSize: 11, color: AppTheme.grey, fontWeight: FontWeight.w600),
+                ),
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    foregroundColor: accent,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: () {
+                    if (first['type'] == 'class_attendance_pending') {
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => const AttendanceScreen()));
+                    } else {
+                      _showTeacherAttendanceSheet();
+                    }
+                  },
+                  icon: const Icon(Icons.arrow_forward_rounded, size: 15),
+                  label: Text(
+                    first['type'] == 'class_attendance_pending' ? 'Mark Now' : 'View Attendance',
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -831,18 +1482,20 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // --- 3. Hero: Next Period / Live Class Card ---
   Widget _buildHeroClassCard(bool isDark, TeacherProvider teacher) {
+    final auth = Provider.of<AuthProvider>(context, listen: false);
+    final activeClass = _getActiveClass(teacher, auth);
     final nextClass = teacher.nextClass;
-    final firstClass = teacher.classes.isNotEmpty ? teacher.classes[0] : null;
+    final firstClass = teacher.teacherClasses.isNotEmpty ? teacher.teacherClasses[0] : null;
 
     final subject = nextClass?['subject']?.toString() ??
-        (firstClass is Map ? firstClass['name'] ?? firstClass['subject'] : (firstClass != null ? firstClass.name : 'Nepali'));
+        (firstClass != null ? firstClass.subject : 'General Studies');
     final classSection = nextClass?['class_name']?.toString() ??
-        (firstClass is Map ? firstClass['section'] ?? firstClass['class_name'] : (firstClass != null ? firstClass.section : 'Class 1 — A'));
+        (firstClass != null ? firstClass.section : activeClass);
     final timeStr = nextClass?['time']?.toString() ??
-        (firstClass is Map ? firstClass['time'] : (firstClass != null ? firstClass.time : '09:00 AM - 09:45 AM'));
+        (firstClass != null ? firstClass.time : '10:00 AM - 04:00 PM');
     final roomStr = nextClass?['room']?.toString() ??
-        (firstClass is Map ? firstClass['room'] : (firstClass != null ? firstClass.room : 'Room 101'));
-    final studentsCount = firstClass is Map ? (firstClass['students'] ?? 25) : (firstClass != null ? firstClass.students : 25);
+        (firstClass != null ? firstClass.room : 'Room 101');
+    final studentsCount = firstClass != null ? (firstClass.students > 0 ? firstClass.students : teacher.studentsCount) : teacher.studentsCount;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
@@ -1275,7 +1928,7 @@ class _HomeScreenState extends State<HomeScreen> {
       },
       {
         'label': 'Student info',
-        'image': 'assets/icons/3d/student_info.png',
+        'image': 'assets/icons/3d/student-3d-icon-png-download-3369778.webp',
         'color': const Color(0xFFECFDF5),
         'border': const Color(0xFFA7F3D0),
         'screen': const StudentsScreen(),
@@ -1292,7 +1945,7 @@ class _HomeScreenState extends State<HomeScreen> {
         'image': 'assets/icons/3d/online_class.png',
         'color': const Color(0xFFFCE7F3),
         'border': const Color(0xFFFBCFE8),
-        'screen': const ScheduleScreen(),
+        'screen': const OnlineClassScreen(),
       },
       {
         'label': 'Leaderboard',
@@ -1703,7 +2356,21 @@ class _HomeScreenState extends State<HomeScreen> {
               }, isDark);
             })
           else
-            ...AppData.todaySchedule.take(2).map((item) => _buildTimelineCard(item, isDark)),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: isDark ? AppTheme.darkCard : Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: isDark ? AppTheme.darkCardBorder : AppTheme.cardBorder),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.event_available_rounded, size: 18, color: AppTheme.grey),
+                  SizedBox(width: 10),
+                  Text('No classes scheduled for today.', style: TextStyle(fontSize: 12.5, color: AppTheme.grey)),
+                ],
+              ),
+            ),
         ],
       ),
     );
@@ -1990,7 +2657,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // --- 8. Pending Assignment Reviews ---
   Widget _buildPendingReviews(bool isDark, TeacherProvider teacher) {
-    final list = teacher.assignments.isNotEmpty ? teacher.assignments : AppData.assignments;
+    final list = teacher.assignments;
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 22, 18, 0),
       child: Column(
@@ -2006,7 +2673,22 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          ...list.take(2).map((a) {
+          if (list.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: isDark ? AppTheme.darkCard : Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: isDark ? AppTheme.darkCardBorder : AppTheme.cardBorder),
+              ),
+              child: const Text(
+                'No pending homework reviews right now.',
+                style: TextStyle(fontSize: 12.5, color: AppTheme.grey),
+              ),
+            )
+          else
+            ...list.take(2).map((a) {
             final title = a is Map ? (a['title'] ?? 'Homework') : a.title;
             final submitted = a is Map ? (a['submitted_count'] ?? a['submitted'] ?? 0) : a.submitted;
             final total = a is Map ? (a['total_count'] ?? a['total'] ?? 25) : a.total;

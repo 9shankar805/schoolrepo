@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
+import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import '../data/app_data.dart';
 import '../widgets/common_widgets.dart';
@@ -21,14 +22,20 @@ class ClassesScreen extends StatefulWidget {
 class _ClassesScreenState extends State<ClassesScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  int _selectedDayIndex = 0; // Monday default matching reference design
+  int _selectedDayIndex = 1; // Monday default (0=Sun, 1=Mon)
   String _searchQuery = '';
   String _selectedFilter = 'All';
   bool _isSearchVisible = false;
   final TextEditingController _searchController = TextEditingController();
+  final ApiService _apiService = ApiService();
+  Map<String, List<Map<String, dynamic>>> _weeklyRoutine = {};
+  List<Map<String, dynamic>> _periodRequests = [];
+  List<Map<String, dynamic>> _periodOptions = [];
+  bool _loadingRoutine = true;
 
-  final List<String> _routineDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  final List<String> _routineDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   final List<String> _routineDayNames = [
+    'Sunday (आइतबार)',
     'Monday (सोमबार)',
     'Tuesday (मंगलबार)',
     'Wednesday (बुधबार)',
@@ -41,6 +48,58 @@ class _ClassesScreenState extends State<ClassesScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    _loadScheduleAndRequests();
+  }
+
+  Future<void> _loadScheduleAndRequests() async {
+    setState(() => _loadingRoutine = true);
+    final results = await Future.wait([
+      _apiService.getWeeklySchedule(),
+      _apiService.getPeriodRequests(),
+      _apiService.getPeriodOptions(),
+    ]);
+    if (!mounted) return;
+
+    final schedRes = results[0];
+    final reqRes = results[1];
+    final optRes = results[2];
+
+    setState(() {
+      _loadingRoutine = false;
+      if (schedRes.success && schedRes.data != null) {
+        final rawSched = schedRes.data!['schedule'];
+        if (rawSched is Map) {
+          final parsed = <String, List<Map<String, dynamic>>>{};
+          rawSched.forEach((k, v) {
+            if (v is List) {
+              parsed[k.toString().toLowerCase()] = v
+                  .whereType<Map>()
+                  .map((e) => Map<String, dynamic>.from(e))
+                  .toList();
+            }
+          });
+          _weeklyRoutine = parsed;
+        }
+      }
+      if (reqRes.success && reqRes.data != null) {
+        final rawReqs = reqRes.data!['requests'];
+        if (rawReqs is List) {
+          _periodRequests = rawReqs
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+        }
+      }
+      if (optRes.success && optRes.data != null) {
+        final rawOpts = optRes.data!['classes'];
+        if (rawOpts is List) {
+          _periodOptions = rawOpts
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+        }
+      }
+    });
   }
 
   @override
@@ -56,32 +115,38 @@ class _ClassesScreenState extends State<ClassesScreen>
     final teacher = Provider.of<TeacherProvider>(context);
     final auth = Provider.of<AuthProvider>(context, listen: false);
     final incharge = auth.classInchargeInfo;
-    final List<TeacherClass> classList;
-    if (teacher.teacherClasses.isNotEmpty) {
-      classList = teacher.teacherClasses.where((c) =>
-        !c.section.contains('Mt. Everest') &&
-        !c.section.contains('Annapurna') &&
-        !c.section.contains('Science A') &&
-        !c.section.contains('Mgmt A')
-      ).toList();
-    } else if (incharge != null) {
-      final cName = incharge['class_name']?.toString() ?? 'UKG';
-      final sName = incharge['section_name']?.toString() ?? 'C';
-      classList = [
-        TeacherClass(
-          name: 'Class Teacher',
-          section: '$cName — $sName',
-          room: 'Room 101',
-          time: '10:00 AM - 04:00 PM',
-          subject: 'All Subjects',
-          students: teacher.studentsCount > 0 ? teacher.studentsCount : 41,
-          isClassTeacher: true,
-          classId: incharge['class_id'] is int ? incharge['class_id'] : int.tryParse(incharge['class_id']?.toString() ?? ''),
-          sectionId: incharge['section_id'] is int ? incharge['section_id'] : int.tryParse(incharge['section_id']?.toString() ?? ''),
-        ),
-      ];
-    } else {
-      classList = [];
+    final List<TeacherClass> classList = teacher.teacherClasses.where((c) =>
+      !c.section.contains('Mt. Everest') &&
+      !c.section.contains('Annapurna') &&
+      !c.section.contains('Science A') &&
+      !c.section.contains('Mgmt A')
+    ).toList();
+
+    // If teacherClasses doesn't have incharge yet, ensure it is added
+    if (incharge != null) {
+      final cName = incharge['class_name']?.toString() ?? incharge['name']?.toString();
+      final sName = incharge['section_name']?.toString() ?? incharge['section']?.toString();
+      if (cName != null && cName.isNotEmpty) {
+        final secStr = sName != null && sName.isNotEmpty ? '$cName — $sName' : cName;
+        final hasIncharge = classList.any((c) =>
+          c.section.trim().toLowerCase() == secStr.trim().toLowerCase() ||
+          c.isClassTeacher
+        );
+        if (!hasIncharge) {
+          classList.insert(0, TeacherClass(
+            id: 0,
+            name: 'Class In-Charge (कक्षा शिक्षक)',
+            section: secStr,
+            room: 'Room 101',
+            time: '10:00 AM - 04:00 PM',
+            subject: 'Class Teacher',
+            students: teacher.studentsCount > 0 ? teacher.studentsCount : 0,
+            isClassTeacher: true,
+            classId: incharge['class_id'] is int ? incharge['class_id'] : int.tryParse(incharge['class_id']?.toString() ?? ''),
+            sectionId: incharge['section_id'] is int ? incharge['section_id'] : int.tryParse(incharge['section_id']?.toString() ?? ''),
+          ));
+        }
+      }
     }
 
     return Scaffold(
@@ -187,25 +252,28 @@ class _ClassesScreenState extends State<ClassesScreen>
                               },
                             ),
                             const SizedBox(width: 8),
-                            Container(
-                              width: 40,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF1E293B),
-                                shape: BoxShape.circle,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: const Color(0xFF1E293B).withValues(alpha: 0.25),
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 2),
+                            GestureDetector(
+                              onTap: () => _showClassesMenuSheet(context, isDark),
+                              child: Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF1E293B),
+                                  shape: BoxShape.circle,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(0xFF1E293B).withValues(alpha: 0.25),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 2),
+                                    ),
+                                  ],
+                                ),
+                                child: const Center(
+                                  child: Icon(
+                                    Icons.menu_rounded,
+                                    color: Colors.white,
+                                    size: 20,
                                   ),
-                                ],
-                              ),
-                              child: const Center(
-                                child: Icon(
-                                  Icons.menu_rounded,
-                                  color: Colors.white,
-                                  size: 20,
                                 ),
                               ),
                             ),
@@ -446,7 +514,7 @@ class _ClassesScreenState extends State<ClassesScreen>
                 label: 'Total Students',
                 value: '$totalStudents',
                 subLabel: 'Enrolled Roster',
-                imageAsset: 'assets/icons/3d/student_info.png',
+                imageAsset: 'assets/icons/3d/student-3d-icon-png-download-3369778.webp',
                 fallbackIcon: Icons.groups_rounded,
                 color: const Color(0xFF059669), // Emerald Green
                 bgLight: const Color(0xFFECFDF5),
@@ -454,11 +522,11 @@ class _ClassesScreenState extends State<ClassesScreen>
               ),
               const SizedBox(width: 10),
               _buildSummaryCard(
-                label: 'Avg Class GPA',
-                value: '3.6',
-                subLabel: 'Distinction (A)',
-                imageAsset: 'assets/icons/3d/medal.png',
-                fallbackIcon: Icons.auto_awesome_rounded,
+                label: 'Period Requests',
+                value: '${_periodRequests.length}',
+                subLabel: '${_periodRequests.where((r) => (r['status'] ?? '') == 'pending').length} Pending',
+                imageAsset: 'assets/icons/3d/calendar.png',
+                fallbackIcon: Icons.schedule_rounded,
                 color: const Color(0xFF7C3AED), // Rich Violet
                 bgLight: const Color(0xFFF5F3FF),
                 isDark: isDark,
@@ -485,6 +553,110 @@ class _ClassesScreenState extends State<ClassesScreen>
             ),
           ),
           const SizedBox(height: 14),
+
+          // Apply / Sign Period & Class Action Bar
+          Container(
+            margin: const EdgeInsets.only(bottom: 14),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: isDark ? AppTheme.darkCard : Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppTheme.primary.withValues(alpha: 0.2)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.assignment_add, color: AppTheme.primary, size: 22),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Apply / Sign for a Period', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
+                      Text('Request a class period or subject assignment for Admin approval', style: TextStyle(fontSize: 11, color: AppTheme.grey)),
+                    ],
+                  ),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.primary,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: () => _showApplyPeriodSheet(context),
+                  child: const Text('Apply', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                ),
+              ],
+            ),
+          ),
+
+          if (_periodRequests.isNotEmpty) ...[
+            const Text('My Period & Class Requests', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            ..._periodRequests.take(5).map((pr) {
+              final st = (pr['status'] ?? 'pending').toString().toLowerCase();
+              final stColor = st == 'approved' ? AppTheme.green : (st == 'rejected' ? AppTheme.red : AppTheme.orange);
+              final clsName = pr['class_name']?.toString() ?? 'Class';
+              final secName = pr['section_name']?.toString() ?? '';
+              final crsName = pr['course_name']?.toString() ?? '';
+              final dayName = pr['weekday_name']?.toString() ?? '';
+              final startStr = pr['start']?.toString() ?? '';
+              final endStr = pr['end']?.toString() ?? '';
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: isDark ? AppTheme.darkCard : Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: stColor.withValues(alpha: 0.3)),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '$clsName${secName.isNotEmpty ? ' — $secName' : ''}${crsName.isNotEmpty ? ' ($crsName)' : ''}',
+                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            dayName.isNotEmpty && startStr.isNotEmpty
+                                ? '$dayName • $startStr – $endStr'
+                                : 'Class Assignment Request',
+                            style: const TextStyle(fontSize: 11, color: AppTheme.grey),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: stColor.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        st.toUpperCase(),
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: stColor),
+                      ),
+                    ),
+                    if (st == 'pending' && pr['id'] is int) ...[
+                      const SizedBox(width: 6),
+                      GestureDetector(
+                        onTap: () async {
+                          final res = await _apiService.cancelPeriodRequest(pr['id'] as int);
+                          if (res.success) _loadScheduleAndRequests();
+                        },
+                        child: const Icon(Icons.close_rounded, size: 18, color: AppTheme.red),
+                      ),
+                    ],
+                  ],
+                ),
+              );
+            }),
+            const SizedBox(height: 12),
+          ],
 
           // Section Header with Dynamic Count
           SectionHeader(
@@ -752,30 +924,32 @@ class _ClassesScreenState extends State<ClassesScreen>
 
   Widget _buildVedaClassCard(TeacherClass cls, int index, bool isDark) {
     final color = _getSubjectColor(cls.name, index);
-    final isOngoing = cls.isOngoing || index == 0; // Highlight current period
-
-    // Realistic syllabus computation
-    final syllabusFactor = ((cls.avgGrade / 4.0) * 0.88).clamp(0.50, 0.95);
-    final syllabusPercentage = (syllabusFactor * 100).toInt();
+    final isOngoing = cls.isOngoing;
+    final teacherProvider = Provider.of<TeacherProvider>(context, listen: false);
+    final realStudentCount = cls.students > 0
+        ? cls.students
+        : teacherProvider.studentList.where((s) {
+            if (cls.classId != null && s.classId != null && s.classId != cls.classId) return false;
+            if (cls.sectionId != null && s.sectionId != null && s.sectionId != cls.sectionId) return false;
+            return cls.classId != null || cls.sectionId != null;
+          }).length;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 14),
+      margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: isDark ? AppTheme.darkCard : Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: isOngoing
               ? (isDark ? const Color(0xFF3B82F6) : AppTheme.primary)
               : (isDark ? AppTheme.darkCardBorder : const Color(0xFFE2E8F0)),
-          width: isOngoing ? 1.6 : 1,
+          width: isOngoing ? 1.5 : 1,
         ),
         boxShadow: [
           BoxShadow(
-            color: isOngoing
-                ? AppTheme.primary.withValues(alpha: isDark ? 0.25 : 0.08)
-                : const Color(0xFF0F172A).withValues(alpha: isDark ? 0.2 : 0.035),
-            blurRadius: isOngoing ? 16 : 10,
-            offset: const Offset(0, 4),
+            color: const Color(0xFF0F172A).withValues(alpha: isDark ? 0.18 : 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
@@ -786,32 +960,28 @@ class _ClassesScreenState extends State<ClassesScreen>
             context,
             MaterialPageRoute(builder: (_) => ClassDetailScreen(cls: cls)),
           ),
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(18),
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Top Row: 3D Icon + Subject Title + Live Badge & Student Count
+                // Top Row: Subject Icon + Title + Real Student Count
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Container(
-                      width: 48,
-                      height: 48,
+                      width: 44,
+                      height: 44,
                       padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
-                        color: color.withValues(alpha: isDark ? 0.22 : 0.12),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: color.withValues(alpha: 0.25),
-                          width: 1,
-                        ),
+                        color: color.withValues(alpha: isDark ? 0.2 : 0.1),
+                        borderRadius: BorderRadius.circular(12),
                       ),
                       child: Image.asset(
                         _getSubject3DAsset(cls.name),
                         fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => Icon(_getSubjectIcon(cls.name), size: 23, color: color),
+                        errorBuilder: (_, __, ___) => Icon(_getSubjectIcon(cls.name), size: 22, color: color),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -825,9 +995,9 @@ class _ClassesScreenState extends State<ClassesScreen>
                                 child: Text(
                                   cls.name,
                                   style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: -0.3,
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.2,
                                   ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -839,7 +1009,7 @@ class _ClassesScreenState extends State<ClassesScreen>
                               ],
                             ],
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 3),
                           Row(
                             children: [
                               Flexible(
@@ -856,15 +1026,15 @@ class _ClassesScreenState extends State<ClassesScreen>
                               if (cls.isClassTeacher) ...[
                                 const SizedBox(width: 6),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFF59E0B).withValues(alpha: 0.15),
-                                    borderRadius: BorderRadius.circular(4),
+                                    color: const Color(0xFFF59E0B).withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(5),
                                   ),
                                   child: const Text(
                                     'Class Teacher',
                                     style: TextStyle(
-                                      fontSize: 9,
+                                      fontSize: 9.5,
                                       fontWeight: FontWeight.w800,
                                       color: Color(0xFFD97706),
                                     ),
@@ -877,10 +1047,8 @@ class _ClassesScreenState extends State<ClassesScreen>
                       ),
                     ),
                     const SizedBox(width: 8),
-
-                    // Elegant Student Roster Badge
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
                         color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
                         borderRadius: BorderRadius.circular(10),
@@ -888,7 +1056,7 @@ class _ClassesScreenState extends State<ClassesScreen>
                       child: Column(
                         children: [
                           Text(
-                            '${cls.students}',
+                            '$realStudentCount',
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w900,
@@ -898,7 +1066,7 @@ class _ClassesScreenState extends State<ClassesScreen>
                           const Text(
                             'students',
                             style: TextStyle(
-                              fontSize: 9,
+                              fontSize: 9.5,
                               fontWeight: FontWeight.w600,
                               color: AppTheme.darkSubtext,
                             ),
@@ -908,139 +1076,30 @@ class _ClassesScreenState extends State<ClassesScreen>
                     ),
                   ],
                 ),
+
+                if (cls.time.trim().isNotEmpty || cls.room.trim().isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      if (cls.time.trim().isNotEmpty)
+                        _buildPillChip(Icons.access_time_rounded, cls.time, isDark),
+                      if (cls.room.trim().isNotEmpty)
+                        _buildPillChip(Icons.location_on_outlined, cls.room, isDark),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 12),
-
-                // Timing & Room Pills Row
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    _buildPillChip(Icons.access_time_rounded, cls.time, isDark),
-                    _buildPillChip(Icons.location_on_outlined, cls.room, isDark),
-                  ],
-                ),
-                const SizedBox(height: 14),
-
-                // Meaningful Progress & Academic Standing
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.menu_book_outlined, size: 12, color: AppTheme.darkSubtext),
-                        SizedBox(width: 4),
-                        Text(
-                          'Syllabus Coverage',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: AppTheme.darkSubtext,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Text(
-                      '$syllabusPercentage% Completed',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                        color: isDark ? Colors.white : AppTheme.dark,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Stack(
-                  children: [
-                    Container(
-                      height: 6,
-                      decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                    ),
-                    FractionallySizedBox(
-                      widthFactor: syllabusFactor,
-                      child: Container(
-                        height: 6,
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [color.withValues(alpha: 0.8), color],
-                          ),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-
-                // Secondary Indicators: GPA Tag & Chapters
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF10B981).withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.star_rounded, size: 12, color: Color(0xFF059669)),
-                          const SizedBox(width: 3),
-                          Text(
-                            '${cls.avgGrade.toStringAsFixed(1)} / 4.0 GPA',
-                            style: const TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF059669),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.check_circle_outline_rounded,
-                            size: 11,
-                            color: isDark ? Colors.white60 : AppTheme.darkSubtext,
-                          ),
-                          const SizedBox(width: 3),
-                          Text(
-                            'Ch. ${(syllabusPercentage * 16 / 100).round()}/16 Taught',
-                            style: const TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              color: AppTheme.darkSubtext,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
 
                 // Divider line
                 Divider(
                   height: 1,
                   color: isDark ? AppTheme.darkCardBorder : const Color(0xFFF1F5F9),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
 
-                // Tactile, Ergonomic Quick Action Pill Buttons with 3D Icons
+                // Quick Action Pill Buttons
                 Row(
                   children: [
                     Expanded(
@@ -1060,7 +1119,7 @@ class _ClassesScreenState extends State<ClassesScreen>
                     const SizedBox(width: 4),
                     Expanded(
                       child: _buildClassQuickBtn(
-                        imageAsset: 'assets/icons/3d/student_info.png',
+                        imageAsset: 'assets/icons/3d/student-3d-icon-png-download-3369778.webp',
                         fallbackIcon: Icons.groups_rounded,
                         label: 'Students',
                         color: const Color(0xFF2563EB),
@@ -1254,116 +1313,489 @@ class _ClassesScreenState extends State<ClassesScreen>
     );
   }
 
-  // --- TAB 2: Weekly Routine Timetable (Matching Reference Design) ---
+  // --- TAB 2: Weekly Routine Timetable (Real Backend Schedule) ---
   Widget _buildWeeklyRoutineTab(bool isDark, [List<TeacherClass>? classList]) {
-    final routineItems = _getRoutineForDay(_selectedDayIndex, classList);
+    const dayKeys = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+    final selectedKey = dayKeys[_selectedDayIndex.clamp(0, dayKeys.length - 1)];
+    final rawSlots = _weeklyRoutine[selectedKey] ?? [];
+    final palette = [
+      (const Color(0xFFE0F2FE), const Color(0xFFBAE6FD), const Color(0xFF0284C7)),
+      (const Color(0xFFFCE7F3), const Color(0xFFFBCFE8), const Color(0xFFDB2777)),
+      (const Color(0xFFFEF3C7), const Color(0xFFFDE68A), const Color(0xFFD97706)),
+      (const Color(0xFFDCFCE7), const Color(0xFFBBF7D0), const Color(0xFF16A34A)),
+    ];
 
-    return SingleChildScrollView(
-      physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(18, 10, 18, 100),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Horizontal Day Selector Pills (Mon - Sat)
-          SizedBox(
-            height: 52,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: _routineDays.length,
-              itemBuilder: (context, idx) {
-                final isSelected = idx == _selectedDayIndex;
-                final dayCode = _routineDays[idx];
-                return GestureDetector(
-                  onTap: () => setState(() => _selectedDayIndex = idx),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    width: 54,
-                    height: 50,
-                    margin: const EdgeInsets.only(right: 8),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? const Color(0xFF1E293B)
-                          : (isDark ? AppTheme.darkCard : Colors.white),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
+    final routineItems = rawSlots.asMap().entries.map((entry) {
+      final idx = entry.key;
+      final slot = entry.value;
+      final colors = palette[idx % palette.length];
+      final room = slot['room']?.toString() ?? '';
+      return <String, dynamic>{
+        'time': slot['start_time']?.toString() ?? slot['time']?.toString() ?? '',
+        'class': slot['section']?.toString() ?? slot['class_name']?.toString() ?? 'Class',
+        'period': 'Period ${slot['period_number'] ?? (idx + 1)}',
+        'subject': slot['subject']?.toString() ?? 'Subject',
+        'chapter': '${slot['time'] ?? ''}${room.isNotEmpty ? ' • $room' : ''}',
+        'progress': 1.0,
+        'progressLabel': slot['is_live'] == true ? 'LIVE' : 'Approved',
+        'totalChapters': 1,
+        'completedChapters': 1,
+        'color': colors.$1,
+        'borderColor': colors.$2,
+        'accentColor': colors.$3,
+        'iconAsset': 'assets/icons/3d/book.png',
+        'isFree': false,
+      };
+    }).toList();
+
+    return RefreshIndicator(
+      onRefresh: _loadScheduleAndRequests,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+        padding: const EdgeInsets.fromLTRB(18, 10, 18, 100),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Horizontal Day Selector Pills (Mon - Sat)
+            SizedBox(
+              height: 52,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: _routineDays.length,
+                itemBuilder: (context, idx) {
+                  final isSelected = idx == _selectedDayIndex;
+                  final dayCode = _routineDays[idx];
+                  return GestureDetector(
+                    onTap: () => setState(() => _selectedDayIndex = idx),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      width: 54,
+                      height: 50,
+                      margin: const EdgeInsets.only(right: 8),
+                      decoration: BoxDecoration(
                         color: isSelected
                             ? const Color(0xFF1E293B)
-                            : (isDark ? AppTheme.darkCardBorder : const Color(0xFFE2E8F0)),
-                        width: isSelected ? 1.4 : 1,
-                      ),
-                      boxShadow: isSelected
-                          ? [
-                              BoxShadow(
-                                color: const Color(0xFF1E293B).withValues(alpha: 0.3),
-                                blurRadius: 10,
-                                offset: const Offset(0, 3),
-                              ),
-                            ]
-                          : [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
-                                blurRadius: 6,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                    ),
-                    child: Center(
-                      child: Text(
-                        dayCode,
-                        style: TextStyle(
+                            : (isDark ? AppTheme.darkCard : Colors.white),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
                           color: isSelected
-                              ? Colors.white
-                              : (isDark ? Colors.white70 : const Color(0xFF475569)),
-                          fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
-                          fontSize: 13,
+                              ? const Color(0xFF1E293B)
+                              : (isDark ? AppTheme.darkCardBorder : const Color(0xFFE2E8F0)),
+                          width: isSelected ? 1.4 : 1,
+                        ),
+                      ),
+                      child: Center(
+                        child: Text(
+                          dayCode,
+                          style: TextStyle(
+                            color: isSelected
+                                ? Colors.white
+                                : (isDark ? Colors.white70 : const Color(0xFF475569)),
+                            fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
+                            fontSize: 13,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
-          ),
-          const SizedBox(height: 16),
+            const SizedBox(height: 16),
 
-          // Day header strip
-          Row(
+            // Day header strip
+            Row(
+              children: [
+                Text(
+                  _routineDayNames[_selectedDayIndex],
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.2,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  ),
+                ),
+                const Spacer(),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: AppTheme.primary.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '${routineItems.length} ${routineItems.length == 1 ? 'Period' : 'Periods'}',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: isDark ? const Color(0xFF60A5FA) : AppTheme.primary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                GestureDetector(
+                  onTap: () => _showApplyPeriodSheet(context, initialWeekday: _selectedDayIndex + 1),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppTheme.primary,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Text(
+                      '+ Apply Period',
+                      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Colors.white),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+
+            if (_loadingRoutine)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 40),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (routineItems.isEmpty)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: isDark ? AppTheme.darkCard : Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: isDark ? AppTheme.darkCardBorder : const Color(0xFFE2E8F0)),
+                ),
+                child: Column(
+                  children: [
+                    const Icon(Icons.event_available_rounded, size: 40, color: AppTheme.grey),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'No periods assigned for this day yet.',
+                      style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Apply or sign for a period below and wait for Admin approval.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 11.5, color: AppTheme.grey),
+                    ),
+                    const SizedBox(height: 14),
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.primary,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      onPressed: () => _showApplyPeriodSheet(context, initialWeekday: _selectedDayIndex + 1),
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: const Text('Apply / Sign Period', style: TextStyle(fontWeight: FontWeight.w800)),
+                    ),
+                  ],
+                ),
+              )
+            else
+              ...List.generate(routineItems.length, (idx) {
+                final item = routineItems[idx];
+                return _buildRoutineTimelineRow(item, isDark);
+              }),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showClassesMenuSheet(BuildContext context, bool isDark) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: isDark ? AppTheme.darkCard : Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                _routineDayNames[_selectedDayIndex],
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.2,
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade400,
+                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: AppTheme.primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  '4 Periods • 1 Free Period',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: isDark ? const Color(0xFF60A5FA) : AppTheme.primary,
+              const SizedBox(height: 14),
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 8),
+                  child: Text(
+                    'Classes & Routine Menu',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                   ),
                 ),
+              ),
+              const SizedBox(height: 8),
+              ListTile(
+                leading: const Icon(Icons.add_circle_outline_rounded, color: AppTheme.primary),
+                title: const Text('Apply / Sign for a Period', style: TextStyle(fontWeight: FontWeight.w700)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _showApplyPeriodSheet(context, initialWeekday: _selectedDayIndex + 1);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.sync_rounded, color: AppTheme.green),
+                title: const Text('Refresh Classes & Routine', style: TextStyle(fontWeight: FontWeight.w700)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _loadScheduleAndRequests();
+                  Provider.of<TeacherProvider>(context, listen: false).refreshAll();
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.fact_check_outlined, color: AppTheme.orange),
+                title: const Text('Take Attendance (Haziri)', style: TextStyle(fontWeight: FontWeight.w700)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const AttendanceScreen()));
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.groups_outlined, color: AppTheme.blue),
+                title: const Text('Student Roster', style: TextStyle(fontWeight: FontWeight.w700)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const StudentsScreen()));
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.edit_note_rounded, color: AppTheme.purple),
+                title: const Text('Marks Entry', style: TextStyle(fontWeight: FontWeight.w700)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const MarksEntryScreen()));
+                },
               ),
             ],
           ),
-          const SizedBox(height: 14),
+        ),
+      ),
+    );
+  }
 
-          // Daily Routine Timeline Rows
-          ...List.generate(routineItems.length, (idx) {
-            final item = routineItems[idx];
-            return _buildRoutineTimelineRow(item, isDark);
-          }),
-        ],
+  void _showApplyPeriodSheet(BuildContext context, {int initialWeekday = 1}) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    String requestType = 'period_claim';
+    int? selectedClassId = _periodOptions.isNotEmpty ? _periodOptions.first['id'] as int? : null;
+    int? selectedSectionId;
+    int? selectedCourseId;
+    int weekday = initialWeekday;
+    final startCtrl = TextEditingController(text: '09:30');
+    final endCtrl = TextEditingController(text: '10:15');
+    final roomCtrl = TextEditingController();
+    final notesCtrl = TextEditingController();
+    bool submitting = false;
+
+    void syncDependent(StateSetter setModalState) {
+      final cls = _periodOptions.where((c) => c['id'] == selectedClassId).toList();
+      if (cls.isNotEmpty) {
+        final secs = (cls.first['sections'] as List?) ?? [];
+        final crss = (cls.first['courses'] as List?) ?? [];
+        selectedSectionId = secs.isNotEmpty ? secs.first['id'] as int? : null;
+        selectedCourseId = crss.isNotEmpty ? crss.first['id'] as int? : null;
+      } else {
+        selectedSectionId = null;
+        selectedCourseId = null;
+      }
+      setModalState(() {});
+    }
+
+    if (selectedClassId != null) {
+      final cls = _periodOptions.where((c) => c['id'] == selectedClassId).toList();
+      if (cls.isNotEmpty) {
+        final secs = (cls.first['sections'] as List?) ?? [];
+        final crss = (cls.first['courses'] as List?) ?? [];
+        selectedSectionId = secs.isNotEmpty ? secs.first['id'] as int? : null;
+        selectedCourseId = crss.isNotEmpty ? crss.first['id'] as int? : null;
+      }
+    }
+
+    const dayLabels = {1: 'Sun', 2: 'Mon', 3: 'Tue', 4: 'Wed', 5: 'Thu', 6: 'Fri'};
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: isDark ? AppTheme.darkCard : Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (modalCtx, setModalState) {
+          final currentCls = _periodOptions.where((c) => c['id'] == selectedClassId).toList();
+          final sections = currentCls.isNotEmpty ? ((currentCls.first['sections'] as List?) ?? []) : [];
+          final courses = currentCls.isNotEmpty ? ((currentCls.first['courses'] as List?) ?? []) : [];
+
+          return Padding(
+            padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(modalCtx).viewInsets.bottom + 20),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Apply / Sign Period', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      ChoiceChip(
+                        label: const Text('Period Claim'),
+                        selected: requestType == 'period_claim',
+                        onSelected: (_) => setModalState(() => requestType = 'period_claim'),
+                      ),
+                      ChoiceChip(
+                        label: const Text('Class Assignment'),
+                        selected: requestType == 'class_assignment',
+                        onSelected: (_) => setModalState(() => requestType = 'class_assignment'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  if (_periodOptions.isEmpty)
+                    const Text('No classes available.', style: TextStyle(color: AppTheme.grey))
+                  else ...[
+                    DropdownButtonFormField<int>(
+                      value: selectedClassId,
+                      decoration: const InputDecoration(labelText: 'Class *'),
+                      items: _periodOptions
+                          .map((c) => DropdownMenuItem<int>(
+                                value: c['id'] as int,
+                                child: Text(c['name']?.toString() ?? 'Class'),
+                              ))
+                          .toList(),
+                      onChanged: (v) {
+                        selectedClassId = v;
+                        syncDependent(setModalState);
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    if (sections.isNotEmpty)
+                      DropdownButtonFormField<int>(
+                        value: selectedSectionId,
+                        decoration: const InputDecoration(labelText: 'Section'),
+                        items: sections
+                            .map((s) => DropdownMenuItem<int>(
+                                  value: s['id'] as int,
+                                  child: Text(s['name']?.toString() ?? 'Section'),
+                                ))
+                            .toList(),
+                        onChanged: (v) => setModalState(() => selectedSectionId = v),
+                      ),
+                    const SizedBox(height: 10),
+                    if (courses.isNotEmpty)
+                      DropdownButtonFormField<int>(
+                        value: selectedCourseId,
+                        decoration: const InputDecoration(labelText: 'Subject / Course'),
+                        items: courses
+                            .map((co) => DropdownMenuItem<int>(
+                                  value: co['id'] as int,
+                                  child: Text(co['name']?.toString() ?? 'Subject'),
+                                ))
+                            .toList(),
+                        onChanged: (v) => setModalState(() => selectedCourseId = v),
+                      ),
+                  ],
+                  if (requestType == 'period_claim') ...[
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 6,
+                      children: dayLabels.entries.map((e) => ChoiceChip(
+                        label: Text(e.value),
+                        selected: weekday == e.key,
+                        onSelected: (_) => setModalState(() => weekday = e.key),
+                      )).toList(),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: startCtrl,
+                            decoration: const InputDecoration(labelText: 'Start (HH:MM)'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextField(
+                            controller: endCtrl,
+                            decoration: const InputDecoration(labelText: 'End (HH:MM)'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: roomCtrl,
+                    decoration: const InputDecoration(labelText: 'Room (optional)'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: notesCtrl,
+                    decoration: const InputDecoration(labelText: 'Notes / Reason (optional)'),
+                  ),
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.primary,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      onPressed: submitting || selectedClassId == null
+                          ? null
+                          : () async {
+                              setModalState(() => submitting = true);
+                              final res = await _apiService.applyForPeriod({
+                                'class_id': selectedClassId,
+                                if (selectedSectionId != null) 'section_id': selectedSectionId,
+                                if (selectedCourseId != null) 'course_id': selectedCourseId,
+                                'request_type': requestType,
+                                if (requestType == 'period_claim') ...{
+                                  'weekday': weekday,
+                                  'start': startCtrl.text.trim(),
+                                  'end': endCtrl.text.trim(),
+                                },
+                                if (roomCtrl.text.trim().isNotEmpty) 'room': roomCtrl.text.trim(),
+                                if (notesCtrl.text.trim().isNotEmpty) 'notes': notesCtrl.text.trim(),
+                              });
+                              if (!modalCtx.mounted) return;
+                              Navigator.pop(modalCtx);
+                              if (res.success) {
+                                _loadScheduleAndRequests();
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    backgroundColor: AppTheme.green,
+                                    content: Text('Period request sent to Admin for approval!'),
+                                  ),
+                                );
+                              } else {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    backgroundColor: AppTheme.red,
+                                    content: Text(res.message.isNotEmpty ? res.message : 'Failed to submit request.'),
+                                  ),
+                                );
+                              }
+                            },
+                      child: Text(submitting ? 'Submitting...' : 'Submit for Admin Approval', style: const TextStyle(fontWeight: FontWeight.w800)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -1915,7 +2347,18 @@ class ClassDetailScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
-            ...teacher.studentList.take(5).map((s) => Container(
+            ...(() {
+              final normTarget = cls.section.replaceAll('—', '-').replaceAll('–', '-').trim().toLowerCase();
+              return teacher.studentList.where((s) {
+                if (cls.classId != null && s.classId != null && s.classId != cls.classId) return false;
+                if (cls.sectionId != null && s.sectionId != null && s.sectionId != cls.sectionId) return false;
+                if (cls.classId == null || cls.sectionId == null) {
+                  final normSec = s.displayClassSection.replaceAll('—', '-').replaceAll('–', '-').trim().toLowerCase();
+                  if (normSec != normTarget) return false;
+                }
+                return true;
+              }).take(5);
+            })().map((s) => Container(
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(

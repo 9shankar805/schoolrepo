@@ -44,6 +44,15 @@ class _AdminNavData {
 
 class _MainShellState extends State<MainShell> {
   int _currentIndex = 0;
+  final Set<int> _visitedTabs = {0};
+
+  void _selectTab(int idx) {
+    if (_currentIndex == idx) return;
+    setState(() {
+      _currentIndex = idx;
+      _visitedTabs.add(idx);
+    });
+  }
 
   @override
   void initState() {
@@ -175,33 +184,43 @@ class _MainShellState extends State<MainShell> {
     final safeIndex = _currentIndex >= screens.length ? 0 : _currentIndex;
 
     return Scaffold(
-      extendBody: true,
+      extendBody: false,
       body: IosAmbientBackground(
         child: IndexedStack(
           index: safeIndex,
-          children: screens,
+          children: List.generate(
+            screens.length,
+            (i) => _visitedTabs.contains(i)
+                ? RepaintBoundary(child: screens[i])
+                : const SizedBox.shrink(),
+          ),
         ),
       ),
-      bottomNavigationBar: SafeArea(
-        child: Container(
-          margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          decoration: BoxDecoration(
-            color: isDark ? AppTheme.darkCard : Colors.white,
-            borderRadius: BorderRadius.circular(32),
-            border: Border.all(
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          color: isDark ? AppTheme.darkCard : Colors.white,
+          border: Border(
+            top: BorderSide(
               color: isDark ? AppTheme.darkBorder : const Color(0xFFEFF2F7),
-              width: 1.2,
+              width: 1.0,
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(isDark ? 0.35 : 0.08),
-                blurRadius: 24,
-                offset: const Offset(0, 8),
-              ),
-            ],
           ),
-          child: Row(
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(isDark ? 0.28 : 0.05),
+              blurRadius: 16,
+              offset: const Offset(0, -4),
+            ),
+          ],
+        ),
+        child: SafeArea(
+          top: false,
+          bottom: true,
+          maintainBottomViewPadding: true,
+          minimum: const EdgeInsets.only(bottom: 4),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
+            child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: List.generate(navItems.length, (idx) {
               final item = navItems[idx];
@@ -209,7 +228,7 @@ class _MainShellState extends State<MainShell> {
 
               if (isSelected) {
                 return GestureDetector(
-                  onTap: () => setState(() => _currentIndex = idx),
+                  onTap: () => _selectTab(idx),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                     decoration: BoxDecoration(
@@ -244,7 +263,7 @@ class _MainShellState extends State<MainShell> {
               }
 
               return GestureDetector(
-                onTap: () => setState(() => _currentIndex = idx),
+                onTap: () => _selectTab(idx),
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
@@ -279,6 +298,7 @@ class _MainShellState extends State<MainShell> {
                 ),
               );
             }),
+            ),
           ),
         ),
       ),
