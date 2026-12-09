@@ -125,30 +125,388 @@ class _ClassInchargeHubScreenState extends State<ClassInchargeHubScreen>
 
   List<Student> _getInchargeClassStudents(TeacherProvider teacher, TeacherClass inchargeClass) {
     final all = teacher.studentList;
+    String norm(String t) => t.replaceAll('—', '-').replaceAll('–', '-').replaceAll(RegExp(r'\s+'), ' ').trim().toLowerCase();
+    String cleanC(String c) => norm(c).replaceAll(RegExp(r'^(class|grade)\s*'), '').trim();
+    String cleanS(String s) => norm(s).replaceAll(RegExp(r'^(section|sec)\s*'), '').trim();
+
+    final inchargeSecNorm = norm(inchargeClass.section);
+    String targetClass = norm(inchargeClass.name);
+    String targetSection = '';
+    if (inchargeSecNorm.contains('-')) {
+      final idx = inchargeSecNorm.lastIndexOf('-');
+      targetClass = inchargeSecNorm.substring(0, idx).trim();
+      targetSection = inchargeSecNorm.substring(idx + 1).trim();
+    }
+
     final matched = all.where((s) {
-      if (inchargeClass.classId != null && s.classId != null && s.classId == inchargeClass.classId) {
-        if (inchargeClass.sectionId != null && s.sectionId != null && s.sectionId != inchargeClass.sectionId) {
-          return false;
+      if (inchargeClass.classId != null && s.classId != null) {
+        if (s.classId != inchargeClass.classId) return false;
+        if (inchargeClass.sectionId != null && s.sectionId != null) {
+          return s.sectionId == inchargeClass.sectionId;
         }
         return true;
       }
-      final cName = (s.className ?? '').toLowerCase().trim();
-      final sName = (s.sectionName ?? '').toLowerCase().trim();
-      final inchargeSec = inchargeClass.section.toLowerCase().trim();
-      final inchargeName = inchargeClass.name.toLowerCase().trim();
-      if (inchargeSec.isNotEmpty) {
-        if (s.displayClassSection.toLowerCase().contains(inchargeSec) || inchargeSec.contains(s.displayClassSection.toLowerCase())) {
-          return true;
-        }
+
+      final sSecNorm = norm(s.displayClassSection);
+      if (inchargeSecNorm.isNotEmpty && sSecNorm == inchargeSecNorm) {
+        return true;
       }
-      if (cName.isNotEmpty && (inchargeName.contains(cName) || cName.contains(inchargeName))) {
-        if (sName.isEmpty || inchargeSec.contains(sName)) {
-          return true;
-        }
+
+      String studentClass = (s.className ?? '').trim().isNotEmpty ? norm(s.className!) : '';
+      String studentSection = (s.sectionName ?? '').trim().isNotEmpty ? norm(s.sectionName!) : '';
+      if ((studentClass.isEmpty || studentSection.isEmpty) && sSecNorm.contains('-')) {
+        final idx = sSecNorm.lastIndexOf('-');
+        if (studentClass.isEmpty) studentClass = sSecNorm.substring(0, idx).trim();
+        if (studentSection.isEmpty) studentSection = sSecNorm.substring(idx + 1).trim();
       }
-      return false;
+
+      if (cleanC(targetClass) != cleanC(studentClass)) {
+        return false;
+      }
+      if (cleanS(targetSection).isNotEmpty) {
+        return cleanS(targetSection) == cleanS(studentSection);
+      }
+      return true;
     }).toList();
-    return matched.isNotEmpty ? matched : all;
+
+    return matched;
+  }
+
+  void _showAddStudentModal(BuildContext context, TeacherClass inchargeClass) {
+    final nameCtrl = TextEditingController();
+    final rollCtrl = TextEditingController();
+    final addressCtrl = TextEditingController();
+    final parentCtrl = TextEditingController();
+    final parentPhoneCtrl = TextEditingController();
+    final motherCtrl = TextEditingController();
+    final motherPhoneCtrl = TextEditingController();
+
+    String selectedGender = 'male';
+    Uint8List? pickedImageBytes;
+    String? pickedBase64Data;
+    bool isSaving = false;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final isDark = Theme.of(context).brightness == Brightness.dark;
+
+          Future<void> pickImage(ImageSource source) async {
+            try {
+              final picker = ImagePicker();
+              final picked = await picker.pickImage(
+                source: source,
+                maxWidth: 1024,
+                maxHeight: 1024,
+                imageQuality: 85,
+              );
+              if (picked != null) {
+                final bytes = await picked.readAsBytes();
+                final ext = picked.name.split('.').last.toLowerCase();
+                final mime = (ext == 'png') ? 'image/png' : 'image/jpeg';
+                final b64 = 'data:$mime;base64,${base64Encode(bytes)}';
+                setModalState(() {
+                  pickedImageBytes = bytes;
+                  pickedBase64Data = b64;
+                });
+              }
+            } catch (e) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(backgroundColor: AppTheme.red, content: Text('Failed to pick image: $e')),
+                );
+              }
+            }
+          }
+
+          return Container(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.9),
+            padding: EdgeInsets.fromLTRB(20, 16, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
+            decoration: BoxDecoration(
+              color: isDark ? AppTheme.darkCard : Colors.white,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(child: Container(width: 36, height: 4, margin: const EdgeInsets.only(bottom: 14),
+                      decoration: BoxDecoration(color: Colors.grey.withOpacity(0.3), borderRadius: BorderRadius.circular(10)))),
+                  Row(children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(color: AppTheme.primary.withOpacity(0.12), shape: BoxShape.circle),
+                      child: const Icon(Icons.person_add_alt_1_rounded, color: AppTheme.primary, size: 22),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Text('Add New Student', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+                      Text('${inchargeClass.name} • ${inchargeClass.section}',
+                          style: const TextStyle(fontSize: 11.5, color: AppTheme.primary, fontWeight: FontWeight.w700)),
+                    ])),
+                    IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.pop(sheetCtx)),
+                  ]),
+                  const Divider(height: 18),
+
+                  Center(
+                    child: Column(children: [
+                      GestureDetector(
+                        onTap: () => pickImage(ImageSource.gallery),
+                        child: Container(
+                          width: 78, height: 78,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: AppTheme.primary.withOpacity(0.1),
+                            border: Border.all(color: AppTheme.primary.withOpacity(0.3), width: 2),
+                          ),
+                          child: pickedImageBytes != null
+                              ? ClipOval(child: Image.memory(pickedImageBytes!, fit: BoxFit.cover))
+                              : const Icon(Icons.add_a_photo_rounded, color: AppTheme.primary, size: 28),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Row(mainAxisSize: MainAxisSize.min, children: [
+                        TextButton.icon(
+                          onPressed: () => pickImage(ImageSource.gallery),
+                          icon: const Icon(Icons.photo_library_outlined, size: 14),
+                          label: const Text('Gallery', style: TextStyle(fontSize: 11.5)),
+                        ),
+                        TextButton.icon(
+                          onPressed: () => pickImage(ImageSource.camera),
+                          icon: const Icon(Icons.camera_alt_outlined, size: 14),
+                          label: const Text('Camera', style: TextStyle(fontSize: 11.5)),
+                        ),
+                      ]),
+                    ]),
+                  ),
+                  const SizedBox(height: 8),
+
+                  Row(children: [
+                    SizedBox(
+                      width: 90,
+                      child: TextField(
+                        controller: rollCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          labelText: 'Roll No',
+                          labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                          prefixIcon: const Icon(Icons.numbers_rounded, size: 16),
+                          filled: true,
+                          fillColor: isDark ? AppTheme.darkBg : AppTheme.lightBg,
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: nameCtrl,
+                        decoration: InputDecoration(
+                          labelText: 'Student Full Name *',
+                          labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                          prefixIcon: const Icon(Icons.person_rounded, size: 16),
+                          filled: true,
+                          fillColor: isDark ? AppTheme.darkBg : AppTheme.lightBg,
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                        ),
+                      ),
+                    ),
+                  ]),
+                  const SizedBox(height: 12),
+
+                  const Text('Gender', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 6),
+                  Row(children: [
+                    Expanded(
+                      child: ChoiceChip(
+                        avatar: const Icon(Icons.male_rounded, size: 16),
+                        label: const Center(child: Text('Male')),
+                        selected: selectedGender == 'male',
+                        selectedColor: AppTheme.blue.withOpacity(0.2),
+                        onSelected: (v) { if (v) setModalState(() => selectedGender = 'male'); },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: ChoiceChip(
+                        avatar: const Icon(Icons.female_rounded, size: 16),
+                        label: const Center(child: Text('Female')),
+                        selected: selectedGender == 'female',
+                        selectedColor: AppTheme.pink.withOpacity(0.2),
+                        onSelected: (v) { if (v) setModalState(() => selectedGender = 'female'); },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: ChoiceChip(
+                        avatar: const Icon(Icons.transgender_rounded, size: 16),
+                        label: const Center(child: Text('Other')),
+                        selected: selectedGender == 'other',
+                        selectedColor: AppTheme.purple.withOpacity(0.2),
+                        onSelected: (v) { if (v) setModalState(() => selectedGender = 'other'); },
+                      ),
+                    ),
+                  ]),
+                  const SizedBox(height: 12),
+
+                  TextField(
+                    controller: addressCtrl,
+                    decoration: InputDecoration(
+                      labelText: 'Address / Residence',
+                      labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                      prefixIcon: const Icon(Icons.location_on_outlined, size: 16),
+                      filled: true,
+                      fillColor: isDark ? AppTheme.darkBg : AppTheme.lightBg,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  const Text('Parent / Guardian Details', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    Expanded(
+                      child: TextField(
+                        controller: parentCtrl,
+                        decoration: InputDecoration(
+                          labelText: 'Father / Guardian Name',
+                          labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                          prefixIcon: const Icon(Icons.family_restroom_rounded, size: 16),
+                          filled: true,
+                          fillColor: isDark ? AppTheme.darkBg : AppTheme.lightBg,
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: parentPhoneCtrl,
+                        keyboardType: TextInputType.phone,
+                        decoration: InputDecoration(
+                          labelText: 'Guardian Phone',
+                          labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                          prefixIcon: const Icon(Icons.phone_rounded, size: 16),
+                          filled: true,
+                          fillColor: isDark ? AppTheme.darkBg : AppTheme.lightBg,
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                        ),
+                      ),
+                    ),
+                  ]),
+                  const SizedBox(height: 10),
+                  Row(children: [
+                    Expanded(
+                      child: TextField(
+                        controller: motherCtrl,
+                        decoration: InputDecoration(
+                          labelText: 'Mother Name',
+                          labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                          prefixIcon: const Icon(Icons.person_outline_rounded, size: 16),
+                          filled: true,
+                          fillColor: isDark ? AppTheme.darkBg : AppTheme.lightBg,
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: motherPhoneCtrl,
+                        keyboardType: TextInputType.phone,
+                        decoration: InputDecoration(
+                          labelText: 'Mother Phone',
+                          labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                          prefixIcon: const Icon(Icons.phone_rounded, size: 16),
+                          filled: true,
+                          fillColor: isDark ? AppTheme.darkBg : AppTheme.lightBg,
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                        ),
+                      ),
+                    ),
+                  ]),
+                  const SizedBox(height: 20),
+
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.primary,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      onPressed: isSaving ? null : () async {
+                        final name = nameCtrl.text.trim();
+                        if (name.isEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(backgroundColor: AppTheme.red, content: Text('Please enter student full name')),
+                          );
+                          return;
+                        }
+
+                        setModalState(() => isSaving = true);
+                        final payload = <String, dynamic>{
+                          'name': name,
+                          'roll_no': rollCtrl.text.trim(),
+                          'gender': selectedGender,
+                          'address': addressCtrl.text.trim(),
+                          'parent_name': parentCtrl.text.trim(),
+                          'parent_phone': parentPhoneCtrl.text.trim(),
+                          'father_name': parentCtrl.text.trim(),
+                          'father_phone': parentPhoneCtrl.text.trim(),
+                          'mother_name': motherCtrl.text.trim(),
+                          'mother_phone': motherPhoneCtrl.text.trim(),
+                          if (inchargeClass.classId != null) 'class_id': inchargeClass.classId,
+                          if (inchargeClass.sectionId != null) 'section_id': inchargeClass.sectionId,
+                          if (pickedBase64Data != null) 'photo': pickedBase64Data,
+                        };
+
+                        final res = await ApiService().createClassStudent(payload);
+                        if (!context.mounted) return;
+                        if (!res.success) {
+                          setModalState(() => isSaving = false);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(backgroundColor: AppTheme.red,
+                                content: Text(res.message.isNotEmpty ? res.message : 'Failed to add student')),
+                          );
+                          return;
+                        }
+
+                        final tp = Provider.of<TeacherProvider>(context, listen: false);
+                        await Future.wait([tp.fetchStudents(), tp.fetchClasses()]);
+                        if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(backgroundColor: AppTheme.green, content: Text('Student "$name" added to ${inchargeClass.section}!')),
+                          );
+                        }
+                      },
+                      icon: isSaving
+                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          : const Icon(Icons.person_add_alt_1_rounded, size: 18),
+                      label: Text(isSaving ? 'Adding Student...' : 'Add Student to Class',
+                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   void _showEditStudentModal(BuildContext context, dynamic student) {
@@ -213,8 +571,6 @@ class _ClassInchargeHubScreenState extends State<ClassInchargeHubScreen>
 
     final nameCtrl = TextEditingController(text: initialName);
     final rollCtrl = TextEditingController(text: initialRoll);
-    final phoneCtrl = TextEditingController(text: initialStudentPhone);
-    final emailCtrl = TextEditingController(text: initialEmail);
     final addressCtrl = TextEditingController(text: initialAddress);
     final parentCtrl = TextEditingController(text: initialParent);
     final parentPhoneCtrl = TextEditingController(text: initialParentPhone);
@@ -677,50 +1033,6 @@ class _ClassInchargeHubScreenState extends State<ClassInchargeHubScreen>
                   ),
                   const SizedBox(height: 12),
 
-                  // Student Contact Information (Phone & Email)
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: phoneCtrl,
-                          keyboardType: TextInputType.phone,
-                          decoration: InputDecoration(
-                            labelText: 'Student Phone',
-                            labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
-                            prefixIcon: const Icon(Icons.phone_android_rounded, size: 16),
-                            filled: true,
-                            fillColor: isDark ? AppTheme.darkBg : AppTheme.lightBg,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide.none,
-                            ),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextField(
-                          controller: emailCtrl,
-                          keyboardType: TextInputType.emailAddress,
-                          decoration: InputDecoration(
-                            labelText: 'Student Email',
-                            labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
-                            prefixIcon: const Icon(Icons.email_outlined, size: 16),
-                            filled: true,
-                            fillColor: isDark ? AppTheme.darkBg : AppTheme.lightBg,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide.none,
-                            ),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-
                   // Residential Address
                   TextField(
                     controller: addressCtrl,
@@ -866,8 +1178,6 @@ class _ClassInchargeHubScreenState extends State<ClassInchargeHubScreen>
                           : () async {
                               final newName = nameCtrl.text.trim();
                               final newRoll = rollCtrl.text.trim();
-                              final newPhone = phoneCtrl.text.trim();
-                              final newEmail = emailCtrl.text.trim();
                               final newAddress = addressCtrl.text.trim();
                               final newParent = parentCtrl.text.trim();
                               final newParentPhone = parentPhoneCtrl.text.trim();
@@ -890,8 +1200,6 @@ class _ClassInchargeHubScreenState extends State<ClassInchargeHubScreen>
                                     'name': newName,
                                     'roll_no': newRoll,
                                     'gender': selectedGender,
-                                    'phone': newPhone,
-                                    'email': newEmail,
                                     'address': newAddress,
                                     'parent_name': newParent,
                                     'parent_phone': newParentPhone,
@@ -2046,14 +2354,65 @@ class _ClassInchargeHubScreenState extends State<ClassInchargeHubScreen>
   Widget _buildStudentsTab(TeacherClass inchargeClass, TeacherProvider teacher) {
     final students = _getInchargeClassStudents(teacher, inchargeClass);
     if (students.isEmpty && _mySectionStudents.isEmpty) {
-      return const Center(child: Text('No students found in this class section'));
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.groups_outlined, size: 48, color: AppTheme.grey),
+              const SizedBox(height: 12),
+              const Text('No students found in this class section',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 14),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.primary,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: () => _showAddStudentModal(context, inchargeClass),
+                icon: const Icon(Icons.person_add_alt_1_rounded, size: 18),
+                label: const Text('Add First Student', style: TextStyle(fontWeight: FontWeight.w800)),
+              ),
+            ],
+          ),
+        ),
+      );
     }
 
     final count = students.isNotEmpty ? students.length : _mySectionStudents.length;
 
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
-      itemCount: count,
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '$count Student${count == 1 ? '' : 's'} in ${inchargeClass.section}',
+                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
+                ),
+              ),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.primary,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                onPressed: () => _showAddStudentModal(context, inchargeClass),
+                icon: const Icon(Icons.person_add_alt_1_rounded, size: 16),
+                label: const Text('Add Student', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: ListView.builder(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
+            itemCount: count,
       itemBuilder: (ctx, i) {
         if (students.isNotEmpty) {
           final s = students[i];
@@ -2227,6 +2586,9 @@ class _ClassInchargeHubScreenState extends State<ClassInchargeHubScreen>
           ),
         ).animate().fadeIn(delay: (i * 30).ms);
       },
+    ),
+        ),
+      ],
     );
   }
 

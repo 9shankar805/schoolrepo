@@ -331,6 +331,10 @@ class ApiService {
     return _get<Map<String, dynamic>>('$_baseUrl/students/$studentId/performance');
   }
 
+  Future<ApiResponse<dynamic>> createClassStudent(Map<String, dynamic> data) async {
+    return _post('$_baseUrl/class-teacher/students', data);
+  }
+
   Future<ApiResponse<dynamic>> updateStudent(String studentId, Map<String, dynamic> data) async {
     return _put('$_baseUrl/students/$studentId', data);
   }
@@ -358,6 +362,21 @@ class ApiService {
 
   Future<ApiResponse<dynamic>> removeStudentBus(String studentId) async {
     return _delete('$_baseUrl/students/$studentId/bus');
+  }
+
+  Future<ApiResponse<List<dynamic>>> getHostelSlots() async {
+    return _get<List<dynamic>>('$_baseUrl/hostel/slots');
+  }
+
+  Future<ApiResponse<dynamic>> assignStudentHostel(
+    String studentId, {
+    required int roomId,
+    required int bedId,
+  }) async {
+    return _post('$_baseUrl/students/$studentId/hostel', {
+      'hostel_room_id': roomId,
+      'hostel_bed_id': bedId,
+    });
   }
 
   Future<ApiResponse<dynamic>> removeStudentHostel(String studentId) async {
