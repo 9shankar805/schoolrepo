@@ -63,11 +63,30 @@ class ApiService {
   // ==========================================================================
   // 0. PUBLIC SCHOOL BRANDING
   // ==========================================================================
+  static Future<int> _getLoggedInUserSchoolId(SharedPreferences prefs) async {
+    try {
+      final raw = prefs.getString('parent_user_data');
+      if (raw != null && raw.isNotEmpty) {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) {
+          final sid = int.tryParse((decoded['school_id'] ?? '').toString()) ?? 0;
+          if (sid > 0) return sid;
+        }
+      }
+    } catch (_) {}
+    return 0;
+  }
+
   static Future<Map<String, String>> getCachedSchoolBranding() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final cachedId = prefs.getInt('cached_school_id') ?? 0;
-      if (cachedId <= 0 && SchoolConfig.schoolId <= 0) {
+      final userSchoolId = await _getLoggedInUserSchoolId(prefs);
+      final targetId = SchoolConfig.schoolId > 0 ? SchoolConfig.schoolId : userSchoolId;
+
+      // Wipe stale/un-scoped cache if it doesn't match the logged-in user's school or configured school
+      if ((targetId > 0 && cachedId != targetId) || (cachedId <= 0 && SchoolConfig.schoolId <= 0)) {
+        await prefs.remove('cached_school_id');
         await prefs.remove('cached_school_name');
         await prefs.remove('cached_school_logo');
         return {'name': '', 'logo_url': ''};
@@ -97,22 +116,23 @@ class ApiService {
   static Future<Map<String, String>?> fetchSchoolBranding() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      final userSchoolId = await _getLoggedInUserSchoolId(prefs);
+      final cachedId = prefs.getInt('cached_school_id') ?? 0;
       final effectiveSchoolId = SchoolConfig.schoolId > 0
           ? SchoolConfig.schoolId
-          : (prefs.getInt('cached_school_id') ?? 0);
-      final hasToken = _token != null && _token!.isNotEmpty;
-      // Only fetch school branding when we have a specific schoolId or an authenticated parent token
-      if (effectiveSchoolId <= 0 && !hasToken) {
+          : (userSchoolId > 0 ? userSchoolId : cachedId);
+
+      // Never call un-targeted /auth/school-branding without an explicit school_id
+      if (effectiveSchoolId <= 0) {
         return null;
       }
 
-      final query = effectiveSchoolId > 0 ? '?school_id=$effectiveSchoolId' : '';
       final headers = <String, String>{'Accept': 'application/json'};
-      if (hasToken) {
+      if (_token != null && _token!.isNotEmpty) {
         headers['Authorization'] = 'Bearer $_token';
       }
       final response = await _client
-          .get(Uri.parse('$baseUrl/auth/school-branding$query'), headers: headers)
+          .get(Uri.parse('$baseUrl/auth/school-branding?school_id=$effectiveSchoolId'), headers: headers)
           .timeout(const Duration(seconds: 4));
       if (response.statusCode == 200) {
         final data = _extractData(response);
@@ -556,7 +576,13 @@ class ApiService {
     return null;
   }
 
-  static Future<bool> payFee(int feeId, {required String method, required double amount}) async {
+  static Future<bool> payFee(
+    int feeId, {
+    required String method,
+    required double amount,
+    required String transactionId,
+    String? notes,
+  }) async {
     try {
       final response = await _client.post(
         Uri.parse('$baseUrl/fees/$feeId/pay'),
@@ -564,7 +590,8 @@ class ApiService {
         body: jsonEncode({
           'payment_method': method,
           'amount': amount,
-          'transaction_id': 'TXN-${DateTime.now().millisecondsSinceEpoch}',
+          'transaction_id': transactionId.trim(),
+          if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
         }),
       );
       return response.statusCode == 200 || response.statusCode == 201;
