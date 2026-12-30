@@ -74,7 +74,7 @@ android {
         create("happyland") {
             dimension = "school"
             applicationId = "com.happylandschool.parent_app"
-            resValue("string", "app_name", "Happy Land")
+            resValue("string", "app_name", "Happy Land Siraha")
         }
     }
 

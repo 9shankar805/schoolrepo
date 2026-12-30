@@ -1,0 +1,11 @@
+Happy Land Siraha Parent App keeps parents and guardians connected with their child's daily school life in real time.
+
+Key Features:
+- Easy Parent Sign-In: Log in securely with your registered mobile number and any child's Date of Birth (AD or BS).
+- Multi-Child Family View: Switch seamlessly between siblings and view combined family fee ledgers.
+- Attendance & Routine: Track daily attendance, class timetable, and exam schedules with Nepali BS dates.
+- Homework & Study Notes: View daily assignments, class notes, and video lessons.
+- Report Cards & Certificates: Download terminal report cards, upload student documents (like Birth Certificate), and apply for Transfer or Character Certificates directly from the app.
+- Fee Ledger & Payments: View billed, paid, and outstanding amounts with transparent bill breakdowns.
+- Live School Bus Tracking & Notices: Follow bus routes, leave requests, events, PTM meetings, and instant school alerts.
+- Teacher–Parent Messaging: Communicate directly with subject teachers and school administration.
