@@ -33,6 +33,8 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  bool _servicesListView = true;
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -759,7 +761,17 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final modules = [
       {
+        'label': 'Timetable',
+        'subtitle': 'Exams and Class Routine',
+        'icon': Icons.schedule_rounded,
+        'image': 'assets/icons/3d/clock.png',
+        'color': const Color(0xFFEEF2FF),
+        'border': const Color(0xFFE0E7FF),
+        'screen': const ScheduleScreen(),
+      },
+      {
         'label': 'Homework',
+        'subtitle': 'Daily Homework & Assignments',
         'icon': Icons.assignment_outlined,
         'image': 'assets/icons/3d/homework.png',
         'color': const Color(0xFFEFF6FF),
@@ -768,24 +780,8 @@ class _HomeScreenState extends State<HomeScreen> {
         'badge': pendingAssignments > 0 ? '$pendingAssignments' : null,
       },
       {
-        'label': 'Exams',
-        'icon': Icons.quiz_outlined,
-        'image': 'assets/icons/3d/target.png',
-        'color': const Color(0xFFF5F3FF),
-        'border': const Color(0xFFEDE9FE),
-        'screen': const ExamsScreen(),
-        'badge': nextExamDays != null ? '${nextExamDays}d' : null,
-      },
-      {
-        'label': 'Report Card',
-        'icon': Icons.description_outlined,
-        'image': 'assets/icons/3d/report_card_icon.png',
-        'color': const Color(0xFFFFFBEB),
-        'border': const Color(0xFFFDE68A),
-        'screen': const ReportCardScreen(),
-      },
-      {
         'label': 'Attendance',
+        'subtitle': 'Monthly and Aggregate Reports',
         'icon': Icons.how_to_reg_rounded,
         'image': 'assets/icons/3d/fluent_clipboard.png',
         'color': const Color(0xFFECFDF5),
@@ -794,23 +790,73 @@ class _HomeScreenState extends State<HomeScreen> {
         'badge': attendancePct > 0 ? '$attendancePct%' : null,
       },
       {
-        'label': 'Timetable',
-        'icon': Icons.schedule_rounded,
-        'image': 'assets/icons/3d/clock.png',
+        'label': 'Report Card',
+        'subtitle': 'View Exam Results & Transcripts',
+        'icon': Icons.description_outlined,
+        'image': 'assets/icons/3d/report_card_icon.png',
+        'color': const Color(0xFFFFFBEB),
+        'border': const Color(0xFFFDE68A),
+        'screen': const ReportCardScreen(),
+      },
+      {
+        'label': 'Account',
+        'subtitle': 'Monthly Bills and Receipts',
+        'icon': Icons.account_balance_wallet_outlined,
+        'image': 'assets/icons/3d/wallet.png',
         'color': const Color(0xFFEEF2FF),
-        'border': const Color(0xFFE0E7FF),
-        'screen': const ScheduleScreen(),
+        'border': const Color(0xFFC7D2FE),
+        'screen': const FeesScreen(),
       },
       {
-        'label': 'Faculty',
-        'icon': Icons.people_outline_rounded,
-        'image': 'assets/icons/3d/student_info.png',
-        'color': const Color(0xFFF0FDFA),
-        'border': const Color(0xFFCCFBF1),
-        'screen': const TeacherContactScreen(),
+        'label': 'Exams',
+        'subtitle': 'Upcoming Exam Schedule',
+        'icon': Icons.quiz_outlined,
+        'image': 'assets/icons/3d/target.png',
+        'color': const Color(0xFFF5F3FF),
+        'border': const Color(0xFFEDE9FE),
+        'screen': const ExamsScreen(),
+        'badge': nextExamDays != null ? '${nextExamDays}d' : null,
       },
       {
-        'label': 'Leave',
+        'label': 'Events',
+        'subtitle': 'Programs and School Activities',
+        'icon': Icons.celebration_outlined,
+        'image': 'assets/icons/3d/events_icon.png',
+        'color': const Color(0xFFFFF7ED),
+        'border': const Color(0xFFFED7AA),
+        'screen': const EventsScreen(),
+        'badge': api.events.isNotEmpty ? '${api.events.length}' : null,
+      },
+      {
+        'label': 'Documents',
+        'subtitle': 'Upload Records & Apply Cert. / TC',
+        'icon': Icons.folder_copy_outlined,
+        'image': 'assets/icons/3d/documents_icon.png',
+        'color': const Color(0xFFF0FDF4),
+        'border': const Color(0xFFBBF7D0),
+        'screen': const DocumentsScreen(),
+      },
+      {
+        'label': 'Study Notes',
+        'subtitle': 'Download Class Notes & Videos',
+        'icon': Icons.menu_book_outlined,
+        'image': 'assets/icons/3d/study_notes_icon.png',
+        'color': const Color(0xFFEEF2FF),
+        'border': const Color(0xFFC7D2FE),
+        'screen': const StudyMaterialScreen(),
+      },
+      {
+        'label': 'Live Bus Tracking',
+        'subtitle': 'Track Bus Route and Location',
+        'icon': Icons.directions_bus_outlined,
+        'image': 'assets/icons/3d/bus_travel.png',
+        'color': const Color(0xFFF0F9FF),
+        'border': const Color(0xFFBAE6FD),
+        'screen': const BusTrackingScreen(),
+      },
+      {
+        'label': 'Leave Note',
+        'subtitle': 'Send Absent & Leave Request',
         'icon': Icons.event_busy_outlined,
         'image': 'assets/icons/3d/leave_icon.png',
         'color': const Color(0xFFFEF2F2),
@@ -820,6 +866,7 @@ class _HomeScreenState extends State<HomeScreen> {
       },
       {
         'label': 'Meetings',
+        'subtitle': 'PTM Schedule & Requests',
         'icon': Icons.calendar_month_outlined,
         'image': 'assets/icons/3d/calendar.png',
         'color': const Color(0xFFEEF2FF),
@@ -828,16 +875,17 @@ class _HomeScreenState extends State<HomeScreen> {
         'badge': upcomingMeetings > 0 ? '$upcomingMeetings' : null,
       },
       {
-        'label': 'Events',
-        'icon': Icons.celebration_outlined,
-        'image': 'assets/icons/3d/events_icon.png',
-        'color': const Color(0xFFFFF7ED),
-        'border': const Color(0xFFFED7AA),
-        'screen': const EventsScreen(),
-        'badge': api.events.isNotEmpty ? '${api.events.length}' : null,
+        'label': 'Faculty',
+        'subtitle': 'Subject Teachers Directory',
+        'icon': Icons.people_outline_rounded,
+        'image': 'assets/icons/3d/student_info.png',
+        'color': const Color(0xFFF0FDFA),
+        'border': const Color(0xFFCCFBF1),
+        'screen': const TeacherContactScreen(),
       },
       {
         'label': 'Behavior',
+        'subtitle': 'Merits, Awards & Conduct',
         'icon': Icons.emoji_events_outlined,
         'image': 'assets/icons/3d/behavior_icon.png',
         'color': const Color(0xFFFFFBEB),
@@ -847,6 +895,7 @@ class _HomeScreenState extends State<HomeScreen> {
       },
       {
         'label': 'Health',
+        'subtitle': 'Medical Profile & Vaccinations',
         'icon': Icons.health_and_safety_outlined,
         'image': 'assets/icons/3d/heart.png',
         'color': const Color(0xFFECFDF5),
@@ -854,23 +903,8 @@ class _HomeScreenState extends State<HomeScreen> {
         'screen': const HealthScreen(),
       },
       {
-        'label': 'School Bus',
-        'icon': Icons.directions_bus_outlined,
-        'image': 'assets/icons/3d/bus_travel.png',
-        'color': const Color(0xFFF0F9FF),
-        'border': const Color(0xFFBAE6FD),
-        'screen': const BusTrackingScreen(),
-      },
-      {
-        'label': 'Complaints',
-        'icon': Icons.support_agent_rounded,
-        'image': 'assets/icons/3d/complaint_icon.png',
-        'color': const Color(0xFFFEF2F2),
-        'border': const Color(0xFFFECACA),
-        'screen': const FeedbackComplaintScreen(initialTab: 0),
-      },
-      {
         'label': 'Feedback',
+        'subtitle': 'Send Comments & Suggestions',
         'icon': Icons.rate_review_outlined,
         'image': 'assets/icons/3d/feedback_icon.png',
         'color': const Color(0xFFFFFBEB),
@@ -878,20 +912,13 @@ class _HomeScreenState extends State<HomeScreen> {
         'screen': const FeedbackComplaintScreen(initialTab: 1),
       },
       {
-        'label': 'Documents',
-        'icon': Icons.folder_copy_outlined,
-        'image': 'assets/icons/3d/documents_icon.png',
-        'color': const Color(0xFFF0FDF4),
-        'border': const Color(0xFFBBF7D0),
-        'screen': const DocumentsScreen(),
-      },
-      {
-        'label': 'Study Notes',
-        'icon': Icons.menu_book_outlined,
-        'image': 'assets/icons/3d/study_notes_icon.png',
-        'color': const Color(0xFFEEF2FF),
-        'border': const Color(0xFFC7D2FE),
-        'screen': const StudyMaterialScreen(),
+        'label': 'Complaints',
+        'subtitle': 'Report Issues to School Admin',
+        'icon': Icons.support_agent_rounded,
+        'image': 'assets/icons/3d/complaint_icon.png',
+        'color': const Color(0xFFFEF2F2),
+        'border': const Color(0xFFFECACA),
+        'screen': const FeedbackComplaintScreen(initialTab: 0),
       },
     ];
 
@@ -900,9 +927,155 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SectionHeader(title: 'School Services'),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Menu',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+              ),
+              Container(
+                decoration: BoxDecoration(
+                  color: isDark ? AppTheme.darkCard : Colors.white,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: isDark ? AppTheme.darkBorder : AppTheme.border),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    InkWell(
+                      onTap: () => setState(() => _servicesListView = true),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        child: Icon(
+                          Icons.view_agenda_outlined,
+                          size: 16,
+                          color: _servicesListView ? AppTheme.primary : AppTheme.grey,
+                        ),
+                      ),
+                    ),
+                    InkWell(
+                      onTap: () => setState(() => _servicesListView = false),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        child: Icon(
+                          Icons.grid_view_rounded,
+                          size: 16,
+                          color: !_servicesListView ? AppTheme.primary : AppTheme.grey,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 12),
-          GridView.builder(
+          if (_servicesListView)
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: modules.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 10),
+              itemBuilder: (_, i) {
+                final m = modules[i];
+                final badge = m['badge'] as String?;
+                return Material(
+                  color: isDark ? AppTheme.darkCard : Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  child: InkWell(
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => m['screen'] as Widget),
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: isDark ? AppTheme.darkBorder : const Color(0xFFEDF0F5)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: isDark ? 0.16 : 0.03),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 42,
+                            height: 42,
+                            child: Image.asset(
+                              m['image'] as String,
+                              fit: BoxFit.contain,
+                              filterQuality: FilterQuality.high,
+                              errorBuilder: (_, __, ___) => Icon(
+                                m['icon'] as IconData,
+                                color: AppTheme.primary,
+                                size: 26,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  m['label'] as String,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: isDark ? Colors.white : AppTheme.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  (m['subtitle'] as String?) ?? '',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: isDark ? Colors.white60 : AppTheme.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (badge != null) ...[
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: AppTheme.primaryLight,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                badge,
+                                style: const TextStyle(
+                                  color: AppTheme.primary,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            color: isDark ? Colors.white38 : const Color(0xFFCBD5E1),
+                            size: 20,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            )
+          else
+            GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(

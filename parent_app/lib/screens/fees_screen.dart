@@ -41,149 +41,108 @@ class FeesScreen extends StatelessWidget {
       child: Scaffold(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: AppBar(
-          title: const Text('Fee Ledger & Payments'),
+          title: const Text('Account'),
+          backgroundColor: AppTheme.primary,
+          foregroundColor: Colors.white,
+          elevation: 0,
           automaticallyImplyLeading: false,
           leading: canPop
-              ? CircleIconButton(
-                  icon: Icons.arrow_back_ios_new,
-                  onTap: () => Navigator.pop(context),
-                  size: 38,
+              ? IconButton(
+                  icon: const Icon(Icons.arrow_back, color: Colors.white),
+                  onPressed: () => Navigator.pop(context),
                 )
               : null,
-          leadingWidth: canPop ? 60 : null,
         ),
         body: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: GradientCard(
-                colors: const [Color(0xFF2563EB), Color(0xFF1D4ED8)],
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: isDark ? AppTheme.darkCard : Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: isDark ? AppTheme.darkBorder : const Color(0xFFE8ECF2)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: isDark ? 0.18 : 0.04),
+                      blurRadius: 10,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
+                        Container(
+                          width: 48,
+                          height: 48,
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: AppTheme.greenLight,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Image.asset(
+                            'assets/icons/3d/wallet.png',
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) => const Icon(Icons.account_balance_wallet_rounded, color: AppTheme.green, size: 28),
+                          ),
+                        ),
+                        const SizedBox(width: 14),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                guardianLabel,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900),
-                              ),
-                              if (family != null && family.guardianPhone.isNotEmpty)
-                                Text(
-                                  'Father/Guardian • ${family.guardianPhone}',
-                                  style: const TextStyle(color: Colors.white70, fontSize: 11.5, fontWeight: FontWeight.w600),
+                                'Due Amount',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                  color: isDark ? Colors.white : AppTheme.textPrimary,
                                 ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.white30),
-                          ),
-                          child: Text(
-                            family != null && family.siblingDiscountEligible
-                                ? 'Sibling Discount • ${family.childrenCount} Children'
-                                : (famOutstanding > 0 ? 'Payment Due' : 'All Settled'),
-                            style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('Total Billed', style: TextStyle(color: Colors.white70, fontSize: 11)),
-                              const SizedBox(height: 2),
-                              Text('Rs ${fmt.format(famBilled)}',
-                                  style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
-                            ],
-                          ),
-                        ),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('Paid', style: TextStyle(color: Colors.white70, fontSize: 11)),
-                              const SizedBox(height: 2),
-                              Text('Rs ${fmt.format(famPaid)}',
-                                  style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
-                            ],
-                          ),
-                        ),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('Outstanding', style: TextStyle(color: Colors.white70, fontSize: 11)),
-                              const SizedBox(height: 2),
-                              Text('Rs ${fmt.format(famOutstanding)}',
-                                  style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900)),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (totalPending > 0 && pendingList.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Selected: ${child.name} (Rs ${fmt.format(totalPending)} due)',
-                            style: const TextStyle(color: Colors.white70, fontSize: 11.5, fontWeight: FontWeight.w600),
-                          ),
-                          InkWell(
-                            onTap: () => _showPaymentSheet(context, pendingList.first),
-                            borderRadius: BorderRadius.circular(12),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(12),
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child: Image.asset(
-                                      'assets/icons/3d/wallet.png',
-                                      fit: BoxFit.contain,
-                                      filterQuality: FilterQuality.high,
-                                      errorBuilder: (_, __, ___) => const Icon(Icons.payment, size: 15, color: Color(0xFF2563EB)),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  const Text(
-                                    'Pay Dues',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w900,
-                                      fontSize: 12,
-                                      color: Color(0xFF2563EB),
-                                    ),
-                                  ),
-                                ],
+                              const SizedBox(height: 2),
+                              Text(
+                                'Rs. ${fmt.format(famOutstanding)}/-',
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w900,
+                                  color: famOutstanding > 0 ? AppTheme.green : AppTheme.textPrimary,
+                                ),
                               ),
+                            ],
+                          ),
+                        ),
+                        if (totalPending > 0 && pendingList.isNotEmpty)
+                          ElevatedButton(
+                            onPressed: () => _showPaymentSheet(context, pendingList.first),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppTheme.primary,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              minimumSize: const Size(0, 38),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             ),
+                            child: const Text('Pay Dues', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
                           ),
-                        ],
-                      ),
-                    ],
+                      ],
+                    ),
+                    const Divider(height: 20),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          '$guardianLabel${family != null && family.siblingDiscountEligible ? ' • ${family.childrenCount} Children' : ''}',
+                          style: const TextStyle(fontSize: 12, color: AppTheme.textMuted, fontWeight: FontWeight.w600),
+                        ),
+                        Text(
+                          'Billed: Rs. ${fmt.format(famBilled)}/-  •  Paid: Rs. ${fmt.format(famPaid)}/-',
+                          style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary, fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -630,87 +589,149 @@ class _FeeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isPending = fee.status.toLowerCase() == 'pending';
+    final displayDate = NepaliDateHelper.toBs(isPending ? fee.dueDate : (fee.paidDate.isNotEmpty ? fee.paidDate : fee.dueDate));
+    final fmt = NumberFormat('#,##0.0');
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: AppCard(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      margin: const EdgeInsets.only(bottom: 14),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: isDark ? AppTheme.darkCard : Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: isDark ? AppTheme.darkBorder : const Color(0xFFE8ECF2)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.18 : 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Stack(
+        children: [
+          if (!isPending)
+            Positioned(
+              top: 0,
+              left: 0,
+              child: CustomPaint(
+                size: const Size(26, 26),
+                painter: _CornerRibbonPainter(AppTheme.green),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
+            child: Column(
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: isPending ? AppTheme.redLight : AppTheme.greenLight,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
+                Align(
+                  alignment: Alignment.centerRight,
                   child: Text(
-                    fee.invoiceNumber,
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      color: isPending ? AppTheme.red : AppTheme.green,
-                    ),
+                    displayDate,
+                    style: const TextStyle(fontSize: 11.5, color: AppTheme.textMuted, fontWeight: FontWeight.w500),
                   ),
                 ),
-                StatusBadge(
-                  label: fee.status.toUpperCase(),
-                  color: isPending ? AppTheme.red : AppTheme.green,
+                const SizedBox(height: 6),
+                Text(
+                  isPending ? fee.title : 'BILL - PAID',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: isDark ? Colors.white : const Color(0xFF4B5563),
+                  ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Text(fee.title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 2),
-            Text(
-              isPending ? 'Due by ${NepaliDateHelper.toBs(fee.dueDate)}' : 'Paid on ${NepaliDateHelper.toBs(fee.paidDate)} via ${fee.paymentMethod}',
-              style: const TextStyle(fontSize: 11, color: AppTheme.grey),
-            ),
-            const Divider(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                const SizedBox(height: 16),
+                _BillRow(label: 'Current Bill Fee', value: 'Rs. ${fmt.format(fee.amount)}/-'),
+                _BillRow(label: 'Discount', value: 'Rs. ${fmt.format(fee.discount)}/-'),
+                _BillRow(label: 'Total Paid', value: 'Rs. ${fmt.format(fee.paidAmount)}/-', isBold: !isPending),
+                _BillRow(
+                  label: isPending ? 'Remaining Due' : 'Remaining',
+                  value: 'Rs. ${fmt.format(fee.dueAmount)}/-',
+                  isBold: true,
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Amount', style: TextStyle(fontSize: 10, color: AppTheme.grey)),
                     Text(
-                      'NPR ${fee.amount.toStringAsFixed(2)}',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: isDark ? Colors.white : AppTheme.dark),
+                      fee.invoiceNumber,
+                      style: const TextStyle(fontSize: 11, color: AppTheme.textMuted, fontWeight: FontWeight.w600),
                     ),
+                    if (isPending)
+                      ElevatedButton(
+                        onPressed: onPay,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.primary,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                          minimumSize: const Size(0, 34),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        child: const Text('Pay Now', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+                      )
+                    else
+                      OutlinedButton.icon(
+                        onPressed: onReceipt,
+                        icon: const Icon(Icons.receipt_outlined, size: 14),
+                        label: const Text('Receipt', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          minimumSize: const Size(0, 34),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                      ),
                   ],
                 ),
-                if (isPending)
-                  ElevatedButton(
-                    onPressed: onPay,
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-                      minimumSize: const Size(0, 36),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                    child: const Text('Pay Now', style: TextStyle(fontWeight: FontWeight.w800)),
-                  )
-                else
-                  OutlinedButton.icon(
-                    onPressed: onReceipt,
-                    icon: const Icon(Icons.receipt_outlined, size: 14),
-                    label: const Text('Receipt', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      minimumSize: const Size(0, 36),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                  ),
               ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
+}
+
+class _BillRow extends StatelessWidget {
+  final String label, value;
+  final bool isBold;
+
+  const _BillRow({required this.label, required this.value, this.isBold = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final color = isBold
+        ? (isDark ? Colors.white : AppTheme.textPrimary)
+        : (isDark ? Colors.white70 : AppTheme.textSecondary);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: TextStyle(fontSize: 13.5, fontWeight: isBold ? FontWeight.w800 : FontWeight.w500, color: color)),
+          Text(value, style: TextStyle(fontSize: 13.5, fontWeight: isBold ? FontWeight.w800 : FontWeight.w500, color: color)),
+        ],
+      ),
+    );
+  }
+}
+
+class _CornerRibbonPainter extends CustomPainter {
+  final Color color;
+  _CornerRibbonPainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    final path = Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width, 0)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _CornerRibbonPainter oldDelegate) => oldDelegate.color != color;
 }
 
 class _PaymentOption extends StatelessWidget {
