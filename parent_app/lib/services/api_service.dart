@@ -116,6 +116,52 @@ class ApiService {
     }
   }
 
+  static Future<Map<String, dynamic>> loginWithPhoneAndDob(String phone, String dob) async {
+    clearCache();
+    try {
+      final response = await _client.post(
+        Uri.parse('$baseUrl/auth/parent-login'),
+        headers: await _getHeaders(),
+        body: jsonEncode({
+          'phone': phone,
+          'dob': dob,
+        }),
+      ).timeout(const Duration(seconds: 12));
+
+      dynamic body;
+      try {
+        body = jsonDecode(response.body);
+      } catch (_) {
+        body = {'message': response.body};
+      }
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final token = body is Map ? (body['token'] ?? body['access_token'] ?? body['data']?['token']) : null;
+        if (token != null && token.toString().isNotEmpty) {
+          _token = token.toString();
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString('auth_token', _token!);
+          if (body['user'] != null) {
+            await prefs.setString('parent_user_data', jsonEncode(body['user']));
+          }
+        }
+        return {'success': true, 'data': body, 'message': 'Login successful'};
+      } else {
+        String msg = 'Phone number or child Date of Birth did not match.';
+        if (body is Map && body['message'] != null && body['message'].toString().isNotEmpty) {
+          msg = body['message'].toString();
+        }
+        return {'success': false, 'message': msg, 'statusCode': response.statusCode};
+      }
+    } catch (e) {
+      return {
+        'success': false,
+        'message': 'Could not connect to school server ($baseUrl). Please check connection.',
+        'isNetworkError': true,
+      };
+    }
+  }
+
   static Future<Map<String, dynamic>?> getProfile({bool forceRefresh = false}) async {
     const key = 'profile';
     if (!forceRefresh && _cache.containsKey(key) && _cacheTime.containsKey(key)) {

@@ -17,6 +17,8 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _emailCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
+  final _dobCtrl = TextEditingController();
+  bool _usePhoneDob = true;
   bool _obscure = true;
   bool _loading = false;
   bool _rememberMe = true;
@@ -55,23 +57,37 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _login() async {
-    final email = _emailCtrl.text.trim();
+    final identifier = _emailCtrl.text.trim();
     final pass = _passCtrl.text;
+    final dob = _dobCtrl.text.trim();
 
     setState(() => _errorMessage = null);
 
-    if (email.isEmpty) {
-      setState(() => _errorMessage = 'Please enter your registered parent email or phone number.');
-      return;
-    }
-    if (pass.isEmpty) {
-      setState(() => _errorMessage = 'Please enter your account password.');
-      return;
+    if (_usePhoneDob) {
+      if (identifier.isEmpty) {
+        setState(() => _errorMessage = 'Please enter your registered parent mobile number.');
+        return;
+      }
+      if (dob.isEmpty) {
+        setState(() => _errorMessage = "Please enter or select your child's Date of Birth (YYYY-MM-DD).");
+        return;
+      }
+    } else {
+      if (identifier.isEmpty) {
+        setState(() => _errorMessage = 'Please enter your registered parent email or phone number.');
+        return;
+      }
+      if (pass.isEmpty) {
+        setState(() => _errorMessage = 'Please enter your account password.');
+        return;
+      }
     }
 
     setState(() => _loading = true);
 
-    final result = await ApiService.login(email, pass);
+    final result = _usePhoneDob
+        ? await ApiService.loginWithPhoneAndDob(identifier, dob)
+        : await ApiService.login(identifier, pass);
 
     if (!mounted) return;
     setState(() => _loading = false);
@@ -286,25 +302,123 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ).animate().shake(duration: 400.ms),
 
-              _buildField(
-                'Parent Email or Phone',
-                _emailCtrl,
-                Icons.email_outlined,
-                keyboardType: TextInputType.emailAddress,
-                hint: 'Enter your registered email or phone',
-              ),
-              const SizedBox(height: 16),
-              _buildField(
-                'Password',
-                _passCtrl,
-                Icons.lock_outline,
-                obscure: _obscure,
-                hint: 'Enter your password',
-                suffix: IconButton(
-                  icon: Icon(_obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: AppTheme.grey, size: 20),
-                  onPressed: () => setState(() => _obscure = !_obscure),
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? AppTheme.darkCard
+                      : const Color(0xFFEFF2F7),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => setState(() {
+                          _usePhoneDob = true;
+                          _errorMessage = null;
+                        }),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(
+                            color: _usePhoneDob ? AppTheme.primary : Colors.transparent,
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                          child: Text(
+                            'Mobile + Child DOB',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                              color: _usePhoneDob ? Colors.white : AppTheme.grey,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => setState(() {
+                          _usePhoneDob = false;
+                          _errorMessage = null;
+                        }),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(
+                            color: !_usePhoneDob ? AppTheme.primary : Colors.transparent,
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                          child: Text(
+                            'Password Login',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                              color: !_usePhoneDob ? Colors.white : AppTheme.grey,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
+              const SizedBox(height: 18),
+
+              if (_usePhoneDob) ...[
+                _buildField(
+                  'Registered Parent Mobile Number',
+                  _emailCtrl,
+                  Icons.phone_android_rounded,
+                  keyboardType: TextInputType.phone,
+                  hint: 'e.g. 9819993261',
+                ),
+                const SizedBox(height: 16),
+                _buildField(
+                  "Child's Date of Birth (AD: YYYY-MM-DD)",
+                  _dobCtrl,
+                  Icons.cake_outlined,
+                  keyboardType: TextInputType.datetime,
+                  hint: 'YYYY-MM-DD (tap calendar icon)',
+                  suffix: IconButton(
+                    icon: const Icon(Icons.calendar_month_rounded, color: AppTheme.primary, size: 20),
+                    onPressed: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: DateTime.tryParse(_dobCtrl.text.trim()) ?? DateTime(2016, 1, 1),
+                        firstDate: DateTime(1995),
+                        lastDate: DateTime.now(),
+                      );
+                      if (picked != null) {
+                        setState(() {
+                          _dobCtrl.text =
+                              '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+                        });
+                      }
+                    },
+                  ),
+                ),
+              ] else ...[
+                _buildField(
+                  'Parent Email or Phone',
+                  _emailCtrl,
+                  Icons.email_outlined,
+                  keyboardType: TextInputType.emailAddress,
+                  hint: 'Enter your registered email or phone',
+                ),
+                const SizedBox(height: 16),
+                _buildField(
+                  'Password',
+                  _passCtrl,
+                  Icons.lock_outline,
+                  obscure: _obscure,
+                  hint: 'Enter your password',
+                  suffix: IconButton(
+                    icon: Icon(_obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: AppTheme.grey, size: 20),
+                    onPressed: () => setState(() => _obscure = !_obscure),
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
 
               Row(
