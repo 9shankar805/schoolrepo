@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:nepali_utils/nepali_utils.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../theme/app_theme.dart';
@@ -75,6 +76,25 @@ class _LoginScreenState extends State<LoginScreen> {
     } catch (_) {}
   }
 
+  String _normalizeDobToAd(String input) {
+    final m = RegExp(r'^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$').firstMatch(input.trim());
+    if (m != null) {
+      final y = int.tryParse(m.group(1)!);
+      final mo = int.tryParse(m.group(2)!);
+      final d = int.tryParse(m.group(3)!);
+      if (y != null && mo != null && d != null && y >= 2050 && y <= 2099) {
+        try {
+          final ad = NepaliDateTime(y, mo, d).toDateTime();
+          return '${ad.year}-${ad.month.toString().padLeft(2, '0')}-${ad.day.toString().padLeft(2, '0')}';
+        } catch (_) {}
+      }
+      if (y != null && mo != null && d != null) {
+        return '$y-${mo.toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}';
+      }
+    }
+    return input.trim();
+  }
+
   void _login() async {
     final phone = _phoneCtrl.text.trim();
     final email = _emailCtrl.text.trim();
@@ -106,7 +126,7 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _loading = true);
 
     final result = _usePhoneDob
-        ? await ApiService.loginWithPhoneAndDob(phone, dob)
+        ? await ApiService.loginWithPhoneAndDob(phone, _normalizeDobToAd(dob))
         : await ApiService.login(email, pass);
 
     if (!mounted) return;
@@ -395,11 +415,11 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 16),
                 _buildField(
-                  "Child's Date of Birth (AD: YYYY-MM-DD)",
+                  "Any Child's Date of Birth (AD or BS)",
                   _dobCtrl,
                   Icons.cake_outlined,
                   keyboardType: TextInputType.datetime,
-                  hint: 'YYYY-MM-DD (tap calendar icon)',
+                  hint: 'YYYY-MM-DD (any 1 child)',
                   suffix: IconButton(
                     icon: const Icon(Icons.calendar_month_rounded, color: AppTheme.primary, size: 20),
                     onPressed: () async {
