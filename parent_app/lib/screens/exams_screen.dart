@@ -147,10 +147,24 @@ class _ExamsScreenState extends State<ExamsScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const SectionHeader(title: 'Examination Schedule', icon: Icons.calendar_today_outlined),
-                Text(
-                  '${child.grade} - Section "${child.section}"',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.primary),
+                const Expanded(
+                  child: SectionHeader(title: 'Examination Schedule', icon: Icons.calendar_today_outlined),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppTheme.primaryLight,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      [child.grade, child.section].where((s) => s.isNotEmpty).join(' • '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppTheme.primary),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -384,37 +398,36 @@ class _ExamCard extends StatelessWidget {
                 ),
               ],
             ),
-            const Divider(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            const Divider(height: 18),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
               children: [
-                Row(
-                  children: [
-                    const Icon(Icons.calendar_month_outlined, size: 14, color: AppTheme.grey),
-                    const SizedBox(width: 4),
-                    Text(NepaliDateHelper.toBs(exam.date), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-                  ],
+                _examMetaChip(
+                  Icons.calendar_month_outlined,
+                  NepaliDateHelper.toBs(exam.date),
+                  AppTheme.textPrimary,
+                  const Color(0xFFF1F5F9),
                 ),
-                Row(
-                  children: [
-                    const Icon(Icons.access_time, size: 14, color: AppTheme.grey),
-                    const SizedBox(width: 4),
-                    Text(exam.time, style: const TextStyle(fontSize: 11, color: AppTheme.grey)),
-                  ],
+                _examMetaChip(
+                  Icons.access_time,
+                  exam.time,
+                  AppTheme.textSecondary,
+                  const Color(0xFFF1F5F9),
                 ),
-                Row(
-                  children: [
-                    const Icon(Icons.meeting_room_outlined, size: 14, color: AppTheme.grey),
-                    const SizedBox(width: 4),
-                    Text(exam.room, style: const TextStyle(fontSize: 11, color: AppTheme.primary, fontWeight: FontWeight.w700)),
-                  ],
-                ),
+                if (exam.room.isNotEmpty)
+                  _examMetaChip(
+                    Icons.meeting_room_outlined,
+                    exam.room,
+                    AppTheme.primary,
+                    AppTheme.primaryLight,
+                  ),
               ],
             ),
             const SizedBox(height: 10),
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
                 color: AppTheme.lightBg,
                 borderRadius: BorderRadius.circular(10),
@@ -424,6 +437,8 @@ class _ExamCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       'Syllabus: ${exam.syllabus}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 11, color: AppTheme.dark, fontStyle: FontStyle.italic),
                     ),
                   ),
@@ -433,6 +448,27 @@ class _ExamCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _examMetaChip(IconData icon, String label, Color textColor, Color bgColor) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: textColor),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: textColor),
+          ),
+        ],
       ),
     );
   }

@@ -442,10 +442,19 @@ class ExamItem {
   });
 
   factory ExamItem.fromJson(Map<String, dynamic> json) {
+    final rawSubject = json['subject'];
+    final rawCourse = json['course'];
+    final subjectName = (json['course_name'] ??
+            json['subject_name'] ??
+            (rawCourse is Map ? (rawCourse['course_name'] ?? rawCourse['name']) : null) ??
+            (rawSubject is Map ? rawSubject['name'] : rawSubject) ??
+            json['exam_name'] ??
+            'Examination')
+        .toString();
     return ExamItem(
       id: json['id'] is int ? json['id'] : int.tryParse(json['id']?.toString() ?? ''),
-      subject: json['subject']?['name'] ?? json['course']?['name'] ?? json['subject'] ?? 'Final Examination',
-      title: json['title'] ?? json['name'] ?? 'Term Assessment',
+      subject: subjectName,
+      title: (json['title'] ?? json['exam_name'] ?? json['name'] ?? 'Term Assessment').toString(),
       date: json['date'] ?? json['start_date'] ?? json['exam_date'] ?? '2026-09-15',
       time: json['time'] ?? json['start_time'] ?? '09:00 AM - 11:30 AM',
       duration: json['duration'] ?? '2h 30m',
