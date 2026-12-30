@@ -18,14 +18,20 @@ class NepaliDateHelper {
 
   /// Converts an AD DateTime to formatted Nepali BS date, e.g. "2083 Mangsir 17 BS".
   static String formatDateTime(DateTime dt, {bool short = false}) {
-    final bs = dt.toNepaliDateTime();
-    final monthName = _bsMonths[(bs.month - 1).clamp(0, 11)];
-    if (short) {
-      final m = bs.month.toString().padLeft(2, '0');
-      final d = bs.day.toString().padLeft(2, '0');
-      return '${bs.year}-$m-$d BS';
+    try {
+      final bs = dt.toNepaliDateTime();
+      final monthName = _bsMonths[(bs.month - 1).clamp(0, 11)];
+      if (short) {
+        final m = bs.month.toString().padLeft(2, '0');
+        final d = bs.day.toString().padLeft(2, '0');
+        return '${bs.year}-$m-$d BS';
+      }
+      return '${bs.year} $monthName ${bs.day} BS';
+    } catch (_) {
+      final m = dt.month.toString().padLeft(2, '0');
+      final d = dt.day.toString().padLeft(2, '0');
+      return '${dt.year}-$m-$d';
     }
-    return '${bs.year} $monthName ${bs.day} BS';
   }
 
   /// Returns today's date in Nepali BS, e.g. "2083 Mangsir 17 BS".

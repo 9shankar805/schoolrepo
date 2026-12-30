@@ -24,6 +24,26 @@ class _ReportCardScreenState extends State<ReportCardScreen> {
     final child = api.selectedChild;
     final reportCards = api.reportCards;
 
+    if (reportCards.isEmpty) {
+      return Scaffold(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        appBar: AppBar(
+          title: const Text('Terminal Report Card'),
+          leading: CircleIconButton(
+            icon: Icons.arrow_back_ios_new,
+            onTap: () => Navigator.pop(context),
+            size: 38,
+          ),
+          leadingWidth: 60,
+        ),
+        body: EmptyStateWidget(
+          icon: Icons.description_outlined,
+          title: 'No report cards published yet',
+          subtitle: 'Terminal report cards for ${child.name} will appear here once exam marks are published.',
+        ),
+      );
+    }
+
     final card = reportCards[_selectedCardIndex.clamp(0, reportCards.length - 1)];
 
     return Scaffold(
