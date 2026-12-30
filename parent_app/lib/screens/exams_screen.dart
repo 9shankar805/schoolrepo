@@ -409,12 +409,13 @@ class _ExamCard extends StatelessWidget {
                   AppTheme.textPrimary,
                   const Color(0xFFF1F5F9),
                 ),
-                _examMetaChip(
-                  Icons.access_time,
-                  exam.time,
-                  AppTheme.textSecondary,
-                  const Color(0xFFF1F5F9),
-                ),
+                if (exam.time.isNotEmpty)
+                  _examMetaChip(
+                    Icons.access_time,
+                    exam.time,
+                    AppTheme.textSecondary,
+                    const Color(0xFFF1F5F9),
+                  ),
                 if (exam.room.isNotEmpty)
                   _examMetaChip(
                     Icons.meeting_room_outlined,
@@ -424,28 +425,30 @@ class _ExamCard extends StatelessWidget {
                   ),
               ],
             ),
-            const SizedBox(height: 10),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(
-                color: AppTheme.lightBg,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Syllabus: ${exam.syllabus}',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 11, color: AppTheme.dark, fontStyle: FontStyle.italic),
+            if (exam.syllabus.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: AppTheme.lightBg,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Syllabus: ${exam.syllabus}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 11, color: AppTheme.dark, fontStyle: FontStyle.italic),
+                      ),
                     ),
-                  ),
-                  const Icon(Icons.chevron_right, size: 14, color: AppTheme.grey),
-                ],
+                    const Icon(Icons.chevron_right, size: 14, color: AppTheme.grey),
+                  ],
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),

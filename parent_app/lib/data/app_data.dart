@@ -451,21 +451,35 @@ class ExamItem {
             json['exam_name'] ??
             'Examination')
         .toString();
+    final dateStr = (json['date'] ?? json['start_date'] ?? json['exam_date'] ?? '').toString();
+    int computedDaysLeft = 0;
+    if (json['days_left'] != null) {
+      computedDaysLeft = json['days_left'] is int
+          ? json['days_left']
+          : (int.tryParse(json['days_left'].toString()) ?? 0);
+    } else if (dateStr.isNotEmpty) {
+      final parsed = DateTime.tryParse(dateStr.split('T').first);
+      if (parsed != null) {
+        final diff = parsed.difference(DateTime.now()).inDays;
+        computedDaysLeft = diff > 0 ? diff : 0;
+      }
+    }
+
     return ExamItem(
       id: json['id'] is int ? json['id'] : int.tryParse(json['id']?.toString() ?? ''),
       subject: subjectName,
       title: (json['title'] ?? json['exam_name'] ?? json['name'] ?? 'Term Assessment').toString(),
-      date: json['date'] ?? json['start_date'] ?? json['exam_date'] ?? '2026-09-15',
-      time: json['time'] ?? json['start_time'] ?? '09:00 AM - 11:30 AM',
-      duration: json['duration'] ?? '2h 30m',
-      room: json['room'] ?? json['hall'] ?? 'Block B - Room 204',
-      type: json['type'] ?? json['exam_type'] ?? 'Term Final',
-      syllabus: json['syllabus'] ?? 'Complete First Term Coursebook',
-      daysLeft: json['days_left'] is int ? json['days_left'] : (int.tryParse(json['days_left']?.toString() ?? '') ?? 4),
-      totalMarks: json['total_marks'] ?? 100,
-      passMarks: json['pass_marks'] ?? 40,
+      date: dateStr,
+      time: (json['time'] ?? json['start_time'] ?? '').toString(),
+      duration: (json['duration'] ?? '2h 30m').toString(),
+      room: (json['room'] ?? json['hall'] ?? '').toString(),
+      type: (json['type'] ?? json['exam_type'] ?? 'Examination').toString(),
+      syllabus: (json['syllabus'] ?? '').toString(),
+      daysLeft: computedDaysLeft,
+      totalMarks: json['total_marks'] is int ? json['total_marks'] : (int.tryParse(json['total_marks']?.toString() ?? '') ?? 100),
+      passMarks: json['pass_marks'] is int ? json['pass_marks'] : (int.tryParse(json['pass_marks']?.toString() ?? '') ?? 40),
       colorHex: json['color_hex'] ?? 0xFFFF9F1A,
-      childName: json['child_name'] ?? json['student']?['name'] ?? 'Student',
+      childName: (json['child_name'] ?? json['student']?['name'] ?? 'Student').toString(),
     );
   }
 }
