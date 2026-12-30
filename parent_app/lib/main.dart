@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
 import 'package:parent_app/screens/main_shell.dart';
+import 'package:parent_app/screens/login_screen.dart';
 import 'package:provider/provider.dart';
 import 'theme/app_theme.dart';
 import 'providers/theme_provider.dart';
@@ -66,8 +67,9 @@ class ParentsAppState extends State<ParentsApp> {
         theme: AppTheme.lightTheme,
         darkTheme: AppTheme.darkTheme,
         themeMode: _themeProvider.themeMode,
-        // home: const SplashScreen(),
-        home: const MainShell(),
+        home: (ApiService.token != null && ApiService.token!.isNotEmpty)
+            ? const MainShell()
+            : const LoginScreen(),
       ),
     );
   }

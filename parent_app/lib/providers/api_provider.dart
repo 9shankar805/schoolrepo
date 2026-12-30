@@ -65,7 +65,9 @@ class ApiProvider extends ChangeNotifier {
   int get unreadNotificationsCount => notifications.where((n) => !n.isRead).length;
 
   ApiProvider() {
-    loadAllData();
+    if (ApiService.token != null && ApiService.token!.isNotEmpty) {
+      loadAllData();
+    }
   }
 
   void selectChild(Child child) {
