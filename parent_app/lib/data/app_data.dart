@@ -210,7 +210,16 @@ class SubjectGrade {
         ? (double.tryParse(json['max_score'].toString()) ?? 100.0)
         : 100.0;
     
-    final subName = (json['name'] ?? json['subject_name'] ?? json['subject']?['name'] ?? 'Mathematics').toString();
+    final rawSubject = json['subject'];
+    final subName = (json['name'] ??
+            json['subject_name'] ??
+            (rawSubject is Map ? rawSubject['name'] : rawSubject) ??
+            'Subject')
+        .toString();
+    final rawTeacher = json['teacher'];
+    final teacherName = rawTeacher is Map
+        ? (rawTeacher['name']?.toString() ?? 'Faculty Educator')
+        : (rawTeacher?.toString() ?? json['teacher_name']?.toString() ?? 'Faculty Educator');
     final isPr = json['has_practical'] == true ||
         RegExp(r'(science|sci|physic|chem|bio|comput|hpe|health|vocat|art)', caseSensitive: false).hasMatch(subName);
 
@@ -222,9 +231,9 @@ class SubjectGrade {
     return SubjectGrade(
       id: json['id'] is int ? json['id'] : int.tryParse(json['id']?.toString() ?? ''),
       name: subName,
-      code: json['code'] ?? json['subject_code'] ?? 'MTH101',
-      grade: json['grade'] ?? json['marks_grade'] ?? json['letter_grade'] ?? 'A',
-      teacher: json['teacher']?['name'] ?? json['teacher_name'] ?? 'Prof. Sharma',
+      code: (json['code'] ?? json['subject_code'] ?? '').toString(),
+      grade: (json['grade'] ?? json['marks_grade'] ?? json['letter_grade'] ?? '—').toString(),
+      teacher: teacherName,
       score: sc,
       maxScore: maxSc,
       progress: (maxSc > 0) ? (sc / maxSc).clamp(0.0, 1.0) : 0.85,
