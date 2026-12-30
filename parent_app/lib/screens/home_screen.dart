@@ -99,23 +99,30 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Row(
         children: [
           Container(
-            width: 44,
-            height: 44,
+            width: 46,
+            height: 46,
             decoration: BoxDecoration(
-              color: isDark ? AppTheme.darkSurface : AppTheme.primaryLight,
-              borderRadius: BorderRadius.circular(AppTheme.radiusControl),
-              border: Border.all(
-                color: isDark ? AppTheme.darkBorder : AppTheme.primary.withValues(alpha: 0.2),
-                width: 1.0,
+              gradient: const LinearGradient(
+                colors: [Color(0xFF4F46E5), Color(0xFF7C3AED)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
               ),
+              borderRadius: BorderRadius.circular(15),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF4F46E5).withValues(alpha: 0.25),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
             ),
             child: Center(
               child: Text(
                 initials,
                 style: const TextStyle(
-                  color: AppTheme.primary,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ),
@@ -131,17 +138,23 @@ class _HomeScreenState extends State<HomeScreen> {
                     fontSize: 12,
                     color: isDark ? const Color(0xFF9CA3AF) : AppTheme.textSecondary,
                     fontWeight: FontWeight.w500,
+                    letterSpacing: 0.1,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 1),
                 Text(
-                  parentName,
+                  parentName
+                      .toString()
+                      .split(' ')
+                      .where((w) => w.isNotEmpty)
+                      .map((w) => w[0].toUpperCase() + w.substring(1))
+                      .join(' '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.2,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
                     color: isDark ? Colors.white : AppTheme.textPrimary,
                   ),
                 ),
@@ -157,17 +170,26 @@ class _HomeScreenState extends State<HomeScreen> {
               clipBehavior: Clip.none,
               children: [
                 Container(
-                  width: 42,
-                  height: 42,
+                  width: 44,
+                  height: 44,
                   decoration: BoxDecoration(
                     color: isDark ? AppTheme.darkCard : Colors.white,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(15),
                     border: Border.all(
-                      color: isDark ? AppTheme.darkBorder : AppTheme.border,
+                      color: isDark ? AppTheme.darkBorder : const Color(0xFFE2E8F0),
                       width: 1.0,
                     ),
+                    boxShadow: isDark
+                        ? null
+                        : [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.04),
+                              blurRadius: 10,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
                   ),
-                  padding: const EdgeInsets.all(7),
+                  padding: const EdgeInsets.all(8),
                   child: Image.asset(
                     'assets/icons/3d/bell.png',
                     fit: BoxFit.contain,
@@ -181,15 +203,19 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 if (unread > 0)
                   Positioned(
-                    right: -2,
-                    top: -2,
+                    right: -3,
+                    top: -3,
                     child: Container(
                       padding: const EdgeInsets.all(4),
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         color: AppTheme.red,
                         shape: BoxShape.circle,
+                        border: Border.all(
+                          color: isDark ? AppTheme.darkBg : AppTheme.lightBg,
+                          width: 2,
+                        ),
                       ),
-                      constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                      constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
                       child: Center(
                         child: Text(
                           unread > 9 ? '9+' : '$unread',
@@ -223,56 +249,82 @@ class _HomeScreenState extends State<HomeScreen> {
             final isSelected = child.id == api.selectedChild.id;
             final displayName = child.firstName.isNotEmpty ? child.firstName : child.name.split(' ').first;
             final gradeTag = child.grade.replaceAll('Grade ', 'Gr ');
+            final childInitial = displayName.isNotEmpty ? displayName[0].toUpperCase() : 'S';
 
             return GestureDetector(
               onTap: () => api.selectChild(child),
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                margin: const EdgeInsets.only(right: 8),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                margin: const EdgeInsets.only(right: 10),
+                padding: const EdgeInsets.fromLTRB(6, 5, 13, 5),
                 decoration: BoxDecoration(
+                  gradient: isSelected
+                      ? const LinearGradient(
+                          colors: [Color(0xFF4F46E5), Color(0xFF6366F1)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        )
+                      : null,
                   color: isSelected
-                      ? const Color(0xFF7475F9)
+                      ? null
                       : (isDark ? AppTheme.darkCard : Colors.white),
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(24),
                   border: Border.all(
                     color: isSelected
-                        ? const Color(0xFF7475F9)
+                        ? Colors.transparent
                         : (isDark ? AppTheme.darkBorder : const Color(0xFFE2E8F0)),
                     width: 1.0,
                   ),
                   boxShadow: isSelected
                       ? [
                           BoxShadow(
-                            color: const Color(0xFF7475F9).withValues(alpha: 0.25),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
+                            color: const Color(0xFF4F46E5).withValues(alpha: 0.28),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
                           ),
                         ]
-                      : null,
+                      : [
+                          if (!isDark)
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.03),
+                              blurRadius: 6,
+                              offset: const Offset(0, 2),
+                            ),
+                        ],
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Container(
-                      width: 6,
-                      height: 6,
+                      width: 24,
+                      height: 24,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: isSelected
-                            ? Colors.white
-                            : (isDark ? Colors.white38 : AppTheme.textMuted),
+                            ? Colors.white.withValues(alpha: 0.22)
+                            : const Color(0xFFEEF2FF),
+                      ),
+                      child: Center(
+                        child: Text(
+                          childInitial,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: isSelected ? Colors.white : const Color(0xFF4F46E5),
+                          ),
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 7),
                     Text(
                       '$displayName • $gradeTag',
                       style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                        fontSize: 12.5,
+                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
                         color: isSelected
                             ? Colors.white
-                            : (isDark ? Colors.white70 : AppTheme.textSecondary),
+                            : (isDark ? Colors.white70 : AppTheme.textPrimary),
                       ),
                     ),
                   ],
@@ -286,9 +338,10 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildChildSummaryCard(BuildContext context, Child child, bool isDark) {
-    const cardBgColor = Color(0xFF7475F9);
+    const cardBgColor = Color(0xFF4F46E5);
     const cardGradient = LinearGradient(
-      colors: [Color(0xFF7A7BF9), Color(0xFF6A6BF8)],
+      colors: [Color(0xFF4338CA), Color(0xFF5B4CF5), Color(0xFF7C3AED)],
+      stops: [0.0, 0.55, 1.0],
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
     );
@@ -298,20 +351,43 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Container(
         decoration: BoxDecoration(
           gradient: cardGradient,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(24),
           boxShadow: [
             BoxShadow(
-              color: cardBgColor.withValues(alpha: 0.28),
-              blurRadius: 18,
-              offset: const Offset(0, 8),
+              color: cardBgColor.withValues(alpha: 0.34),
+              blurRadius: 24,
+              offset: const Offset(0, 12),
+            ),
+            BoxShadow(
+              color: const Color(0xFF7C3AED).withValues(alpha: 0.16),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
             ),
           ],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(24),
           child: Stack(
             children: [
-              // Concentric decorative circle arcs in top-right corner matching reference image
+              // Ambient glow orb top-right
+              Positioned(
+                top: -45,
+                right: -45,
+                child: Container(
+                  width: 170,
+                  height: 170,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: [
+                        Colors.white.withValues(alpha: 0.18),
+                        Colors.white.withValues(alpha: 0.0),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              // Subtle concentric rings
               Positioned(
                 top: -36,
                 right: -36,
@@ -321,8 +397,25 @@ class _HomeScreenState extends State<HomeScreen> {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.12),
+                      color: Colors.white.withValues(alpha: 0.10),
                       width: 14,
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                bottom: -60,
+                left: -50,
+                child: Container(
+                  width: 160,
+                  height: 160,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: [
+                        const Color(0xFF38BDF8).withValues(alpha: 0.16),
+                        Colors.transparent,
+                      ],
                     ),
                   ),
                 ),
@@ -438,53 +531,70 @@ class _HomeScreenState extends State<HomeScreen> {
                       ],
                     ),
 
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 14),
 
-                    // Student Row: Avatar + Name + Grade & Section
+                    // Student Row: Elevated Avatar + Name + Frosted Class/Section Chips
                     Row(
                       children: [
                         Container(
-                          width: 46,
-                          height: 46,
+                          padding: const EdgeInsets.all(2.5),
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.22),
                             shape: BoxShape.circle,
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.35),
-                              width: 1.5,
+                            gradient: LinearGradient(
+                              colors: [
+                                Colors.white.withValues(alpha: 0.75),
+                                Colors.white.withValues(alpha: 0.2),
+                              ],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
                             ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.16),
+                                blurRadius: 10,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
                           ),
-                          child: child.photo.startsWith('http')
-                              ? ClipOval(
-                                  child: Image.network(
-                                    child.photo,
-                                    width: 46,
-                                    height: 46,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) => Center(
-                                      child: Text(
-                                        child.avatar,
-                                        style: const TextStyle(
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.w800,
-                                          color: Colors.white,
+                          child: Container(
+                            width: 50,
+                            height: 50,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.2),
+                              shape: BoxShape.circle,
+                            ),
+                            child: child.photo.startsWith('http')
+                                ? ClipOval(
+                                    child: Image.network(
+                                      child.photo,
+                                      width: 50,
+                                      height: 50,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) => Center(
+                                        child: Text(
+                                          child.avatar,
+                                          style: const TextStyle(
+                                            fontSize: 20,
+                                            fontWeight: FontWeight.w800,
+                                            color: Colors.white,
+                                          ),
                                         ),
                                       ),
                                     ),
-                                  ),
-                                )
-                              : Center(
-                                  child: Text(
-                                    child.avatar,
-                                    style: const TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w800,
-                                      color: Colors.white,
+                                  )
+                                : Center(
+                                    child: Text(
+                                      child.avatar,
+                                      style: const TextStyle(
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
+                                      ),
                                     ),
                                   ),
-                                ),
+                          ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 13),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -494,30 +604,26 @@ class _HomeScreenState extends State<HomeScreen> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  fontSize: 18,
+                                  fontSize: 20,
                                   fontWeight: FontWeight.w800,
                                   color: Colors.white,
-                                  letterSpacing: -0.2,
+                                  letterSpacing: -0.3,
                                 ),
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                [
-                                  if (child.grade.isNotEmpty) child.grade,
-                                  if (child.section.isNotEmpty) child.section,
-                                  if (child.rollNo.isNotEmpty) 'Roll #${child.rollNo}',
-                                ].join(' • ').isNotEmpty
-                                    ? [
-                                        if (child.grade.isNotEmpty) child.grade,
-                                        if (child.section.isNotEmpty) child.section,
-                                        if (child.rollNo.isNotEmpty) 'Roll #${child.rollNo}',
-                                      ].join(' • ')
-                                    : 'Student Profile',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                  color: Colors.white.withValues(alpha: 0.85),
-                                ),
+                              const SizedBox(height: 5),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 4,
+                                children: [
+                                  if (child.grade.isNotEmpty)
+                                    _heroBadgeChip(child.grade),
+                                  if (child.section.isNotEmpty)
+                                    _heroBadgeChip(child.section),
+                                  if (child.rollNo.isNotEmpty)
+                                    _heroBadgeChip('Roll #${child.rollNo}'),
+                                  if (child.grade.isEmpty && child.section.isEmpty)
+                                    _heroBadgeChip('Student Profile'),
+                                ],
                               ),
                             ],
                           ),
@@ -527,17 +633,23 @@ class _HomeScreenState extends State<HomeScreen> {
 
                     const SizedBox(height: 18),
 
-                    // Inset Metric Panel matching the exact layout in user's reference image
+                    // Floating Frosted Metric Dock
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF16191E) : Colors.white,
-                        borderRadius: BorderRadius.circular(14),
+                        color: isDark
+                            ? const Color(0xFF16191E).withValues(alpha: 0.94)
+                            : Colors.white.withValues(alpha: 0.97),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.6),
+                          width: 1,
+                        ),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.06),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
+                            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.10),
+                            blurRadius: 16,
+                            offset: const Offset(0, 6),
                           ),
                         ],
                       ),
@@ -547,9 +659,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             child: _FintechStatTile(
                               imageAsset: 'assets/icons/3d/star.png',
                               icon: Icons.calendar_today_rounded,
-                              iconColor: const Color(0xFF7475F9),
+                              iconColor: const Color(0xFF4F46E5),
                               label: 'GPA',
-                              value: child.gpa.toStringAsFixed(2),
+                              value: child.gpa > 0 ? child.gpa.toStringAsFixed(2) : '—',
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(builder: (_) => const GradesScreen()),
@@ -558,7 +670,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           Container(
                             width: 1,
-                            height: 28,
+                            height: 30,
                             color: isDark ? const Color(0xFF2E3440) : const Color(0xFFE5E7EB),
                           ),
                           Expanded(
@@ -576,7 +688,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           Container(
                             width: 1,
-                            height: 28,
+                            height: 30,
                             color: isDark ? const Color(0xFF2E3440) : const Color(0xFFE5E7EB),
                           ),
                           Expanded(
@@ -585,7 +697,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               icon: Icons.workspace_premium_outlined,
                               iconColor: const Color(0xFFD97706),
                               label: 'Class Rank',
-                              value: '#${child.rank}',
+                              value: child.rank > 0 ? '#${child.rank}' : '—',
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(builder: (_) => const ReportCardScreen()),
@@ -600,6 +712,29 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _heroBadgeChip(String text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.24),
+          width: 0.8,
+        ),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: Colors.white.withValues(alpha: 0.95),
+          letterSpacing: 0.1,
         ),
       ),
     );
