@@ -19,6 +19,17 @@ class _ReportCardScreenState extends State<ReportCardScreen> {
   bool _isRefreshing = false;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      setState(() => _isRefreshing = true);
+      await context.read<ApiProvider>().refreshReportCards();
+      if (mounted) setState(() => _isRefreshing = false);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final api = context.watch<ApiProvider>();
     final child = api.selectedChild;
@@ -36,10 +47,31 @@ class _ReportCardScreenState extends State<ReportCardScreen> {
           ),
           leadingWidth: 60,
         ),
-        body: EmptyStateWidget(
-          icon: Icons.description_outlined,
-          title: 'No report cards published yet',
-          subtitle: 'Terminal report cards for ${child.name} will appear here once exam marks are published.',
+        body: RefreshIndicator(
+          onRefresh: () async {
+            setState(() => _isRefreshing = true);
+            await api.refreshReportCards();
+            if (mounted) setState(() => _isRefreshing = false);
+          },
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: [
+              const SizedBox(height: 110),
+              if (_isRefreshing)
+                const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: CircularProgressIndicator(),
+                  ),
+                )
+              else
+                EmptyStateWidget(
+                  icon: Icons.description_outlined,
+                  title: 'No report cards published yet',
+                  subtitle: 'Terminal report cards for ${child.name} will appear here once exam marks are published.',
+                ),
+            ],
+          ),
         ),
       );
     }
