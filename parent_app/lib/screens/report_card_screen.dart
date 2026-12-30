@@ -1141,109 +1141,37 @@ class _ReportCardScreenState extends State<ReportCardScreen> {
   }
 
   void _downloadMarksheetPdf(BuildContext context, ReportCard card, dynamic child) async {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (ctx) => FutureBuilder<Map<String, dynamic>>(
-        future: ApiService.getReportCardPdfMeta(card.id ?? 1, studentId: child.id),
-        builder: (context, snapshot) {
-          final isLoading = snapshot.connectionState == ConnectionState.waiting;
-          final meta = snapshot.data;
-          final token = meta?['verify_token'] ?? card.verifyToken;
-          final downloadUrl = (meta?['download_url'] ?? '').toString();
-
-          return Padding(
-            padding: const EdgeInsets.all(24.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFDC2626).withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(Icons.picture_as_pdf, color: Color(0xFFDC2626), size: 28),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('Official Marksheet PDF Ready', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
-                          Text('${child.name} — ${card.term}.pdf', style: const TextStyle(fontSize: 12, color: AppTheme.grey)),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                  ),
-                  child: Column(
-                    children: [
-                      _PrintSpecRow(label: 'Verification Token', value: token),
-                      const Divider(height: 10),
-                      const _PrintSpecRow(label: 'Document Layout', value: 'Official NEB / CDC Nepal Template'),
-                      const Divider(height: 10),
-                      const _PrintSpecRow(label: 'Security Level', value: 'Cryptographically Watermarked'),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.pop(ctx),
-                        child: const Text('Cancel'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: (isLoading || downloadUrl.isEmpty)
-                            ? null
-                            : () async {
-                                final messenger = ScaffoldMessenger.of(context);
-                                Navigator.pop(ctx);
-                                final uri = Uri.tryParse(downloadUrl);
-                                if (uri != null && await canLaunchUrl(uri)) {
-                                  await launchUrl(uri, mode: LaunchMode.externalApplication);
-                                } else {
-                                  messenger.showSnackBar(
-                                    const SnackBar(
-                                      content: Text('Could not open marksheet PDF.'),
-                                      backgroundColor: AppTheme.red,
-                                    ),
-                                  );
-                                }
-                              },
-                        icon: isLoading
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                              )
-                            : const Icon(Icons.picture_as_pdf_rounded, size: 18),
-                        label: Text(isLoading ? 'Preparing...' : 'Open PDF'),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Row(
+          children: [
+            SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
             ),
-          );
-        },
+            SizedBox(width: 12),
+            Text('Opening official marksheet PDF...'),
+          ],
+        ),
+        duration: Duration(seconds: 2),
+      ),
+    );
+
+    final meta = await ApiService.getReportCardPdfMeta(card.id ?? 1, studentId: child.id);
+    final downloadUrl = (meta['download_url'] ?? '').toString();
+    final uri = Uri.tryParse(downloadUrl);
+    if (uri != null && downloadUrl.contains('signature=') && await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+      return;
+    }
+
+    if (!context.mounted) return;
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('Official marksheet PDF endpoint is not available yet. Please try again shortly.'),
+        backgroundColor: AppTheme.red,
       ),
     );
   }
