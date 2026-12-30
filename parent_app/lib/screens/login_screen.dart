@@ -15,6 +15,7 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
+  final _phoneCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
   final _dobCtrl = TextEditingController();
@@ -30,17 +31,30 @@ class _LoginScreenState extends State<LoginScreen> {
     _loadSavedPreferences();
   }
 
+  @override
+  void dispose() {
+    _phoneCtrl.dispose();
+    _emailCtrl.dispose();
+    _passCtrl.dispose();
+    _dobCtrl.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadSavedPreferences() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      final savedPhone = prefs.getString('saved_parent_login_phone');
       final savedEmail = prefs.getString('saved_parent_login_email');
       final remember = prefs.getBool('remember_parent_login') ?? true;
-      if (savedEmail != null && savedEmail.isNotEmpty) {
-        setState(() {
+      setState(() {
+        _rememberMe = remember;
+        if (savedPhone != null && savedPhone.isNotEmpty) {
+          _phoneCtrl.text = savedPhone;
+        }
+        if (savedEmail != null && savedEmail.isNotEmpty) {
           _emailCtrl.text = savedEmail;
-          _rememberMe = remember;
-        });
-      }
+        }
+      });
     } catch (_) {}
   }
 
@@ -49,22 +63,28 @@ class _LoginScreenState extends State<LoginScreen> {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('remember_parent_login', _rememberMe);
       if (_rememberMe) {
-        await prefs.setString('saved_parent_login_email', _emailCtrl.text.trim());
+        if (_usePhoneDob) {
+          await prefs.setString('saved_parent_login_phone', _phoneCtrl.text.trim());
+        } else {
+          await prefs.setString('saved_parent_login_email', _emailCtrl.text.trim());
+        }
       } else {
+        await prefs.remove('saved_parent_login_phone');
         await prefs.remove('saved_parent_login_email');
       }
     } catch (_) {}
   }
 
   void _login() async {
-    final identifier = _emailCtrl.text.trim();
+    final phone = _phoneCtrl.text.trim();
+    final email = _emailCtrl.text.trim();
     final pass = _passCtrl.text;
     final dob = _dobCtrl.text.trim();
 
     setState(() => _errorMessage = null);
 
     if (_usePhoneDob) {
-      if (identifier.isEmpty) {
+      if (phone.isEmpty) {
         setState(() => _errorMessage = 'Please enter your registered parent mobile number.');
         return;
       }
@@ -73,7 +93,7 @@ class _LoginScreenState extends State<LoginScreen> {
         return;
       }
     } else {
-      if (identifier.isEmpty) {
+      if (email.isEmpty) {
         setState(() => _errorMessage = 'Please enter your registered parent email or phone number.');
         return;
       }
@@ -86,8 +106,8 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _loading = true);
 
     final result = _usePhoneDob
-        ? await ApiService.loginWithPhoneAndDob(identifier, dob)
-        : await ApiService.login(identifier, pass);
+        ? await ApiService.loginWithPhoneAndDob(phone, dob)
+        : await ApiService.login(email, pass);
 
     if (!mounted) return;
     setState(() => _loading = false);
@@ -368,7 +388,7 @@ class _LoginScreenState extends State<LoginScreen> {
               if (_usePhoneDob) ...[
                 _buildField(
                   'Registered Parent Mobile Number',
-                  _emailCtrl,
+                  _phoneCtrl,
                   Icons.phone_android_rounded,
                   keyboardType: TextInputType.phone,
                   hint: 'e.g. 9819993261',
