@@ -75,20 +75,45 @@ class ApiService {
     }
   }
 
+  static Future<void> cacheSchoolBranding({int? schoolId, String? name, String? logoUrl}) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (schoolId != null && schoolId > 0) {
+      await prefs.setInt('cached_school_id', schoolId);
+    }
+    if (name != null && name.trim().isNotEmpty) {
+      await prefs.setString('cached_school_name', name.trim());
+    }
+    if (logoUrl != null && logoUrl.trim().isNotEmpty) {
+      await prefs.setString('cached_school_logo', logoUrl.trim());
+    }
+  }
+
   static Future<Map<String, String>?> fetchSchoolBranding() async {
     try {
-      const query = SchoolConfig.schoolId > 0 ? '?school_id=${SchoolConfig.schoolId}' : '';
+      final prefs = await SharedPreferences.getInstance();
+      final effectiveSchoolId = SchoolConfig.schoolId > 0
+          ? SchoolConfig.schoolId
+          : (prefs.getInt('cached_school_id') ?? 0);
+      final hasToken = _token != null && _token!.isNotEmpty;
+      final query = effectiveSchoolId > 0 ? '?school_id=$effectiveSchoolId' : '';
+      final headers = <String, String>{'Accept': 'application/json'};
+      if (hasToken) {
+        headers['Authorization'] = 'Bearer $_token';
+      }
       final response = await _client
-          .get(Uri.parse('$baseUrl/auth/school-branding$query'), headers: {'Accept': 'application/json'})
+          .get(Uri.parse('$baseUrl/auth/school-branding$query'), headers: headers)
           .timeout(const Duration(seconds: 4));
       if (response.statusCode == 200) {
         final data = _extractData(response);
         if (data is Map) {
+          final id = int.tryParse((data['id'] ?? '0').toString()) ?? 0;
           final name = (data['name'] ?? '').toString();
           final logoUrl = (data['logo_url'] ?? '').toString();
-          final prefs = await SharedPreferences.getInstance();
-          if (name.isNotEmpty) await prefs.setString('cached_school_name', name);
-          if (logoUrl.isNotEmpty) await prefs.setString('cached_school_logo', logoUrl);
+          // Only overwrite cached branding if targeted (schoolId/token) or nothing cached yet
+          final alreadyCached = (prefs.getString('cached_school_name') ?? '').isNotEmpty;
+          if (effectiveSchoolId > 0 || hasToken || !alreadyCached) {
+            await cacheSchoolBranding(schoolId: id, name: name, logoUrl: logoUrl);
+          }
           return {'name': name, 'logo_url': logoUrl};
         }
       }
