@@ -66,6 +66,12 @@ class ApiService {
   static Future<Map<String, String>> getCachedSchoolBranding() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      final cachedId = prefs.getInt('cached_school_id') ?? 0;
+      if (cachedId <= 0 && SchoolConfig.schoolId <= 0) {
+        await prefs.remove('cached_school_name');
+        await prefs.remove('cached_school_logo');
+        return {'name': '', 'logo_url': ''};
+      }
       return {
         'name': prefs.getString('cached_school_name') ?? '',
         'logo_url': prefs.getString('cached_school_logo') ?? '',
@@ -95,9 +101,8 @@ class ApiService {
           ? SchoolConfig.schoolId
           : (prefs.getInt('cached_school_id') ?? 0);
       final hasToken = _token != null && _token!.isNotEmpty;
-      final alreadyCached = (prefs.getString('cached_school_name') ?? '').isNotEmpty;
-      // Never overwrite a known cached school with un-targeted School #1 fallback when logged out
-      if (effectiveSchoolId <= 0 && !hasToken && alreadyCached) {
+      // Only fetch school branding when we have a specific schoolId or an authenticated parent token
+      if (effectiveSchoolId <= 0 && !hasToken) {
         return null;
       }
 
@@ -115,7 +120,7 @@ class ApiService {
           final id = int.tryParse((data['id'] ?? '0').toString()) ?? 0;
           final name = (data['name'] ?? '').toString();
           final logoUrl = (data['logo_url'] ?? '').toString();
-          if (effectiveSchoolId > 0 || hasToken || !alreadyCached) {
+          if (id > 0) {
             await cacheSchoolBranding(schoolId: id, name: name, logoUrl: logoUrl);
             return {'name': name, 'logo_url': logoUrl};
           }
