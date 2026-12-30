@@ -288,13 +288,25 @@ class _ReportCardScreenState extends State<ReportCardScreen> {
                                     ],
                                   ),
                                   child: ClipOval(
-                                    child: Image.asset(
-                                      'assets/icons/icon.jpg',
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, __, ___) => const Center(
-                                        child: Icon(Icons.school_rounded, color: Color(0xFF1E3A8A), size: 32),
-                                      ),
-                                    ),
+                                    child: child.schoolLogo.isNotEmpty
+                                        ? Image.network(
+                                            child.schoolLogo,
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (_, __, ___) => Image.asset(
+                                              'assets/icons/icon.jpg',
+                                              fit: BoxFit.cover,
+                                              errorBuilder: (_, __, ___) => const Center(
+                                                child: Icon(Icons.school_rounded, color: Color(0xFF1E3A8A), size: 32),
+                                              ),
+                                            ),
+                                          )
+                                        : Image.asset(
+                                            'assets/icons/icon.jpg',
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (_, __, ___) => const Center(
+                                              child: Icon(Icons.school_rounded, color: Color(0xFF1E3A8A), size: 32),
+                                            ),
+                                          ),
                                   ),
                                 ),
                                 const SizedBox(width: 14),
@@ -314,20 +326,23 @@ class _ReportCardScreenState extends State<ReportCardScreen> {
                                       ),
                                       const SizedBox(height: 2),
                                       const Text(
-                                        'Affiliated with CDC / National Examination Board (NEB)',
+                                        'Verified Official Student Transcript',
                                         style: TextStyle(
                                           color: Color(0xFFFDE68A),
                                           fontSize: 10,
                                           fontWeight: FontWeight.w700,
                                         ),
                                       ),
-                                      const Text(
-                                        'Kathmandu, Nepal • ESTD. 2048 • Reg No: 8847/2081',
-                                        style: TextStyle(
-                                          color: Colors.white70,
-                                          fontSize: 9.5,
+                                      if (child.address.isNotEmpty)
+                                        Text(
+                                          child.address,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Colors.white70,
+                                            fontSize: 9.5,
+                                          ),
                                         ),
-                                      ),
                                     ],
                                   ),
                                 ),
@@ -380,9 +395,19 @@ class _ReportCardScreenState extends State<ReportCardScreen> {
                                   child: Column(
                                     children: [
                                       _StudentInfoRow(label: 'STUDENT NAME', value: child.name.toUpperCase(), isHighlight: true),
-                                      _StudentInfoRow(label: 'CLASS & SECTION', value: '${child.grade} - Section "${child.section}"'),
-                                      _StudentInfoRow(label: 'ROLL NUMBER', value: child.rollNo),
-                                      const _StudentInfoRow(label: 'PARENT / GUARDIAN', value: 'Ram Bahadur Shrestha'),
+                                      _StudentInfoRow(
+                                        label: 'CLASS & SECTION',
+                                        value: [child.grade, child.section].where((s) => s.isNotEmpty).join(' • '),
+                                      ),
+                                      _StudentInfoRow(label: 'ROLL NUMBER', value: child.rollNo.isNotEmpty ? child.rollNo : '—'),
+                                      _StudentInfoRow(
+                                        label: 'PARENT / GUARDIAN',
+                                        value: child.fatherName.isNotEmpty
+                                            ? child.fatherName
+                                            : (child.motherName.isNotEmpty
+                                                ? child.motherName
+                                                : (api.userProfile?['name']?.toString() ?? '—')),
+                                      ),
                                     ],
                                   ),
                                 ),
@@ -392,8 +417,13 @@ class _ReportCardScreenState extends State<ReportCardScreen> {
                                   flex: 3,
                                   child: Column(
                                     children: [
-                                      _StudentInfoRow(label: 'ADMISSION ID', value: child.admissionNo),
-                                      const _StudentInfoRow(label: 'DATE OF BIRTH', value: '2067-04-12 (2010 AD)'),
+                                      _StudentInfoRow(label: 'ADMISSION ID', value: child.admissionNo.isNotEmpty ? child.admissionNo : '—'),
+                                      _StudentInfoRow(
+                                        label: 'DATE OF BIRTH',
+                                        value: (child.birthday.isNotEmpty && child.birthday != 'N/A')
+                                            ? NepaliDateHelper.toBs(child.birthday)
+                                            : '—',
+                                      ),
                                       _StudentInfoRow(label: 'ISSUE DATE', value: NepaliDateHelper.toBs(card.issueDate)),
                                       _StudentInfoRow(label: 'ATTENDANCE', value: card.attendance, isGreen: true),
                                     ],
