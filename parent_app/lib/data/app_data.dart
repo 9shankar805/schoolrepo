@@ -112,14 +112,21 @@ class Child {
       return 'https://nshlms.com/storage/${raw.replaceFirst(RegExp(r'^/+'), '')}';
     }
 
+    String extractPhoto() {
+      final raw = (json['photo'] ?? json['avatar_url'] ?? json['image'])?.toString().trim() ?? '';
+      if (raw.isEmpty || raw == 'null') return '';
+      if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
+      final clean = raw.replaceFirst(RegExp(r'^/+'), '');
+      if (clean.startsWith('storage/')) return 'https://nshlms.com/$clean';
+      return 'https://nshlms.com/storage/$clean';
+    }
+
     final name = extractName();
     final grade = extractGrade();
     final section = extractSection();
     final school = extractSchool();
     final schoolLogo = extractSchoolLogo();
-    final rawPhoto = json['photo']?.toString() ?? '';
-    final isPhotoUrl = rawPhoto.startsWith('http://') || rawPhoto.startsWith('https://') || rawPhoto.startsWith('/');
-    final photo = isPhotoUrl ? rawPhoto : '';
+    final photo = extractPhoto();
     final initial = name.isNotEmpty ? name[0].toUpperCase() : 'S';
 
     final pInfo = json['parent_info'] is Map ? json['parent_info'] as Map : null;
