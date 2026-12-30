@@ -160,6 +160,15 @@ class ApiProvider extends ChangeNotifier {
     } catch (_) {}
   }
 
+  Future<void> refreshMeetings() async {
+    try {
+      final childId = _selectedChild?.id;
+      final list = await ApiService.getMeetings(childId: childId);
+      _meetings = list;
+      notifyListeners();
+    } catch (_) {}
+  }
+
   Future<void> markAllNotificationsRead() async {
     _notifications = _notifications
         .map((n) => AppNotification(

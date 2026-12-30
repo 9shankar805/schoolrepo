@@ -30,7 +30,7 @@ class _MeetingScreenState extends State<MeetingScreen> {
         leadingWidth: 60,
       ),
       body: RefreshIndicator(
-        onRefresh: () => api.loadChildSpecificData(),
+        onRefresh: () => api.refreshMeetings(),
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
@@ -255,7 +255,7 @@ class _MeetingScreenState extends State<MeetingScreen> {
                     });
                     if (context.mounted) {
                       if (ok) {
-                        await context.read<ApiProvider>().loadChildSpecificData();
+                        await context.read<ApiProvider>().refreshMeetings();
                       }
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -286,7 +286,24 @@ class _MeetingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isConfirmed = meeting.status.toLowerCase() == 'confirmed';
+    final statusLower = meeting.status.toLowerCase();
+    final isConfirmed = statusLower == 'confirmed';
+    final isCancelled = statusLower == 'cancelled';
+    final isCompleted = statusLower == 'completed';
+    final badgeLabel = isConfirmed
+        ? 'CONFIRMED'
+        : isCancelled
+            ? 'CANCELLED'
+            : isCompleted
+                ? 'COMPLETED'
+                : 'PENDING APPROVAL';
+    final badgeColor = isConfirmed
+        ? AppTheme.green
+        : isCancelled
+            ? AppTheme.red
+            : isCompleted
+                ? AppTheme.primary
+                : AppTheme.orange;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -310,8 +327,8 @@ class _MeetingCard extends StatelessWidget {
                   ),
                 ),
                 StatusBadge(
-                  label: isConfirmed ? 'CONFIRMED' : 'PENDING APPROVAL',
-                  color: isConfirmed ? AppTheme.green : AppTheme.orange,
+                  label: badgeLabel,
+                  color: badgeColor,
                 ),
               ],
             ),
@@ -319,6 +336,15 @@ class _MeetingCard extends StatelessWidget {
             Text(meeting.title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
             const SizedBox(height: 2),
             Text('${meeting.teacherName} • ${meeting.subject}', style: const TextStyle(fontSize: 12, color: AppTheme.grey)),
+            if (meeting.notes != null && meeting.notes!.trim().isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                meeting.notes!,
+                style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
             const Divider(height: 20),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
