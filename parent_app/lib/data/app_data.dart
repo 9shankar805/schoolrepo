@@ -283,28 +283,35 @@ class ReportCard {
     } else if (json['marks'] is List) {
       list = (json['marks'] as List).map((s) => SubjectGrade.fromJson(s as Map<String, dynamic>)).toList();
     }
+    int parseInt(dynamic val, int fallback) {
+      if (val is int) return val;
+      if (val is num) return val.round();
+      if (val != null) return int.tryParse(val.toString()) ?? double.tryParse(val.toString())?.round() ?? fallback;
+      return fallback;
+    }
+
     return ReportCard(
       id: json['id'] is int ? json['id'] : int.tryParse(json['id']?.toString() ?? ''),
-      term: json['term'] ?? json['exam_name'] ?? 'Second Terminal Examination 2081',
-      academicYear: json['academic_year'] ?? '2081-2082 (2026)',
-      issueDate: json['issue_date'] ?? json['created_at'] ?? '2081-08-15',
-      overallGrade: json['overall_grade'] ?? json['grade'] ?? 'A+',
-      principalRemarks: json['principal_remarks'] ?? 'Outstanding intellectual curiosity, exemplary discipline, and remarkable leadership in academic & extra-curricular activities.',
-      gpa: (json['gpa'] != null) ? (double.tryParse(json['gpa'].toString()) ?? 3.9) : 3.9,
-      percentage: (json['percentage'] != null) ? (double.tryParse(json['percentage'].toString()) ?? 91.5) : 91.5,
-      totalMarks: json['total_marks'] ?? 700,
-      obtainedMarks: json['obtained_marks'] ?? 641,
-      rank: json['rank'] ?? 2,
-      totalStudents: json['total_students'] ?? 42,
+      term: (json['term'] ?? json['exam_name'] ?? 'Terminal Examination').toString(),
+      academicYear: (json['academic_year'] ?? '').toString(),
+      issueDate: (json['issue_date'] ?? json['created_at'] ?? '').toString(),
+      overallGrade: (json['overall_grade'] ?? json['grade'] ?? '—').toString(),
+      principalRemarks: (json['principal_remarks'] ?? '').toString(),
+      gpa: (json['gpa'] != null) ? (double.tryParse(json['gpa'].toString()) ?? 0.0) : 0.0,
+      percentage: (json['percentage'] != null) ? (double.tryParse(json['percentage'].toString()) ?? 0.0) : 0.0,
+      totalMarks: parseInt(json['total_marks'], 0),
+      obtainedMarks: parseInt(json['obtained_marks'], 0),
+      rank: parseInt(json['rank'], 0),
+      totalStudents: parseInt(json['total_students'], 0),
       subjectGrades: list,
-      attendance: json['attendance'] ?? '96 / 102 Days (94.1%)',
-      verifyToken: json['verify_token'] ?? 'NSH-VERIFIED-2081-8849',
-      verifyUrl: json['verify_url'] ?? 'https://verify.nepalschoolhub.com/transcripts/8849',
-      classTeacher: json['class_teacher'] ?? 'Mrs. S. Adhikari',
-      examController: json['exam_controller'] ?? 'K. R. Pandey',
-      principalName: json['principal_name'] ?? 'Dr. B. K. Sharma',
-      division: json['division'] ?? 'First Division with Distinction',
-      resultStatus: json['result_status'] ?? 'PASSED',
+      attendance: (json['attendance'] ?? '—').toString(),
+      verifyToken: (json['verify_token'] ?? 'NSH-VERIFIED').toString(),
+      verifyUrl: (json['verify_url'] ?? 'https://verify.nepalschoolhub.com').toString(),
+      classTeacher: (json['class_teacher'] ?? 'Class Teacher').toString(),
+      examController: (json['exam_controller'] ?? 'Exam Controller').toString(),
+      principalName: (json['principal_name'] ?? 'Principal').toString(),
+      division: (json['division'] ?? '').toString(),
+      resultStatus: (json['result_status'] ?? 'PASSED').toString(),
     );
   }
 }

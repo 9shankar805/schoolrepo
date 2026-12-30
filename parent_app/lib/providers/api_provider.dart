@@ -153,12 +153,10 @@ class ApiProvider extends ChangeNotifier {
 
   Future<void> refreshReportCards() async {
     try {
-      final childId = selectedChild.id;
+      final childId = _selectedChild?.id;
       final cards = await ApiService.getReportCards(childId: childId);
-      if (cards.isNotEmpty) {
-        _reportCards = cards;
-        notifyListeners();
-      }
+      _reportCards = cards;
+      notifyListeners();
     } catch (_) {}
   }
 
