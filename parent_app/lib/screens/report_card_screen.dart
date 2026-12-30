@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../utils/nepali_date_helper.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../data/app_data.dart';
 import '../theme/app_theme.dart';
 import '../providers/api_provider.dart';
@@ -1144,11 +1145,12 @@ class _ReportCardScreenState extends State<ReportCardScreen> {
       context: context,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => FutureBuilder<Map<String, dynamic>>(
-        future: ApiService.getReportCardPdfMeta(card.id ?? 1),
+        future: ApiService.getReportCardPdfMeta(card.id ?? 1, studentId: child.id),
         builder: (context, snapshot) {
+          final isLoading = snapshot.connectionState == ConnectionState.waiting;
           final meta = snapshot.data;
           final token = meta?['verify_token'] ?? card.verifyToken;
-          final downloadUrl = meta?['download_url'] ?? card.verifyUrl;
+          final downloadUrl = (meta?['download_url'] ?? '').toString();
 
           return Padding(
             padding: const EdgeInsets.all(24.0),
@@ -1209,19 +1211,31 @@ class _ReportCardScreenState extends State<ReportCardScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: ElevatedButton.icon(
-                        onPressed: () {
-                          Navigator.pop(ctx);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text('Saved "${child.name}_${card.term}.pdf" to Downloads! ($downloadUrl)'),
-                              backgroundColor: const Color(0xFF047857),
-                              behavior: SnackBarBehavior.floating,
-                              duration: const Duration(seconds: 4),
-                            ),
-                          );
-                        },
-                        icon: const Icon(Icons.download, size: 18),
-                        label: const Text('Save PDF'),
+                        onPressed: (isLoading || downloadUrl.isEmpty)
+                            ? null
+                            : () async {
+                                final messenger = ScaffoldMessenger.of(context);
+                                Navigator.pop(ctx);
+                                final uri = Uri.tryParse(downloadUrl);
+                                if (uri != null && await canLaunchUrl(uri)) {
+                                  await launchUrl(uri, mode: LaunchMode.externalApplication);
+                                } else {
+                                  messenger.showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Could not open marksheet PDF.'),
+                                      backgroundColor: AppTheme.red,
+                                    ),
+                                  );
+                                }
+                              },
+                        icon: isLoading
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                              )
+                            : const Icon(Icons.picture_as_pdf_rounded, size: 18),
+                        label: Text(isLoading ? 'Preparing...' : 'Open PDF'),
                       ),
                     ),
                   ],

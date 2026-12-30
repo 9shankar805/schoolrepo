@@ -411,9 +411,10 @@ class ApiService {
     return const [];
   }
 
-  static Future<Map<String, dynamic>> getReportCardPdfMeta(dynamic reportCardId) async {
+  static Future<Map<String, dynamic>> getReportCardPdfMeta(dynamic reportCardId, {int? studentId}) async {
     try {
-      final url = '$baseUrl/report-cards/$reportCardId/pdf';
+      final query = studentId != null ? '?student_id=$studentId' : '';
+      final url = '$baseUrl/report-cards/$reportCardId/pdf$query';
       final response = await _client.get(Uri.parse(url), headers: await _getHeaders());
       if (response.statusCode == 200) {
         final data = _extractData(response);
