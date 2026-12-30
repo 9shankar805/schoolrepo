@@ -94,7 +94,7 @@ class ApiProvider extends ChangeNotifier {
       _children = results[1] as List<Child>;
       if (_children.isNotEmpty) {
         _selectedChild = _children.first;
-        final schoolId = int.tryParse((_userProfile?['school_id'] ?? '').toString());
+        final schoolId = _selectedChild!.schoolId ?? int.tryParse((_userProfile?['school_id'] ?? '').toString());
         ApiService.cacheSchoolBranding(
           schoolId: schoolId,
           name: _selectedChild!.schoolName,

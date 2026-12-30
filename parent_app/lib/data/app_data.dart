@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 // ---------------------------------------------------------------------------
 class Child {
   final int? id;
+  final int? schoolId;
   final String name, firstName, lastName, grade, section, avatar, photo, schoolName, schoolLogo;
   final String rollNo, admissionNo, bloodGroup, birthday, gender, email, phone, address;
   final String fatherName, fatherPhone, motherName, motherPhone, parentAddress;
@@ -14,6 +15,7 @@ class Child {
 
   const Child({
     this.id,
+    this.schoolId,
     required this.name,
     this.firstName = '',
     this.lastName = '',
@@ -133,6 +135,7 @@ class Child {
 
     return Child(
       id: json['id'] is int ? json['id'] : int.tryParse(json['id']?.toString() ?? ''),
+      schoolId: int.tryParse((json['school_id'] ?? (json['school'] is Map ? json['school']['id'] : '') ?? '').toString()),
       name: name,
       firstName: json['first_name']?.toString() ?? (name.split(' ').isNotEmpty ? name.split(' ').first : ''),
       lastName: json['last_name']?.toString() ?? (name.split(' ').length > 1 ? name.split(' ').last : ''),

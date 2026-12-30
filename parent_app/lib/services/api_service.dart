@@ -94,6 +94,12 @@ class ApiService {
       final effectiveSchoolId = SchoolConfig.schoolId > 0
           ? SchoolConfig.schoolId
           : (prefs.getInt('cached_school_id') ?? 0);
+      final alreadyCached = (prefs.getString('cached_school_name') ?? '').isNotEmpty;
+      // Never overwrite a known cached school (e.g. Happy Land) with un-targeted School #1 fallback
+      if (effectiveSchoolId <= 0 && alreadyCached) {
+        return null;
+      }
+
       final hasToken = _token != null && _token!.isNotEmpty;
       final query = effectiveSchoolId > 0 ? '?school_id=$effectiveSchoolId' : '';
       final headers = <String, String>{'Accept': 'application/json'};
@@ -109,12 +115,10 @@ class ApiService {
           final id = int.tryParse((data['id'] ?? '0').toString()) ?? 0;
           final name = (data['name'] ?? '').toString();
           final logoUrl = (data['logo_url'] ?? '').toString();
-          // Only overwrite cached branding if targeted (schoolId/token) or nothing cached yet
-          final alreadyCached = (prefs.getString('cached_school_name') ?? '').isNotEmpty;
-          if (effectiveSchoolId > 0 || hasToken || !alreadyCached) {
+          if (effectiveSchoolId > 0 || !alreadyCached) {
             await cacheSchoolBranding(schoolId: id, name: name, logoUrl: logoUrl);
+            return {'name': name, 'logo_url': logoUrl};
           }
-          return {'name': name, 'logo_url': logoUrl};
         }
       }
     } catch (_) {}
