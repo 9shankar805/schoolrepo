@@ -448,12 +448,14 @@ class ChatConversationScreen extends StatefulWidget {
 class _ChatConversationScreenState extends State<ChatConversationScreen> {
   final TextEditingController _msgCtrl = TextEditingController();
   final ScrollController _scrollCtrl = ScrollController();
+  late ConversationItem _conversation;
   List<ChatMessage> _messages = [];
   bool _loading = false;
 
   @override
   void initState() {
     super.initState();
+    _conversation = widget.conversation;
     _loadMessages();
   }
 
@@ -465,8 +467,12 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
   }
 
   Future<void> _loadMessages() async {
+    if (_conversation.id <= 0) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
     setState(() => _loading = true);
-    final msgs = await ApiService.getMessages(widget.conversation.id);
+    final msgs = await ApiService.getMessages(_conversation.id);
     if (mounted) {
       setState(() {
         _messages = msgs;
@@ -497,8 +503,25 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
     setState(() => _messages.add(sent));
     _scrollToBottom();
 
-    final saved = await ApiService.sendMessage(widget.conversation.id, text);
-    if (saved == null && mounted) {
+    bool ok = false;
+    if (_conversation.id <= 0 && _conversation.teacherId > 0) {
+      final api = context.read<ApiProvider>();
+      final created = await ApiService.startConversation(
+        teacherId: _conversation.teacherId,
+        studentId: api.selectedChild.id,
+        subject: _conversation.subject.isNotEmpty ? _conversation.subject : 'General Inquiry',
+        message: text,
+      );
+      if (created != null && created.id > 0) {
+        _conversation = created;
+        ok = true;
+      }
+    } else {
+      final saved = await ApiService.sendMessage(_conversation.id, text);
+      ok = saved != null;
+    }
+
+    if (!ok && mounted) {
       setState(() => _messages.remove(sent));
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(

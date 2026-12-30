@@ -27,12 +27,13 @@ class _HealthScreenState extends State<HealthScreen> {
   }
 
   void _showEditHealthSheet(BuildContext context, Child child, HealthProfile health) {
-    final bloodCtrl = TextEditingController(text: health.bloodGroup);
+    String clean(String val) => (val == 'Not set' || val == '—') ? '' : val;
+    final bloodCtrl = TextEditingController(text: clean(health.bloodGroup));
     final heightCtrl = TextEditingController(text: health.height.replaceAll(RegExp(r'[^0-9.]'), ''));
     final weightCtrl = TextEditingController(text: health.weight.replaceAll(RegExp(r'[^0-9.]'), ''));
-    final emergencyCtrl = TextEditingController(text: health.emergencyContact);
+    final emergencyCtrl = TextEditingController(text: clean(health.emergencyContact));
     final doctorNameCtrl = TextEditingController();
-    final doctorPhoneCtrl = TextEditingController(text: health.doctorContact);
+    final doctorPhoneCtrl = TextEditingController(text: clean(health.doctorContact));
     final allergiesCtrl = TextEditingController(text: health.allergies.join(', '));
     final medsCtrl = TextEditingController(text: health.medications.join(', '));
     final chronicCtrl = TextEditingController(text: health.chronicConditions.join(', '));

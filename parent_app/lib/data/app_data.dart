@@ -871,15 +871,15 @@ class HealthProfile {
   final List<VaccinationItem> vaccinations;
 
   const HealthProfile({
-    this.bloodGroup = 'B+ Positive',
-    this.height = '148 cm',
-    this.weight = '42 kg',
-    this.bmi = '19.2 (Normal)',
-    this.emergencyContact = '+977 9841000001 (Father)',
-    this.doctorContact = '+977 1-4433221 (Family Clinic)',
-    this.allergies = const ['Peanuts (Mild)', 'Dust mite'],
-    this.medications = const ['Inhaler as needed'],
-    this.chronicConditions = const ['Mild Exercise-induced Asthma'],
+    this.bloodGroup = 'Not set',
+    this.height = 'Not set',
+    this.weight = 'Not set',
+    this.bmi = 'Not set',
+    this.emergencyContact = 'Not set',
+    this.doctorContact = 'Not set',
+    this.allergies = const [],
+    this.medications = const [],
+    this.chronicConditions = const [],
     this.vaccinations = const [],
   });
 }

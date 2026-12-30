@@ -234,15 +234,21 @@ class _TeacherCard extends StatelessWidget {
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: () {
-                      final conv = ConversationItem(
-                        id: teacher.id,
-                        teacherId: teacher.id,
-                        teacherName: teacher.name,
-                        teacherAvatar: teacher.avatar,
-                        subject: teacher.subject,
-                        lastMessage: 'Hello ${teacher.name}, I have an inquiry.',
-                        lastMessageTime: 'Now',
-                      );
+                      final api = context.read<ApiProvider>();
+                      final existing = api.conversations.cast<ConversationItem?>().firstWhere(
+                            (c) => c != null && c.teacherId == teacher.id,
+                            orElse: () => null,
+                          );
+                      final conv = existing ??
+                          ConversationItem(
+                            id: 0,
+                            teacherId: teacher.id,
+                            teacherName: teacher.name,
+                            teacherAvatar: teacher.avatar,
+                            subject: teacher.subject,
+                            lastMessage: '',
+                            lastMessageTime: 'Now',
+                          );
                       Navigator.push(
                         context,
                         MaterialPageRoute(builder: (_) => ChatConversationScreen(conversation: conv)),
