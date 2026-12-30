@@ -781,18 +781,18 @@ class MeetingItem {
   factory MeetingItem.fromJson(Map<String, dynamic> json) {
     return MeetingItem(
       id: json['id'] is int ? json['id'] : int.tryParse(json['id']?.toString() ?? ''),
-      title: json['title'] ?? json['purpose'] ?? 'Parent-Teacher Progress Discussion',
-      teacherName: json['teacher']?['name'] ?? json['teacher_name'] ?? 'Mr. K. Sharma',
-      teacherAvatar: json['teacher']?['avatar'] ?? 'K',
-      subject: json['subject']?['name'] ?? json['subject'] ?? 'Mathematics & Science',
-      date: json['date'] ?? json['meeting_date'] ?? '2026-09-28',
-      time: json['time'] ?? json['start_time'] ?? '03:15 PM',
-      duration: json['duration'] ?? '25 mins',
-      status: json['status'] ?? 'confirmed',
-      meetingType: json['type'] ?? json['meeting_type'] ?? 'Online Video Conference',
-      meetLink: json['meet_link'] ?? json['link'] ?? 'https://meet.google.com/nsh-parent-call',
-      notes: json['notes'] ?? 'Reviewing midterm scores and Olympiad readiness.',
-      childName: json['child_name'] ?? json['student']?['name'] ?? 'Student',
+      title: (json['title'] ?? json['purpose'] ?? 'Parent-Teacher Consultation').toString(),
+      teacherName: (json['teacher']?['name'] ?? json['teacher_name'] ?? 'Class Teacher').toString(),
+      teacherAvatar: (json['teacher']?['avatar'] ?? 'T').toString(),
+      subject: (json['subject']?['name'] ?? json['subject'] ?? 'Faculty Consultation').toString(),
+      date: (json['date'] ?? json['meeting_date'] ?? '').toString(),
+      time: (json['time'] ?? json['start_time'] ?? '').toString(),
+      duration: (json['duration'] ?? '25 mins').toString(),
+      status: (json['status'] ?? 'pending').toString(),
+      meetingType: (json['type'] ?? json['meeting_type'] ?? 'In-Person / Video').toString(),
+      meetLink: json['meet_link'] ?? json['link'],
+      notes: json['notes'] ?? json['agenda'],
+      childName: (json['child_name'] ?? json['student']?['name'] ?? 'Student').toString(),
     );
   }
 }

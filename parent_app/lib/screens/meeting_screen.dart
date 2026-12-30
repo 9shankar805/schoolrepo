@@ -29,8 +29,11 @@ class _MeetingScreenState extends State<MeetingScreen> {
         ),
         leadingWidth: 60,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+      body: RefreshIndicator(
+        onRefresh: () => api.loadChildSpecificData(),
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -83,6 +86,7 @@ class _MeetingScreenState extends State<MeetingScreen> {
               ...meetings.map((m) => _MeetingCard(meeting: m)),
           ],
         ),
+        ),
       ),
     );
   }
@@ -90,8 +94,8 @@ class _MeetingScreenState extends State<MeetingScreen> {
   void _showBookMeetingSheet(BuildContext context, ApiProvider api) {
     final titleCtrl = TextEditingController(text: 'Academic Progress Review');
     final agendaCtrl = TextEditingController();
-    int? selectedTeacherId = api.teachers.isNotEmpty ? api.teachers.first.id : 1;
-    String selectedDate = '2026-10-02';
+    int? selectedTeacherId = api.teachers.isNotEmpty ? api.teachers.first.id : null;
+    String selectedDate = DateTime.now().add(const Duration(days: 1)).toIso8601String().split('T').first;
     String selectedTime = '03:30 PM';
 
     showModalBottomSheet(
@@ -236,22 +240,33 @@ class _MeetingScreenState extends State<MeetingScreen> {
                 height: 50,
                 child: ElevatedButton(
                   onPressed: () async {
+                    final topic = titleCtrl.text.trim().isEmpty ? 'Academic Progress Review' : titleCtrl.text.trim();
                     Navigator.pop(ctx);
-                    await ApiService.requestMeeting({
+                    final ok = await ApiService.requestMeeting({
+                      'child_id': api.selectedChild.id,
+                      'student_id': api.selectedChild.id,
                       'teacher_id': selectedTeacherId,
-                      'topic': titleCtrl.text,
+                      'topic': topic,
+                      'title': topic,
+                      'reason': agendaCtrl.text.trim().isNotEmpty ? agendaCtrl.text.trim() : topic,
                       'date': selectedDate,
                       'time': selectedTime,
-                      'agenda': agendaCtrl.text,
+                      'agenda': agendaCtrl.text.trim(),
                     });
                     if (context.mounted) {
-                      context.read<ApiProvider>().loadChildSpecificData();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Meeting request sent to teacher for confirmation!'),
-                          backgroundColor: AppTheme.green,
-                        ),
-                      );
+                      if (ok) {
+                        await context.read<ApiProvider>().loadChildSpecificData();
+                      }
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(ok
+                                ? 'Meeting request sent to teacher for confirmation!'
+                                : 'Could not submit meeting request. Please try again.'),
+                            backgroundColor: ok ? AppTheme.green : AppTheme.red,
+                          ),
+                        );
+                      }
                     }
                   },
                   child: const Text('Submit Meeting Request'),
