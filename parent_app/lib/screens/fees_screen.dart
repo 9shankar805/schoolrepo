@@ -42,6 +42,7 @@ class FeesScreen extends StatelessWidget {
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: AppBar(
           title: const Text('Account'),
+          titleTextStyle: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800),
           backgroundColor: AppTheme.primary,
           foregroundColor: Colors.white,
           elevation: 0,
@@ -133,12 +134,17 @@ class FeesScreen extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          '$guardianLabel${family != null && family.siblingDiscountEligible ? ' • ${family.childrenCount} Children' : ''}',
-                          style: const TextStyle(fontSize: 12, color: AppTheme.textMuted, fontWeight: FontWeight.w600),
+                        Expanded(
+                          child: Text(
+                            '$guardianLabel${family != null && family.siblingDiscountEligible ? ' • ${family.childrenCount} Children' : ''}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12, color: AppTheme.textMuted, fontWeight: FontWeight.w600),
+                          ),
                         ),
+                        const SizedBox(width: 8),
                         Text(
-                          'Billed: Rs. ${fmt.format(famBilled)}/-  •  Paid: Rs. ${fmt.format(famPaid)}/-',
+                          'Billed: Rs. ${fmt.format(famBilled)}/- • Paid: Rs. ${fmt.format(famPaid)}/-',
                           style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary, fontWeight: FontWeight.w700),
                         ),
                       ],
