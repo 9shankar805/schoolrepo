@@ -814,6 +814,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _showAboutDialog(BuildContext context) {
+    final child = context.read<ApiProvider>().selectedChild;
+    final schoolTitle = child.schoolName.isNotEmpty ? child.schoolName : 'Nepal School Hub';
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
@@ -829,28 +831,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(9),
-                child: Image.asset(
-                  'assets/icons/icon.jpg',
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const Icon(Icons.school_rounded, color: AppTheme.primary),
-                ),
+                child: child.schoolLogo.isNotEmpty
+                    ? Image.network(
+                        child.schoolLogo,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const Icon(Icons.school_rounded, color: AppTheme.primary),
+                      )
+                    : Image.asset(
+                        'assets/icons/icon.jpg',
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const Icon(Icons.school_rounded, color: AppTheme.primary),
+                      ),
               ),
             ),
             const SizedBox(width: 12),
-            const Expanded(
-              child: Text('Nepal School Hub', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
+            Expanded(
+              child: Text(schoolTitle, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
             ),
           ],
         ),
-        content: const Column(
+        content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('ParentLink Mobile Application v1.0.0', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-            SizedBox(height: 6),
-            Text('Connected to complete School Management Cloud Backend.', style: TextStyle(fontSize: 12, color: AppTheme.grey)),
-            SizedBox(height: 12),
-            Text('Server Endpoint: https://nepalschoolhub.techprocod.com.np/api', style: TextStyle(fontSize: 10, color: AppTheme.primary, fontWeight: FontWeight.w700)),
+            Text('$schoolTitle Parent App', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+            const SizedBox(height: 6),
+            const Text('Connected to School Management Cloud Backend.', style: TextStyle(fontSize: 12, color: AppTheme.grey)),
+            const SizedBox(height: 12),
+            Text('Server Endpoint: ${ApiService.baseUrl}', style: const TextStyle(fontSize: 10, color: AppTheme.primary, fontWeight: FontWeight.w700)),
           ],
         ),
         actions: [

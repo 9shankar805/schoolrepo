@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../config/school_config.dart';
 import '../utils/nepali_date_helper.dart';
 import '../theme/app_theme.dart';
 import '../data/app_data.dart';
@@ -364,21 +365,35 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                                 child: ClipRRect(
                                   borderRadius: BorderRadius.circular(5),
-                                  child: Image.asset(
-                                    'assets/icons/icon.jpg',
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) => Icon(
-                                      Icons.school_outlined,
-                                      size: 13,
-                                      color: Colors.white.withValues(alpha: 0.85),
-                                    ),
-                                  ),
+                                  child: child.schoolLogo.isNotEmpty
+                                      ? Image.network(
+                                          child.schoolLogo,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) => Image.asset(
+                                            'assets/icons/icon.jpg',
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (_, __, ___) => Icon(
+                                              Icons.school_outlined,
+                                              size: 13,
+                                              color: Colors.white.withValues(alpha: 0.85),
+                                            ),
+                                          ),
+                                        )
+                                      : Image.asset(
+                                          'assets/icons/icon.jpg',
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) => Icon(
+                                            Icons.school_outlined,
+                                            size: 13,
+                                            color: Colors.white.withValues(alpha: 0.85),
+                                          ),
+                                        ),
                                 ),
                               ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  child.schoolName.isNotEmpty ? child.schoolName : 'Nepal School Hub Academy',
+                                  child.schoolName.isNotEmpty ? child.schoolName : SchoolConfig.appName,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(

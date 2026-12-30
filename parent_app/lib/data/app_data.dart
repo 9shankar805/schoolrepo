@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 // ---------------------------------------------------------------------------
 class Child {
   final int? id;
-  final String name, firstName, lastName, grade, section, avatar, photo, schoolName;
+  final String name, firstName, lastName, grade, section, avatar, photo, schoolName, schoolLogo;
   final String rollNo, admissionNo, bloodGroup, birthday, gender, email, phone, address;
   final String fatherName, fatherPhone, motherName, motherPhone, parentAddress;
   final double gpa, attendance;
@@ -22,6 +22,7 @@ class Child {
     required this.avatar,
     this.photo = '',
     required this.schoolName,
+    this.schoolLogo = '',
     this.rollNo = '',
     this.admissionNo = '',
     this.bloodGroup = 'O+',
@@ -102,10 +103,20 @@ class Child {
       return 'Nepal School Hub';
     }
 
+    String extractSchoolLogo() {
+      final raw = json['school_logo']?.toString() ??
+          (json['school'] is Map ? (json['school']['logo_url'] ?? json['school']['logo'])?.toString() : null) ??
+          '';
+      if (raw.isEmpty) return '';
+      if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
+      return 'https://nshlms.com/storage/${raw.replaceFirst(RegExp(r'^/+'), '')}';
+    }
+
     final name = extractName();
     final grade = extractGrade();
     final section = extractSection();
     final school = extractSchool();
+    final schoolLogo = extractSchoolLogo();
     final rawPhoto = json['photo']?.toString() ?? '';
     final isPhotoUrl = rawPhoto.startsWith('http://') || rawPhoto.startsWith('https://') || rawPhoto.startsWith('/');
     final photo = isPhotoUrl ? rawPhoto : '';
@@ -125,6 +136,7 @@ class Child {
       avatar: initial,
       photo: photo,
       schoolName: school,
+      schoolLogo: schoolLogo,
       rollNo: json['roll_no']?.toString() ?? json['roll_number']?.toString() ?? '',
       admissionNo: json['admission_no']?.toString() ?? '',
       bloodGroup: json['blood_type']?.toString() ?? json['blood_group']?.toString() ?? 'N/A',

@@ -59,6 +59,25 @@ android {
         versionName = flutter.versionName
     }
 
+    buildFeatures {
+        resValues = true
+    }
+
+    flavorDimensions += "school"
+
+    productFlavors {
+        create("nshlms") {
+            dimension = "school"
+            applicationId = "com.nepalschoolhub.parent_app"
+            resValue("string", "app_name", "NSHLMS Parent App")
+        }
+        create("happyland") {
+            dimension = "school"
+            applicationId = "com.happylandschool.parent_app"
+            resValue("string", "app_name", "Happy Land")
+        }
+    }
+
     buildTypes {
         release {
             val releaseSigningConfig = signingConfigs.getByName("release")

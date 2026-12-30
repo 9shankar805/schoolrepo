@@ -1,10 +1,11 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import '../config/school_config.dart';
 import '../data/app_data.dart';
 
 class ApiService {
-  static const String defaultBaseUrl = 'https://nshlms.com/api';
+  static const String defaultBaseUrl = SchoolConfig.apiUrl;
   static String _baseUrl = defaultBaseUrl;
 
   static String get baseUrl => _baseUrl;

@@ -6,6 +6,7 @@ import 'package:parent_app/screens/main_shell.dart';
 import 'package:parent_app/screens/login_screen.dart';
 import 'package:provider/provider.dart';
 import 'theme/app_theme.dart';
+import 'config/school_config.dart';
 import 'providers/theme_provider.dart';
 import 'providers/api_provider.dart';
 import 'services/api_service.dart';
@@ -62,7 +63,7 @@ class ParentsAppState extends State<ParentsApp> {
         ChangeNotifierProvider(create: (_) => ApiProvider()),
       ],
       child: MaterialApp(
-        title: 'NSHLMS Parent App',
+        title: SchoolConfig.appName,
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,
         darkTheme: AppTheme.darkTheme,
