@@ -3,6 +3,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:nepali_utils/nepali_utils.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../config/school_config.dart';
 import '../theme/app_theme.dart';
 import '../services/api_service.dart';
 import '../providers/api_provider.dart';
@@ -25,6 +26,8 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _loading = false;
   bool _rememberMe = true;
   String? _errorMessage;
+  String _schoolName = SchoolConfig.appName;
+  String _schoolLogoUrl = '';
 
   @override
   void initState() {
@@ -43,6 +46,13 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _loadSavedPreferences() async {
     try {
+      final branding = await ApiService.getCachedSchoolBranding();
+      if (mounted) {
+        setState(() {
+          if ((branding['name'] ?? '').isNotEmpty) _schoolName = branding['name']!;
+          if ((branding['logo_url'] ?? '').isNotEmpty) _schoolLogoUrl = branding['logo_url']!;
+        });
+      }
       final prefs = await SharedPreferences.getInstance();
       final savedPhone = prefs.getString('saved_parent_login_phone');
       final savedEmail = prefs.getString('saved_parent_login_email');
@@ -61,6 +71,13 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _savePreferences() async {
     try {
+      final branding = await ApiService.getCachedSchoolBranding();
+      if (mounted) {
+        setState(() {
+          if ((branding['name'] ?? '').isNotEmpty) _schoolName = branding['name']!;
+          if ((branding['logo_url'] ?? '').isNotEmpty) _schoolLogoUrl = branding['logo_url']!;
+        });
+      }
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('remember_parent_login', _rememberMe);
       if (_rememberMe) {
@@ -276,14 +293,27 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(21),
-                    child: Image.asset(
-                      'assets/icons/icon.jpg',
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Container(
-                        color: AppTheme.primary,
-                        child: const Icon(Icons.family_restroom_rounded, size: 44, color: Colors.white),
-                      ),
-                    ),
+                    child: _schoolLogoUrl.isNotEmpty
+                        ? Image.network(
+                            _schoolLogoUrl,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Image.asset(
+                              SchoolConfig.logoAsset,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Container(
+                                color: AppTheme.primary,
+                                child: const Icon(Icons.family_restroom_rounded, size: 44, color: Colors.white),
+                              ),
+                            ),
+                          )
+                        : Image.asset(
+                            SchoolConfig.logoAsset,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Container(
+                              color: AppTheme.primary,
+                              child: const Icon(Icons.family_restroom_rounded, size: 44, color: Colors.white),
+                            ),
+                          ),
                   ),
                 ),
               ).animate().scale(duration: 500.ms, curve: Curves.elasticOut),
@@ -293,9 +323,10 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   children: [
                     Text(
-                      'Welcome to ParentLink',
+                      _schoolName,
+                      textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 24,
+                        fontSize: 22,
                         fontWeight: FontWeight.w900,
                         color: isDark ? Colors.white : AppTheme.dark,
                         letterSpacing: -0.3,
@@ -303,7 +334,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 6),
                     const Text(
-                      'Nepal School Hub — Guardian Portal',
+                      'Parent & Guardian Portal',
                       style: TextStyle(fontSize: 13, color: AppTheme.grey, fontWeight: FontWeight.w600),
                     ),
                   ],

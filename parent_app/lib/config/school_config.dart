@@ -13,4 +13,9 @@ class SchoolConfig {
     'SCHOOL_ID',
     defaultValue: 0,
   );
+
+  static const String logoAsset = String.fromEnvironment(
+    'LOGO_ASSET',
+    defaultValue: 'assets/icons/icon.jpg',
+  );
 }

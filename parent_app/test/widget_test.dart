@@ -12,7 +12,7 @@ void main() {
     await tester.pumpWidget(const ParentsApp());
     expect(find.byType(ParentsApp), findsOneWidget);
     // Advance time past initial render and animations
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 1600));
     expect(find.byType(ParentsApp), findsOneWidget);
   });
 

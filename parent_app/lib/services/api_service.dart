@@ -61,6 +61,42 @@ class ApiService {
   }
 
   // ==========================================================================
+  // 0. PUBLIC SCHOOL BRANDING
+  // ==========================================================================
+  static Future<Map<String, String>> getCachedSchoolBranding() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return {
+        'name': prefs.getString('cached_school_name') ?? '',
+        'logo_url': prefs.getString('cached_school_logo') ?? '',
+      };
+    } catch (_) {
+      return {'name': '', 'logo_url': ''};
+    }
+  }
+
+  static Future<Map<String, String>?> fetchSchoolBranding() async {
+    try {
+      const query = SchoolConfig.schoolId > 0 ? '?school_id=${SchoolConfig.schoolId}' : '';
+      final response = await _client
+          .get(Uri.parse('$baseUrl/auth/school-branding$query'), headers: {'Accept': 'application/json'})
+          .timeout(const Duration(seconds: 4));
+      if (response.statusCode == 200) {
+        final data = _extractData(response);
+        if (data is Map) {
+          final name = (data['name'] ?? '').toString();
+          final logoUrl = (data['logo_url'] ?? '').toString();
+          final prefs = await SharedPreferences.getInstance();
+          if (name.isNotEmpty) await prefs.setString('cached_school_name', name);
+          if (logoUrl.isNotEmpty) await prefs.setString('cached_school_logo', logoUrl);
+          return {'name': name, 'logo_url': logoUrl};
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  // ==========================================================================
   // 1. AUTHENTICATION MODULE
   // ==========================================================================
   static Future<Map<String, dynamic>> login(String email, String password) async {
