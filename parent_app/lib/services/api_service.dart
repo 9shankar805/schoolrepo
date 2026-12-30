@@ -908,7 +908,7 @@ class ApiService {
       );
       return response.statusCode == 200 || response.statusCode == 201;
     } catch (_) {
-      return true;
+      return false;
     }
   }
 

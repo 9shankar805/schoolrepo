@@ -937,18 +937,29 @@ class LeaveRequestItem {
   });
 
   factory LeaveRequestItem.fromJson(Map<String, dynamic> json) {
+    final rawType = json['leave_type'] ?? json['leaveType'] ?? json['type'];
+    final typeName = rawType is Map
+        ? (rawType['name'] ?? rawType['title'] ?? 'Student Leave').toString()
+        : (rawType?.toString() ?? 'Student Leave');
+    final rawUser = json['user'] ?? json['student'];
+    final cName = json['child_name']?.toString() ??
+        (rawUser is Map
+            ? ((rawUser['name'] ?? '${rawUser['first_name'] ?? ''} ${rawUser['last_name'] ?? ''}').toString().trim())
+            : 'Student');
     return LeaveRequestItem(
       id: json['id'] is int ? json['id'] : int.tryParse(json['id']?.toString() ?? ''),
-      childName: json['child_name'] ?? json['student']?['name'] ?? 'Student',
-      leaveType: json['leave_type'] ?? json['type'] ?? 'Sick / Medical Leave',
-      startDate: json['start_date'] ?? '2026-09-22',
-      endDate: json['end_date'] ?? '2026-09-23',
-      reason: json['reason'] ?? 'Viral fever recovery and doctor prescription rest.',
-      status: json['status'] ?? 'approved',
-      appliedDate: json['applied_at'] ?? json['created_at'] ?? '2026-09-21',
-      approvedBy: json['approved_by'] ?? 'Principal / Class Teacher',
-      remarks: json['remarks'] ?? 'Leave sanctioned.',
-      totalDays: json['total_days'] ?? json['days'] ?? 2,
+      childName: cName.isNotEmpty ? cName : 'Student',
+      leaveType: typeName.isNotEmpty ? typeName : 'Student Leave',
+      startDate: (json['from_date'] ?? json['start_date'] ?? '').toString(),
+      endDate: (json['to_date'] ?? json['end_date'] ?? '').toString(),
+      reason: (json['reason'] ?? '').toString(),
+      status: (json['status'] ?? 'pending').toString(),
+      appliedDate: (json['applied_at'] ?? json['created_at'] ?? '').toString(),
+      approvedBy: (json['approved_by'] ?? 'Principal / Class Teacher').toString(),
+      remarks: (json['admin_remarks'] ?? json['remarks'] ?? '').toString(),
+      totalDays: json['total_days'] is int
+          ? json['total_days']
+          : (int.tryParse((json['total_days'] ?? json['days'] ?? '1').toString()) ?? 1),
     );
   }
 }

@@ -228,19 +228,41 @@ class _LeaveRequestScreenState extends State<LeaveRequestScreen> {
                 height: 50,
                 child: ElevatedButton(
                   onPressed: () async {
-                    Navigator.pop(ctx);
-                    await ApiService.submitLeaveRequest({
-                      'leave_type': selectedType,
-                      'start_date': startDate,
-                      'end_date': endDate,
-                      'reason': reasonCtrl.text.isNotEmpty ? reasonCtrl.text : 'Medical consultation rest.',
-                    });
-                    if (context.mounted) {
-                      context.read<ApiProvider>().loadChildSpecificData();
-                      ScaffoldMessenger.of(context).showSnackBar(
+                    final api = context.read<ApiProvider>();
+                    final messenger = ScaffoldMessenger.of(context);
+                    final childId = api.selectedChild.id ?? 0;
+                    if (childId <= 0) {
+                      Navigator.pop(ctx);
+                      messenger.showSnackBar(
                         const SnackBar(
-                          content: Text('Leave application submitted to School Principal & Class Teacher!'),
-                          backgroundColor: AppTheme.green,
+                          content: Text('No student selected. Please select a student first.'),
+                          backgroundColor: AppTheme.red,
+                        ),
+                      );
+                      return;
+                    }
+                    Navigator.pop(ctx);
+                    final ok = await ApiService.submitLeaveRequest({
+                      'child_id': childId,
+                      'leave_type': selectedType,
+                      'from_date': startDate,
+                      'to_date': endDate,
+                      'reason': reasonCtrl.text.trim().isNotEmpty
+                          ? reasonCtrl.text.trim()
+                          : 'Medical consultation rest.',
+                    });
+                    if (mounted) {
+                      if (ok) {
+                        await api.loadChildSpecificData();
+                      }
+                      messenger.showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            ok
+                                ? 'Leave application submitted to School Principal & Class Teacher!'
+                                : 'Failed to submit leave application. Please try again.',
+                          ),
+                          backgroundColor: ok ? AppTheme.green : AppTheme.red,
                         ),
                       );
                     }
