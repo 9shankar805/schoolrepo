@@ -619,9 +619,11 @@ class _ReportCardScreenState extends State<ReportCardScreen> {
                               children: [
                                 Icon(Icons.grading_rounded, size: 14, color: Color(0xFF475569)),
                                 SizedBox(width: 4),
-                                Text(
-                                  'CDC NEPAL GRADING SCALE (CURRICULUM DEVELOPMENT CENTRE)',
-                                  style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Color(0xFF475569), letterSpacing: 0.4),
+                                Expanded(
+                                  child: Text(
+                                    'CDC NEPAL GRADING SCALE (CURRICULUM DEVELOPMENT CENTRE)',
+                                    style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Color(0xFF475569), letterSpacing: 0.4),
+                                  ),
                                 ),
                               ],
                             ),
