@@ -982,69 +982,7 @@ class _ReportCardScreenState extends State<ReportCardScreen> {
   }
 
   void _printMarksheet(BuildContext context, ReportCard card, dynamic child) {
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: const Color(0xFF047857).withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.print_rounded, color: Color(0xFF047857), size: 30),
-            ),
-            const SizedBox(height: 14),
-            const Text('AirPrint & Wi-Fi Printing', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-            const SizedBox(height: 6),
-            Text(
-              'Preparing A4 Portrait mark sheet layout for "${child.name} — ${card.term}".',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12, color: AppTheme.grey),
-            ),
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-              ),
-              child: const Column(
-                children: [
-                  _PrintSpecRow(label: 'Paper Size', value: 'A4 Portrait (210 × 297 mm)'),
-                  Divider(height: 10),
-                  _PrintSpecRow(label: 'Resolution', value: '300 DPI High Definition'),
-                  Divider(height: 10),
-                  _PrintSpecRow(label: 'Color Mode', value: 'Full Institutional CMYK'),
-                ],
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF047857)),
-            onPressed: () {
-              Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Dispatched marksheet of ${child.name} to AirPrint spooler!'),
-                  backgroundColor: const Color(0xFF047857),
-                ),
-              );
-            },
-            icon: const Icon(Icons.print, size: 16),
-            label: const Text('Print Now'),
-          ),
-        ],
-      ),
-    );
+    _downloadMarksheetPdf(context, card, child);
   }
 
   void _showVerificationSealModal(BuildContext context, ReportCard card, dynamic child) {
@@ -1335,22 +1273,6 @@ class _SignBlock extends StatelessWidget {
         ),
         const SizedBox(height: 3),
         Text(title, style: const TextStyle(fontSize: 8.5, color: Color(0xFF64748B), fontWeight: FontWeight.w800)),
-      ],
-    );
-  }
-}
-
-class _PrintSpecRow extends StatelessWidget {
-  final String label, value;
-  const _PrintSpecRow({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(label, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B), fontWeight: FontWeight.w600)),
-        Text(value, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
       ],
     );
   }
