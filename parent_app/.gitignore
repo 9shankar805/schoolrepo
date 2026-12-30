@@ -28,6 +28,14 @@ migrate_working_dir/
 **/ios/Flutter/.last_build_id
 .dart_tool/
 .flutter-plugins-dependencies
+
+# Fastlane & Store API Keys
+android/play-store-key.json
+ios/AuthKey_*.p8
+**/fastlane/report.xml
+**/fastlane/Preview.html
+**/fastlane/screenshots
+**/fastlane/test_output
 .pub-cache/
 .pub/
 /build/

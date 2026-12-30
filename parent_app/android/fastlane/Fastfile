@@ -1,0 +1,45 @@
+default_platform(:android)
+
+platform :android do
+  desc "Build Flutter release AAB (supports optional flavor: and school_name:/school_id:)"
+  lane :build do |options|
+    flavor = options[:flavor]
+    args = ["flutter", "build", "appbundle", "--release"]
+    args += ["--flavor", flavor] if flavor && !flavor.empty?
+    args += ["--dart-define=SCHOOL_NAME=#{options[:school_name]}"] if options[:school_name]
+    args += ["--dart-define=SCHOOL_ID=#{options[:school_id]}"] if options[:school_id]
+    args += ["--dart-define=API_URL=#{options[:api_url]}"] if options[:api_url]
+
+    Dir.chdir("../..") do
+      sh(*args)
+    end
+  end
+
+  desc "Build AAB and upload to Google Play Console"
+  lane :deploy do |options|
+    key_path = File.expand_path("../play-store-key.json", __dir__)
+    UI.user_error!("Missing android/play-store-key.json. Download your Google Play Service Account JSON key and save it there.") unless File.exist?(key_path)
+
+    build(options)
+
+    flavor = options[:flavor]
+    track  = options[:track] || "internal"
+    pkg    = options[:package_name] || "com.nepalschoolhub.parent_app"
+
+    aab_path = if flavor && !flavor.empty?
+      File.expand_path("../../build/app/outputs/bundle/#{flavor}Release/app-#{flavor}-release.aab", __dir__)
+    else
+      File.expand_path("../../build/app/outputs/bundle/release/app-release.aab", __dir__)
+    end
+
+    upload_to_play_store(
+      package_name: pkg,
+      track: track,
+      aab: aab_path,
+      json_key: key_path,
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true
+    )
+  end
+end
