@@ -81,14 +81,23 @@ class ApiService {
     try {
       final prefs = await SharedPreferences.getInstance();
       final cachedId = prefs.getInt('cached_school_id') ?? 0;
+      final isVerified = prefs.getBool('cached_school_verified') ?? false;
       final userSchoolId = await _getLoggedInUserSchoolId(prefs);
       final targetId = SchoolConfig.schoolId > 0 ? SchoolConfig.schoolId : userSchoolId;
+      final hasToken = _token != null && _token!.isNotEmpty;
 
-      // Wipe stale/un-scoped cache if it doesn't match the logged-in user's school or configured school
-      if ((targetId > 0 && cachedId != targetId) || (cachedId <= 0 && SchoolConfig.schoolId <= 0)) {
+      // Never show stale or accidental School #1/#3 ("Genesis Global School") branding on Splash/Login:
+      // 1. If logged out and no build-time SCHOOL_ID is set, wipe cached school branding.
+      // 2. If cache wasn't verified from a real logged-in child/SCHOOL_ID, wipe it.
+      // 3. If targetId is known and differs from cachedId, wipe it.
+      if ((!hasToken && SchoolConfig.schoolId <= 0) ||
+          !isVerified ||
+          (targetId > 0 && cachedId != targetId) ||
+          (cachedId <= 0 && SchoolConfig.schoolId <= 0)) {
         await prefs.remove('cached_school_id');
         await prefs.remove('cached_school_name');
         await prefs.remove('cached_school_logo');
+        await prefs.remove('cached_school_verified');
         return {'name': '', 'logo_url': ''};
       }
       return {
@@ -104,6 +113,7 @@ class ApiService {
     final prefs = await SharedPreferences.getInstance();
     if (schoolId != null && schoolId > 0) {
       await prefs.setInt('cached_school_id', schoolId);
+      await prefs.setBool('cached_school_verified', true);
     }
     if (name != null && name.trim().isNotEmpty) {
       await prefs.setString('cached_school_name', name.trim());
